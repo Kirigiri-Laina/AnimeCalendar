@@ -76,7 +76,7 @@ const MIN_UPCOMING = 8 // 下季收录到这么多部才值得单开一页,免�
 /**
  * 下季新番,两个来源合并:
  *   bangumi-data  CI 每天更新,带精确时刻,一般提前一个月就陆续收录 —— 不用等人导入就有前瞻
- *   yuc 新番表     人工导入(refresh-data skill),补上它没收录的,以及标签 / PV
+ *   yuc 新番表     换季期间按日核对，补充独有条目、标签和 PV
  * 只有 yuc 有的条目没有时刻,周表落在"时刻未定"行,星期来自它的周表。
  */
 export function buildUpcoming(bd: BdBundle, enhData: EnhanceData, now: number): Upcoming | null {

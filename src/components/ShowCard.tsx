@@ -187,7 +187,9 @@ export default function ShowCard({
           {friendCount > 0 ? <span>{t('好友 {n}', { n: friendCount })}</span> : null}
           {free && cont === 'carry' ? <span title={t('上季开播，本季继续播出')}>{t('续播')}</span> : null}
           {free && cont === 'long' ? <span title={t('长期放送，本季开始前已播出超过 20 话')}>{t('长期')}</span> : null}
-          {show.airFix?.advanceEps ? <span title={show.airFix.note ?? undefined}>{t('先行 {n} 话', { n: show.airFix.advanceEps })}</span> : null}
+          {show.airFix?.advanceEps ? <span title={show.airFix.note ?? undefined}>{show.airFix.advanceAt && show.begin && Date.parse(show.airFix.advanceAt) < show.begin
+            ? t('先行 {n} 话', { n: show.airFix.advanceEps })
+            : t('首播 {n} 话', { n: show.airFix.advanceEps })}</span> : null}
         </span>
       </span>
     </button>

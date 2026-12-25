@@ -26,6 +26,13 @@ def validate(data: dict) -> tuple[list[dict], list[str]]:
 
 
 def update(season: str, today: date, offline: bool) -> None:
+    base = watch.ROOT / "data" / f"{season[:4]}Q{(int(season[4:]) - 1) // 3 + 1}.aligned.json"
+    previous = json.loads(base.read_bytes()) if base.is_file() else {}
+    # 新建的 CI 环境可能没有页面缓存。沿用同一自然日已经发布的资料。
+    scraped = previous.get("scraped_at")
+    if not offline and scraped and datetime.fromisoformat(scraped).astimezone(watch.JST).date() == today:
+        print(f"[{season}] 今日已导入，沿用仓库中的季度表")
+        return
     page, note = watch.fetch_page(season, today, offline)
     if not page:
         print(f"[{season}] {note}")
@@ -34,8 +41,6 @@ def update(season: str, today: date, offline: bool) -> None:
     result = watch.import_season(season, page, offline=True, use_ai=False)
     data = result["data"]
     matched, pending = validate(data)
-    base = watch.ROOT / "data" / f"{season[:4]}Q{(int(season[4:]) - 1) // 3 + 1}.aligned.json"
-    previous = json.loads(base.read_bytes()) if base.is_file() else {}
     if len(matched) < max(watch.MIN_SHOWS, len(previous.get("shows", [])) * 0.85):
         raise ValueError(f"{season} 匹配数量异常，保留上次结果")
     allowed = ("title", "title_jp", "span_type", "start_date", "day_of_week", "time",

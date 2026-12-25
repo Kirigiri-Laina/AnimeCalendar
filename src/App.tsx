@@ -243,7 +243,7 @@ export default function App() {
   const refreshPublic = useCallback(async (manual = true) => {
     const changed = await checkPublicData()
     if (changed) {
-      wantPack.current.clear()
+      wantPack.current = new Set()
       setPacks({})
     }
     if (changed || manual) {
@@ -314,12 +314,16 @@ export default function App() {
   // ── 归档季数据包(静态文件,按需加载) ────────────────────────────
   const loadPack = useCallback((season: string) => {
     if (wantPack.current.has(season)) return
-    wantPack.current.add(season)
+    const requests = wantPack.current
+    requests.add(season)
     setErrors(({ [season]: _, ...rest }) => rest)
     fetchSeasonPack(season)
-      .then((list) => setPacks((p) => ({ ...p, [season]: list })))
+      .then((list) => {
+        if (requests === wantPack.current) setPacks((p) => ({ ...p, [season]: list }))
+      })
       .catch((e) => {
-        wantPack.current.delete(season)
+        if (requests !== wantPack.current) return
+        requests.delete(season)
         setErrors((x) => ({ ...x, [season]: e }))
       })
   }, [])

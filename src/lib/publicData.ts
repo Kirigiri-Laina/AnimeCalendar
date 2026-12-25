@@ -1,3 +1,6 @@
+import { invoke } from '@tauri-apps/api/core'
+import { desktop } from './desktop'
+
 /** 公开数据按整套快照切换。远端文件不完整时保留当前版本。 */
 const base = 'https://raw.githubusercontent.com/Kirigiri-Laina/BangumiTimetable/main/public/data/'
 const core = ['live.json', 'enhance.json', 'seasons.json']
@@ -28,6 +31,7 @@ function publish(phase: PublicState['phase']) {
 }
 
 async function download(name: string, hash?: string) {
+  if (desktop) return JSON.parse(await invoke<string>('public_data', { name, hash: hash ?? null }))
   const response = await fetch(base + name, {
     credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
     signal: AbortSignal.timeout?.(12000),

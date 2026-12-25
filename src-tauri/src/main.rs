@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bangumi;
+mod catalog;
 
 fn main() {
     let client = reqwest::Client::builder()
@@ -13,7 +14,10 @@ fn main() {
     tauri::Builder::default()
         .manage(client)
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![bangumi::request])
+        .invoke_handler(tauri::generate_handler![
+            bangumi::request,
+            catalog::public_data
+        ])
         .run(tauri::generate_context!())
         .expect("Could not launch Bangumi Timetable");
 }

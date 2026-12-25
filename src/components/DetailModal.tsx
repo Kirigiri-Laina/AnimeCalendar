@@ -351,7 +351,7 @@ export function DetailBody(props: Props) {
         <div className="dm-sec">
           <div className="sec-t">
             {t('放送信息校正')}
-            {hasLocalOverride ? t('（使用本机数据）') : show.airFix ? t('（使用站点数据）') : ''}
+            {hasLocalOverride ? t('（仅本次运行）') : show.airFix ? t('（使用公开课表）') : ''}
           </div>
           {editingFix ? (
             <FixEditor

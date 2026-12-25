@@ -222,6 +222,7 @@ version = "1.0.0"
 dependencies = [
  "reqwest 0.12.28",
  "serde",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-opener",
