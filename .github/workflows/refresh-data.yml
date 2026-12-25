@@ -1,0 +1,73 @@
+name: refresh-data
+
+on:
+  schedule:
+    - cron: '20 22 * * *' # 每日 22:20 UTC ≈ 北京 06:20,新番深夜档播完后
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: '回填整季(而非增量窗口)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    # 明写 bash 时 GitHub 用 `bash -eo pipefail`;不写只有 `bash -e`,`脚本 | tee 日志` 会吞掉脚本的失败
+    shell: bash
+
+concurrency: public-catalog
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 拉取 bangumi-data 数据集(jsDelivr CDN)
+        run: |
+          python3 -c "import sys; sys.path.insert(0,'scripts'); from bgm_dataset import fetch_dataset; fetch_dataset()"
+
+      - uses: actions/cache@v4
+        with:
+          path: scripts/cache/watch
+          key: public-season-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: public-season-
+      - name: 核对季度表
+        run: |
+          python3 -m pip install -r scripts/requirements.txt
+          python3 scripts/import_public.py
+      - name: 同步逐集时刻
+        env:
+          BGM_WIKI_TOKEN: ${{ secrets.BGM_WIKI_TOKEN }}
+          BACKFILL_FLAG: ${{ inputs.backfill && '--backfill' || '' }}
+        run: |
+          if [ -n "$BGM_WIKI_TOKEN" ]; then
+            python3 scripts/bgmwiki_sync.py $BACKFILL_FLAG
+          else
+            echo '未配置番組維基服务令牌，沿用已有逐集时刻'
+          fi
+
+      - name: 产地标注(识别放送表里的国创/欧美条目)
+        run: python3 scripts/mark_region.py
+
+      - name: 生成首屏数据包(排期裁剪 + 放送表快照 + 封面/集数)
+        run: python3 scripts/build_live.py
+
+      - name: 校验并提交公开数据
+        run: |
+          python3 scripts/catalog.py
+          git add public/data 'data/*.aligned.json'
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data: 更新公开课表和季度校验清单"
+          git push origin HEAD:main

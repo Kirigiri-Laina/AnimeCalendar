@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hans" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0d0e12" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <!-- 首屏数据和程序一起开始下载,不等程序跑起来再去取 -->
+  <link rel="preload" as="fetch" crossorigin href="./data/live.json" />
+  <link rel="preload" as="fetch" crossorigin href="./data/enhance.json" />
+  <title>番组课表 · bangumi timetable</title>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

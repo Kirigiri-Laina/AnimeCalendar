@@ -1,0 +1,1661 @@
+{
+ "season": "202701",
+ "source": "yuc.wiki",
+ "source_url": "https://yuc.wiki/202701",
+ "scraped_at": "2026-12-25T19:20:15.202700Z",
+ "shows": [
+  {
+   "title": "BanG Dream! It's MyGO!!!!! // Ave Mujica",
+   "title_jp": "BanG Dream! It's MyGO!!!!! // Ave Mujica",
+   "span_type": "seasonal",
+   "start_date": "1/8",
+   "day_of_week": 5,
+   "broadcast_text": "1/8周五深夜",
+   "official_url": "https://anime.bang-dream.com/mygo-avemujica/",
+   "source_type": "原创动画",
+   "pv_url": "https://www.bilibili.com/video/BV1HhmozNESH",
+   "tags": [
+    "乐队",
+    "群像",
+    "扭曲"
+   ],
+   "bangumi": {
+    "id": "548133",
+    "url": "https://bgm.tv/subject/548133",
+    "type": "tv",
+    "title_ja": "BanG Dream! It's MyGO!!!!! // Ave Mujica",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "LoveLive！莲之空女学院 学园偶像俱乐部",
+   "title_jp": "ラブライブ！蓮ノ空女学院スクールアイドルクラブ",
+   "span_type": "seasonal",
+   "start_date": "1/10",
+   "day_of_week": 7,
+   "broadcast_text": "1/10周日晚间",
+   "official_url": "https://www.lovelive-anime.jp/hasunosora/",
+   "source_type": "原创动画",
+   "pv_url": "https://www.bilibili.com/video/BV1sMsV6rEVH/",
+   "tags": [
+    "音乐",
+    "偶像",
+    "群像"
+   ],
+   "bangumi": {
+    "id": "638773",
+    "url": "https://bgm.tv/subject/638773",
+    "type": "tv",
+    "title_ja": "ラブライブ！蓮ノ空女学院スクールアイドルクラブ",
+    "title_zh_hans": [
+     "LoveLive！莲之空女学院学园偶像俱乐部"
+    ],
+    "begin": "2027-01-10T13:30:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "阿卡纳迪亚",
+   "title_jp": "アルカナディア",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六深夜",
+   "official_url": "https://www.arcanadea-anime.com/",
+   "source_type": "原创动画",
+   "pv_url": "https://www.bilibili.com/video/BV1tq426mES3/",
+   "tags": [
+    "奇科幻",
+    "奇妙日常"
+   ],
+   "bangumi": {
+    "id": "529682",
+    "url": "https://bgm.tv/subject/529682",
+    "type": "tv",
+    "title_ja": "アルカナディア",
+    "title_zh_hans": [
+     "阿尔卡纳蒂亚"
+    ],
+    "begin": "2027-01-09T16:30:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "CHARISMA",
+   "title_jp": "カリスマ",
+   "span_type": "seasonal",
+   "start_date": "1/7",
+   "day_of_week": 4,
+   "broadcast_text": "1/7周四深夜",
+   "official_url": "https://anime.charisma-house.com/",
+   "source_type": "原创动画",
+   "pv_url": "https://www.bilibili.com/video/BV1bmxW6UERC/",
+   "tags": [
+    "音乐",
+    "群像"
+   ],
+   "bangumi": {
+    "id": "611884",
+    "url": "https://bgm.tv/subject/611884",
+    "type": "tv",
+    "title_ja": "カリスマ",
+    "title_zh_hans": [
+     "CHARISMA"
+    ],
+    "begin": "2027-01-07T14:56:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "继承风之人",
+   "title_jp": "風を継ぐもの",
+   "span_type": "seasonal",
+   "start_date": "1/10",
+   "day_of_week": 7,
+   "broadcast_text": "1/10周日深夜",
+   "official_url": "https://kaze-tsugu.com/",
+   "source_type": "原创动画",
+   "pv_url": "https://www.bilibili.com/video/BV19f1tzvEUn/",
+   "tags": [
+    "新选组",
+    "实验性"
+   ],
+   "bangumi": {
+    "id": "584910",
+    "url": "https://bgm.tv/subject/584910",
+    "type": "tv",
+    "title_ja": "風を継ぐもの",
+    "title_zh_hans": [
+     "风之继承者",
+     "继承风之人"
+    ],
+    "begin": "2027-01-10T14:30:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "卡片战斗先导者 Veil Lift",
+   "title_jp": "カードファイト!! ヴァンガード ベールリフト",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六早间",
+   "official_url": "https://anime.cf-vanguard.com/veillift/",
+   "source_type": "原创动画",
+   "pv_url": "https://www.bilibili.com/video/BV1mWkUzuExG/",
+   "tags": [
+    "TCG",
+    "竞技"
+   ],
+   "bangumi": {
+    "id": "640766",
+    "url": "https://bgm.tv/subject/640766",
+    "type": "tv",
+    "title_ja": "カードファイト!! ヴァンガード ベールリフト",
+    "title_zh_hans": [],
+    "begin": "2027-01-08T23:00:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "新 航海王",
+   "title_jp": "THE ONE PIECE",
+   "span_type": "seasonal",
+   "start_date": "2/4",
+   "broadcast_text": "2/4网络放送",
+   "official_url": "https://the-one-piece.net/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1tqkezPEbD/",
+   "tags": [
+    "重制",
+    "热血",
+    "冒险"
+   ],
+   "bangumi": {
+    "id": "470667",
+    "url": "https://bgm.tv/subject/470667",
+    "type": "tv",
+    "title_ja": "THE ONE PIECE",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "新 美味大挑战",
+   "title_jp": "新 美味しんぼ",
+   "span_type": "seasonal",
+   "start_date": "1/4",
+   "day_of_week": 1,
+   "broadcast_text": "1/4周一深夜",
+   "official_url": "https://shin-oishinbo-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1Q1sh6uETd/",
+   "tags": [
+    "美食",
+    "料理对决"
+   ],
+   "bangumi": {
+    "id": "702455",
+    "url": "https://bgm.tv/subject/702455",
+    "type": "tv",
+    "title_ja": "新 美味しんぼ",
+    "title_zh_hans": [
+     "新美味大挑战"
+    ],
+    "begin": "2027-01-04T17:00:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "新 剑勇传说 第2期",
+   "title_jp": "真•侍伝 YAIBA",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六下午",
+   "official_url": "https://www.yaiba-pr.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1D3yPz4EzT/",
+   "tags": [
+    "重制",
+    "热血",
+    "战斗"
+   ],
+   "bangumi": {
+    "id": "589104",
+    "url": "https://bgm.tv/subject/589104",
+    "type": "tv",
+    "title_ja": "真•侍伝 YAIBA",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "一拳超人 第3期 Part.2",
+   "title_jp": "ワンパンマン 第3期 第2クール",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六深夜",
+   "official_url": "https://onepunchman-anime.net/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1N81vzzEei/",
+   "tags": [
+    "异能",
+    "战斗",
+    "热血"
+   ],
+   "bangumi": {
+    "id": "618527",
+    "url": "https://bgm.tv/subject/618527",
+    "type": "tv",
+    "title_ja": "ワンパンマン 第3期 第2クール",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "坂本日常 第2期",
+   "title_jp": "SAKAMOTO DAYS 第2期",
+   "span_type": "seasonal",
+   "start_date": "1/18",
+   "day_of_week": 1,
+   "broadcast_text": "1/18周一深夜",
+   "official_url": "https://sakamotodays.jp/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1Vbs167Eqf/",
+   "tags": [
+    "异能",
+    "战斗",
+    "日常"
+   ],
+   "bangumi": {
+    "id": "616760",
+    "url": "https://bgm.tv/subject/616760",
+    "type": "tv",
+    "title_ja": "SAKAMOTO DAYS 第2期",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "物理魔法师马修 第3期",
+   "title_jp": "マッシュル-MASHLE- 三魔対争神覚者最終試験編",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六深夜",
+   "official_url": "https://mashle.pw/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV12iW26qE9N/",
+   "tags": [
+    "魔法",
+    "战斗",
+    "喜剧"
+   ],
+   "bangumi": {
+    "id": "496391",
+    "url": "https://bgm.tv/subject/496391",
+    "type": "tv",
+    "title_ja": "マッシュル-MASHLE- 三魔対争神覚者最終試験編",
+    "title_zh_hans": [
+     "物理魔法使马修 三魔对争神觉者最终试验篇",
+     "物理魔法使马修 第三季"
+    ],
+    "begin": "2027-01-09T15:00:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "杀手寓言 第2期",
+   "title_jp": "ザ・ファブル 第2期",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六深夜",
+   "official_url": "https://www.vap.co.jp/the-fable-anime/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1ZJe56sEB9/",
+   "tags": [
+    "极道",
+    "杀手",
+    "喜剧"
+   ],
+   "bangumi": {
+    "id": "639020",
+    "url": "https://bgm.tv/subject/639020",
+    "type": "tv",
+    "title_ja": "ザ・ファブル 第2期",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "婚姻剧毒 第2期",
+   "title_jp": "マリッジトキシン 第2期",
+   "span_type": "seasonal",
+   "start_date": "1/5",
+   "day_of_week": 2,
+   "broadcast_text": "1/5周二深夜",
+   "official_url": "https://www.marriagetoxin-anime.com/index.html",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1KM1izCE8A/",
+   "tags": [
+    "杀手",
+    "异能",
+    "婚姻"
+   ],
+   "bangumi": {
+    "id": "664921",
+    "url": "https://bgm.tv/subject/664921",
+    "type": "tv",
+    "title_ja": "マリッジトキシン 第2期",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "我的可爱对黑岩目高不管用 第2期",
+   "title_jp": "黒岩メダカに私の可愛いが通じない Season2",
+   "span_type": "seasonal",
+   "start_date": "1/5",
+   "day_of_week": 2,
+   "broadcast_text": "1/5周二深夜",
+   "official_url": "https://monaxmedaka.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1k11Tz9EnG/",
+   "tags": [
+    "校园",
+    "恋爱",
+    "喜剧"
+   ],
+   "bangumi": {
+    "id": "547036",
+    "url": "https://bgm.tv/subject/547036",
+    "type": "tv",
+    "title_ja": "黒岩メダカに私の可愛いが通じない Season2",
+    "title_zh_hans": [
+     "我的可爱对黑岩目高不管用 第二季"
+    ],
+    "begin": "2027-01-05T15:00:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "朱音落语 第2期",
+   "title_jp": "あかね噺 第2期",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六深夜",
+   "official_url": "https://akane-banashi.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1qhkQzwEL5/",
+   "tags": [
+    "落语",
+    "师徒",
+    "成长"
+   ],
+   "bangumi": {
+    "id": "662388",
+    "url": "https://bgm.tv/subject/662388",
+    "type": "tv",
+    "title_ja": "あかね噺 第2期",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "拉面赤猫 第2期",
+   "title_jp": "ラーメン赤猫 其の二",
+   "span_type": "seasonal",
+   "start_date": "1/10",
+   "day_of_week": 7,
+   "broadcast_text": "1/10周日下午",
+   "official_url": "https://ramenakaneko.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1Yw1bzeE5c/",
+   "tags": [
+    "拟人",
+    "美食",
+    "日常"
+   ],
+   "bangumi": {
+    "id": "529756",
+    "url": "https://bgm.tv/subject/529756",
+    "type": "tv",
+    "title_ja": "ラーメン赤猫 其の二",
+    "title_zh_hans": [
+     "拉面赤猫 第二季",
+     "赤猫拉面 第二季"
+    ],
+    "begin": "2027-01-10T08:30:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "入间同学入魔了 if Episode of 魔手党",
+   "title_jp": "魔入りました！入間くん if Episode of 魔フィア",
+   "span_type": "seasonal",
+   "start_date": "1/4",
+   "day_of_week": 1,
+   "broadcast_text": "1/4周一深夜",
+   "official_url": "https://www.nhk-character.com/chara/irumafia/",
+   "source_type": "漫画改编动画",
+   "tags": [
+    "奇幻",
+    "喜剧",
+    "外传"
+   ],
+   "bangumi": {
+    "id": "625303",
+    "url": "https://bgm.tv/subject/625303",
+    "type": "tv",
+    "title_ja": "魔入りました！入間くん if Episode of 魔フィア",
+    "title_zh_hans": [
+     "入间同学入魔了！ if Episode of 魔手党"
+    ],
+    "begin": "2027-01-04T14:00:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "魂环",
+   "title_jp": "スピリットサークル",
+   "span_type": "seasonal",
+   "start_date": "12/27",
+   "day_of_week": 5,
+   "broadcast_text": "12/27播#1~7 #8变为1/8起 每周五深夜",
+   "official_url": "https://www.spiritcircle.jp/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1grCczjE7k/",
+   "tags": [
+    "轮回",
+    "转世",
+    "恩怨"
+   ],
+   "bangumi": {
+    "id": "718694",
+    "url": "https://bgm.tv/subject/718694",
+    "type": "tv",
+    "title_ja": "スピリットサークル",
+    "title_zh_hans": [
+     "魂环"
+    ],
+    "begin": "2026-12-27T09:00:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "历史之眼",
+   "title_jp": "ヒストリエ",
+   "span_type": "seasonal",
+   "start_date": "1/8",
+   "day_of_week": 5,
+   "broadcast_text": "1/8周五深夜",
+   "official_url": "https://www.historie.info/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1G9yBzdEAN/",
+   "tags": [
+    "历史",
+    "战争",
+    "记录者"
+   ],
+   "bangumi": {
+    "id": "619074",
+    "url": "https://bgm.tv/subject/619074",
+    "type": "tv",
+    "title_ja": "ヒストリエ",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "平屋小品",
+   "title_jp": "ひらやすみ",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六深夜",
+   "official_url": "https://hirayasumi-anime.jp/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1V3kUzEEiK/",
+   "tags": [
+    "日常",
+    "治愈",
+    "情感"
+   ],
+   "bangumi": {
+    "id": "572435",
+    "url": "https://bgm.tv/subject/572435",
+    "type": "tv",
+    "title_ja": "ひらやすみ",
+    "title_zh_hans": [
+     "平屋小品"
+    ],
+    "begin": "2027-01-09T14:45:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "祝福",
+   "title_jp": "ブレス/BLESS",
+   "span_type": "seasonal",
+   "start_date": "1/8",
+   "day_of_week": 5,
+   "broadcast_text": "1/8周五深夜",
+   "official_url": "https://bless-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1yDkfzhEKS/",
+   "tags": [
+    "青春",
+    "校园",
+    "成长"
+   ],
+   "bangumi": {
+    "id": "633697",
+    "url": "https://bgm.tv/subject/633697",
+    "type": "tv",
+    "title_ja": "ブレス/BLESS",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "用锅子挡子弹的同时",
+   "title_jp": "鍋に弾丸を受けながら",
+   "span_type": "seasonal",
+   "start_date": "1/5",
+   "day_of_week": 2,
+   "broadcast_text": "1/5周二深夜",
+   "official_url": "https://nabetama.asmik-ace.co.jp/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1anWd6zE16/",
+   "tags": [
+    "荒诞",
+    "美食",
+    "冒险"
+   ],
+   "bangumi": {
+    "id": "663533",
+    "url": "https://bgm.tv/subject/663533",
+    "type": "tv",
+    "title_ja": "鍋に弾丸を受けながら",
+    "title_zh_hans": [
+     "用锅子挡子弹的同时"
+    ],
+    "begin": "2027-01-05T16:29:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "虎鶫",
+   "title_jp": "虎鶫",
+   "span_type": "seasonal",
+   "start_date": "1/7",
+   "day_of_week": 4,
+   "broadcast_text": "1/7周四深夜",
+   "official_url": "https://toratsugumi.jp/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1QTkyzeE3J/",
+   "tags": [
+    "科幻",
+    "末日",
+    "冒险"
+   ],
+   "bangumi": {
+    "id": "668372",
+    "url": "https://bgm.tv/subject/668372",
+    "type": "tv",
+    "title_ja": "虎鶫",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "蝙蝠杀手",
+   "title_jp": "MURCIÉLAGO ムルシエラゴ",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六晚间",
+   "official_url": "https://murcielago-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1NrCKzQE9e/",
+   "tags": [
+    "以恶制恶",
+    "百合"
+   ],
+   "bangumi": {
+    "id": "665415",
+    "url": "https://bgm.tv/subject/665415",
+    "type": "tv",
+    "title_ja": "MURCIÉLAGO-ムルシエラゴ-",
+    "title_zh_hans": [
+     "蝙蝠杀手"
+    ],
+    "begin": "2027-01-09T13:30:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "离巢的魔王城",
+   "title_jp": "すだちの魔王城",
+   "span_type": "seasonal",
+   "start_date": "12/31",
+   "day_of_week": 4,
+   "broadcast_text": "12/31周四深夜",
+   "official_url": "https://www.sudachi-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1NbC3zNESS/",
+   "tags": [
+    "奇幻",
+    "经营",
+    "日常"
+   ],
+   "bangumi": {
+    "id": "663525",
+    "url": "https://bgm.tv/subject/663525",
+    "type": "tv",
+    "title_ja": "すだちの魔王城",
+    "title_zh_hans": [
+     "离巢的魔王城"
+    ],
+    "begin": "2027-01-04T14:30:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "异世界玩家 用HP1进行 最强最快的迷宫攻略",
+   "title_jp": "異世界マンチキン HP1のままで最強最速ダンジョン攻略",
+   "span_type": "seasonal",
+   "start_date": "1/7",
+   "day_of_week": 4,
+   "broadcast_text": "1/7周四深夜",
+   "official_url": "https://isekai-munchkin.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1NQsm6gEN6/",
+   "tags": [
+    "转生",
+    "奇幻",
+    "冒险"
+   ],
+   "bangumi": {
+    "id": "523074",
+    "url": "https://bgm.tv/subject/523074",
+    "type": "tv",
+    "title_ja": "異世界マンチキン HP1のままで最強最速ダンジョン攻略",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "转生为胖恶女后不知为何 被最终BOSS王子大人迷恋",
+   "title_jp": "おデブ悪女に転生したら、なぜかラスボス王子様に執着されています",
+   "span_type": "seasonal",
+   "start_date": "1/1",
+   "day_of_week": 5,
+   "broadcast_text": "1/1周五晚间",
+   "official_url": "https://odebuakujo-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1kuyUziERm/",
+   "tags": [
+    "转生",
+    "恋爱喜剧"
+   ],
+   "bangumi": {
+    "id": "627283",
+    "url": "https://bgm.tv/subject/627283",
+    "type": "tv",
+    "title_ja": "おデブ悪女に転生したら、なぜかラスボス王子様に執着されています",
+    "title_zh_hans": [
+     "转生为胖恶女后，不知为何被最终BOSS王子大人迷恋"
+    ],
+    "begin": "2027-01-01T13:30:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "爱情接合器",
+   "title_jp": "電撃デイジー",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六深夜",
+   "official_url": "https://dengeki-daisy.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1KG1LzJEBn/",
+   "tags": [
+    "恋爱",
+    "悬疑",
+    "少女"
+   ],
+   "bangumi": {
+    "id": "658909",
+    "url": "https://bgm.tv/subject/658909",
+    "type": "tv",
+    "title_ja": "電撃デイジー",
+    "title_zh_hans": [
+     "爱情接合器"
+    ],
+    "begin": "2027-01-09T14:30:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "在意的人不是他",
+   "title_jp": "気になってる人が男じゃなかった",
+   "span_type": "seasonal",
+   "start_date": "1/8",
+   "day_of_week": 5,
+   "broadcast_text": "1/8周五深夜",
+   "official_url": "https://kinioto-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV146CMzFEog/",
+   "tags": [
+    "百合",
+    "校园",
+    "误会"
+   ],
+   "bangumi": {
+    "id": "538296",
+    "url": "https://bgm.tv/subject/538296",
+    "type": "tv",
+    "title_ja": "気になってる人が男じゃなかった",
+    "title_zh_hans": [
+     "在意的人不是他"
+    ],
+    "begin": "2027-01-08T14:45:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "我与悠兄",
+   "title_jp": "俺と悠兄！",
+   "span_type": "seasonal",
+   "start_date": "1/10",
+   "day_of_week": 7,
+   "broadcast_text": "1/10周日晚间",
+   "official_url": "https://oretoyunii.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1Vq8q6BEcJ/",
+   "tags": [
+    "BL",
+    "年龄差"
+   ],
+   "bangumi": {
+    "id": "545967",
+    "url": "https://bgm.tv/subject/545967",
+    "type": "tv",
+    "title_ja": "俺と悠兄！",
+    "title_zh_hans": [
+     "我与悠兄！",
+     "正太哥哥"
+    ],
+    "begin": "2027-01-10T13:00:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "笔、手铐和事实婚",
+   "title_jp": "ペンと手錠と事実婚",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六深夜",
+   "official_url": "https://pentowappa-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1nuyWz8Ek3/",
+   "tags": [
+    "恋爱",
+    "悬疑",
+    "推理"
+   ],
+   "bangumi": {
+    "id": "642052",
+    "url": "https://bgm.tv/subject/642052",
+    "type": "tv",
+    "title_ja": "ペンと手錠と事実婚",
+    "title_zh_hans": [
+     "笔、手铐和事实婚"
+    ],
+    "begin": "2027-01-09T16:00:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "一式小姐想要知晓恋爱",
+   "title_jp": "一式さんは恋を知りたい。",
+   "span_type": "seasonal",
+   "start_date": "1/7",
+   "day_of_week": 4,
+   "broadcast_text": "1/7周四晚间",
+   "official_url": "https://isshikisan-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1ajxC6rEYo/",
+   "tags": [
+    "恋爱",
+    "警察×侦探"
+   ],
+   "bangumi": {
+    "id": "598013",
+    "url": "https://bgm.tv/subject/598013",
+    "type": "tv",
+    "title_ja": "一式さんは恋を知りたい。",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "伤口与绷带",
+   "title_jp": "傷口と包帯",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六深夜",
+   "official_url": "https://houtaidoumei.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1ke4B6mEdU/",
+   "tags": [
+    "极道",
+    "恋爱",
+    "三角"
+   ],
+   "bangumi": {
+    "id": "668211",
+    "url": "https://bgm.tv/subject/668211",
+    "type": "tv",
+    "title_ja": "傷口と包帯",
+    "title_zh_hans": [
+     "伤口和绷带",
+     "伤口与绷带"
+    ],
+    "begin": "2027-01-09T17:00:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "你是地雷吗 地原同学",
+   "title_jp": "地雷なんですか？地原さん",
+   "span_type": "seasonal",
+   "start_date": "1/7",
+   "day_of_week": 4,
+   "broadcast_text": "1/7周四深夜",
+   "official_url": "https://chiharasan-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1zfeU6dEQr/",
+   "tags": [
+    "校园",
+    "恋爱喜剧"
+   ],
+   "bangumi": {
+    "id": "617493",
+    "url": "https://bgm.tv/subject/617493",
+    "type": "tv",
+    "title_ja": "地雷なんですか？地原さん",
+    "title_zh_hans": [
+     "你是地雷吗？地原同学"
+    ],
+    "begin": "2027-01-07T15:26:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "既然要画恋爱漫画",
+   "title_jp": "描くなるうえは",
+   "span_type": "seasonal",
+   "start_date": "1/8",
+   "day_of_week": 5,
+   "broadcast_text": "1/8周五深夜",
+   "official_url": "https://kakunaru-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV11myzzUEx8/",
+   "tags": [
+    "恋爱喜剧",
+    "漫画家"
+   ],
+   "bangumi": {
+    "id": "609634",
+    "url": "https://bgm.tv/subject/609634",
+    "type": "tv",
+    "title_ja": "描くなるうえは",
+    "title_zh_hans": [
+     "既然要画恋爱漫画"
+    ],
+    "begin": "2027-01-08T15:30:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "巨人大小姐",
+   "title_jp": "ジャイアントお嬢様",
+   "span_type": "seasonal",
+   "start_date": "1/11",
+   "day_of_week": 1,
+   "broadcast_text": "1/11周一深夜",
+   "official_url": "https://giant-ojosama-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1vWk1zkENN/",
+   "tags": [
+    "科幻",
+    "喜剧",
+    "战斗"
+   ],
+   "bangumi": {
+    "id": "541410",
+    "url": "https://bgm.tv/subject/541410",
+    "type": "tv",
+    "title_ja": "ジャイアントお嬢様",
+    "title_zh_hans": [
+     "巨人大小姐"
+    ],
+    "begin": "2027-01-11T16:30:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "与可爱剑圣女师傅的幸福同居生活",
+   "title_jp": "同居している剣聖の女師匠が可愛すぎて毎日幸せです",
+   "span_type": "seasonal",
+   "start_date": "1/3",
+   "day_of_week": 7,
+   "broadcast_text": "1/3周日深夜",
+   "official_url": "https://onnashisho.deregula.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV12eknzZEKX/",
+   "tags": [
+    "师徒",
+    "后宫",
+    "涩涩"
+   ],
+   "bangumi": {
+    "id": "622045",
+    "url": "https://bgm.tv/subject/622045",
+    "type": "tv",
+    "title_ja": "同居している剣聖の女師匠が可愛すぎて毎日幸せです",
+    "title_zh_hans": [
+     "与可爱剑圣女师傅的幸福同居生活"
+    ],
+    "begin": "2027-01-03T16:05:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "迷途偶像地狱变",
+   "title_jp": "はぐれアイドル地獄変",
+   "span_type": "seasonal",
+   "start_date": "1/3",
+   "day_of_week": 7,
+   "broadcast_text": "1/3周日深夜",
+   "official_url": "https://hagureidol.deregula.com/",
+   "source_type": "漫画改编动画",
+   "tags": [
+    "喜剧",
+    "格斗",
+    "涩涩"
+   ],
+   "bangumi": {
+    "id": "718899",
+    "url": "https://bgm.tv/subject/718899",
+    "type": "tv",
+    "title_ja": "はぐれアイドル地獄変",
+    "title_zh_hans": [
+     "迷途偶像地狱变"
+    ],
+    "begin": "2027-01-05T16:00:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "新 狼与香辛料 第2期",
+   "title_jp": "狼と香辛料 MERCHANT MEETS THE WISE WOLF 第2期",
+   "span_type": "seasonal",
+   "start_date": "1/13",
+   "day_of_week": 3,
+   "broadcast_text": "1/13周三深夜",
+   "official_url": "https://spice-and-wolf.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1g91kzKEa4/",
+   "tags": [
+    "重制",
+    "公路",
+    "恋爱"
+   ],
+   "bangumi": {
+    "id": "514926",
+    "url": "https://bgm.tv/subject/514926",
+    "type": "tv",
+    "title_ja": "狼と香辛料 MERCHANT MEETS THE WISE WOLF 第2期",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "猫与龙 第2期",
+   "title_jp": "猫と竜 第2期",
+   "span_type": "seasonal",
+   "start_date": "1/2",
+   "day_of_week": 6,
+   "broadcast_text": "1/2周六晚间",
+   "official_url": "https://nekoryuu-pr.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1CJ14z5ET2/",
+   "tags": [
+    "奇幻",
+    "治愈",
+    "带娃"
+   ],
+   "bangumi": {
+    "id": "703539",
+    "url": "https://bgm.tv/subject/703539",
+    "type": "tv",
+    "title_ja": "猫と竜 第2期",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "香格里拉边境 第3期",
+   "title_jp": "シャングリラ・フロンティア ～クソゲーハンター、神ゲーに挑まんとす～ 3rd Season",
+   "span_type": "seasonal",
+   "start_date": "1/10",
+   "day_of_week": 7,
+   "broadcast_text": "1/10周日下午",
+   "official_url": "https://anime.shangrilafrontier.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV17yCFzsEno/",
+   "tags": [
+    "网游",
+    "冒险",
+    "动作"
+   ],
+   "bangumi": {
+    "id": "548905",
+    "url": "https://bgm.tv/subject/548905",
+    "type": "tv",
+    "title_ja": "シャングリラ・フロンティア～クソゲーハンター、神ゲーに挑まんとす～ 3rd season",
+    "title_zh_hans": [
+     "香格里拉·弗陇提亚～屎作猎人向神作发起挑战～ 第三季",
+     "香格里拉边境~粪作猎人向神作游戏发起挑战~ 第三季",
+     "香格里拉・开拓异境～粪作猎手挑战神作～ 第三季",
+     "香格里拉边境 第三季"
+    ],
+    "begin": "2027-01-10T08:00:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "世界顶尖暗杀者 转生为异世界贵族 第2期",
+   "title_jp": "世界最高の暗殺者、異世界貴族に転生する 第2期",
+   "span_type": "seasonal",
+   "start_date": "1/13",
+   "day_of_week": 3,
+   "broadcast_text": "1/13周三深夜",
+   "official_url": "https://ansatsu-kizoku.jp/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1Cfti62ELc/",
+   "tags": [
+    "转生",
+    "奇幻",
+    "傲天"
+   ],
+   "bangumi": {
+    "id": "456077",
+    "url": "https://bgm.tv/subject/456077",
+    "type": "tv",
+    "title_ja": "世界最高の暗殺者、異世界貴族に転生する 第2期",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "异世界里得到了开挂般能力的我 现实世界中也举世无双 第2期",
+   "title_jp": "異世界でチート能力を手にした俺は、 現実世界をも無双する～レベルアップは人生を変えた～ 2nd Season",
+   "span_type": "seasonal",
+   "start_date": "1/11",
+   "day_of_week": 1,
+   "broadcast_text": "1/11周一深夜",
+   "official_url": "https://www.iseleve.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1E5Jy6gErC/",
+   "tags": [
+    "穿越",
+    "奇幻",
+    "傲天"
+   ],
+   "bangumi": {
+    "id": "638290",
+    "url": "https://bgm.tv/subject/638290",
+    "type": "tv",
+    "title_ja": "異世界でチート能力を手にした俺は、現実世界をも無双する ～レベルアップは人生を変えた～ 2nd Season",
+    "title_zh_hans": [
+     "在异世界获得超强能力的我，在现实世界照样无敌～等级提升改变人生命运～ 第二季"
+    ],
+    "begin": "2027-01-12T15:30:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "虽然我是不完美恶女 Part.2",
+   "title_jp": "ふつつかな悪女ではございますが ～雛宮蝶鼠とりかえ伝～ 第二幕 はじめての外遊編",
+   "span_type": "seasonal",
+   "start_date": "1/10",
+   "day_of_week": 7,
+   "broadcast_text": "1/10周日深夜",
+   "official_url": "https://futsutsuka.net/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1Dbnt6UE9W/",
+   "tags": [
+    "灵魂互换",
+    "反差架空中华风"
+   ],
+   "bangumi": {
+    "id": "705345",
+    "url": "https://bgm.tv/subject/705345",
+    "type": "tv",
+    "title_ja": "ふつつかな悪女ではございますが ～雛宮蝶鼠とりかえ伝～ 第二幕 はじめての外遊編",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "茉莉花官吏传",
+   "title_jp": "茉莉花官吏伝",
+   "span_type": "seasonal",
+   "start_date": "1/5",
+   "day_of_week": 2,
+   "broadcast_text": "1/5周二晚间",
+   "official_url": "https://matsurika-anime.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1Nh8m6pEXe/",
+   "tags": [
+    "宫廷",
+    "恋爱",
+    "成长架空中华风"
+   ],
+   "bangumi": {
+    "id": "590392",
+    "url": "https://bgm.tv/subject/590392",
+    "type": "tv",
+    "title_ja": "茉莉花官吏伝",
+    "title_zh_hans": [
+     "茉莉花官吏传"
+    ],
+    "begin": "2027-01-05T14:00:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "结界师的一轮华",
+   "title_jp": "結界師の一輪華",
+   "span_type": "seasonal",
+   "start_date": "1/6",
+   "day_of_week": 3,
+   "broadcast_text": "1/6周三深夜",
+   "official_url": "https://kekkaishi-ichirinka-anime.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1XkynzgETp/",
+   "tags": [
+    "和风",
+    "恋爱",
+    "妖魔"
+   ],
+   "bangumi": {
+    "id": "579425",
+    "url": "https://bgm.tv/subject/579425",
+    "type": "tv",
+    "title_ja": "結界師の一輪華",
+    "title_zh_hans": [
+     "结界师的一轮华"
+    ],
+    "begin": "2027-01-06T14:00:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "残月下的梅赛德斯",
+   "title_jp": "欠けた月のメルセデス",
+   "span_type": "seasonal",
+   "start_date": "1/10",
+   "day_of_week": 7,
+   "broadcast_text": "1/10周日下午",
+   "official_url": "https://mercedes-anime.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1gukYzeEWi/",
+   "tags": [
+    "转生",
+    "奇幻",
+    "冒险"
+   ],
+   "bangumi": {
+    "id": "576533",
+    "url": "https://bgm.tv/subject/576533",
+    "type": "tv",
+    "title_ja": "欠けた月のメルセデス",
+    "title_zh_hans": [
+     "残月下的梅赛德斯～转生成吸血鬼贵族却面临被抛弃的命运，所以我要制霸地下城～",
+     "残月下的梅赛德斯"
+    ],
+    "begin": "2027-01-10T07:30:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "小红帽在旅途中偶遇尸体",
+   "title_jp": "赤ずきん、旅の途中で死体と出会う。",
+   "span_type": "seasonal",
+   "start_date": "1/3",
+   "day_of_week": 3,
+   "broadcast_text": "1/3深夜首播 #2变为1/13起 每周三深夜",
+   "official_url": "https://akazukin-anime.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1rJaS6sEhf/",
+   "tags": [
+    "童话魔改",
+    "悬疑"
+   ],
+   "bangumi": {
+    "id": "694505",
+    "url": "https://bgm.tv/subject/694505",
+    "type": "tv",
+    "title_ja": "赤ずきん、旅の途中で死体と出会う。",
+    "title_zh_hans": [
+     "小红帽，在旅途中遇见尸体",
+     "小红帽、在旅途中偶遇尸体。",
+     "小红帽在旅行中遇见了……"
+    ],
+    "begin": "2027-01-11T14:00:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "我这个真正的圣女遭到放逐 所以这个国家要完蛋了",
+   "title_jp": "真の聖女である私は追放されました。 だからこの国はもう終わりです。",
+   "span_type": "seasonal",
+   "start_date": "1/10",
+   "day_of_week": 7,
+   "broadcast_text": "1/10周日深夜",
+   "official_url": "https://www.shinnoseijo-anime.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1grkSz2EjN/",
+   "tags": [
+    "退婚",
+    "恋爱",
+    "逆袭"
+   ],
+   "bangumi": {
+    "id": "677162",
+    "url": "https://bgm.tv/subject/677162",
+    "type": "tv",
+    "title_ja": "真の聖女である私は追放されました。 だからこの国はもう終わりです。",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "转生精灵精通魔法后踏上旅程 因为长寿而成为活生生的传说",
+   "title_jp": "魔術を極めて旅に出た転生エルフ、 持て余した寿命で生ける伝説となる",
+   "span_type": "seasonal",
+   "start_date": "12/30",
+   "day_of_week": 3,
+   "broadcast_text": "12/30周三深夜",
+   "official_url": "https://tenseielf.asmik-ace.co.jp/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1W6CPzCEuC/",
+   "tags": [
+    "转生",
+    "奇幻",
+    "冒险"
+   ],
+   "bangumi": {
+    "id": "609035",
+    "url": "https://bgm.tv/subject/609035",
+    "type": "tv",
+    "title_ja": "魔術を極めて旅に出た転生エルフ、持て余した寿命で生ける伝説となる",
+    "title_zh_hans": [
+     "转生精灵精通魔法后踏上旅程，因为长寿而成为活生生的传说"
+    ],
+    "begin": "2027-01-06T15:00:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "直到杂务赋予术师发现自己最强为止",
+   "title_jp": "雑用付与術師が自分の最強に気付くまで 〜迷惑をかけないようにしてきましたが、追放されたので好きに生きることにしました～",
+   "span_type": "seasonal",
+   "start_date": "1/4",
+   "day_of_week": 1,
+   "broadcast_text": "1/4周一晚间",
+   "official_url": "https://zatsuyofuyo-pr.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1Lbkfz2EFk/",
+   "tags": [
+    "奇幻",
+    "冒险",
+    "退队"
+   ],
+   "bangumi": {
+    "id": "636493",
+    "url": "https://bgm.tv/subject/636493",
+    "type": "tv",
+    "title_ja": "雑用付与術師が自分の最強に気付くまで 〜迷惑をかけないようにしてきましたが、追放されたので好きに生きることにしました～",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  },
+  {
+   "title": "通过扭蛋增加同伴 打造最强美少女军团",
+   "title_jp": "ガチャを回して仲間を増やす 最強の美少女軍団を作り上げろ",
+   "span_type": "seasonal",
+   "start_date": "1/7",
+   "day_of_week": 4,
+   "broadcast_text": "1/7周四晚间",
+   "official_url": "https://gachanime.jp/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1ZJksz9E7e/",
+   "tags": [
+    "穿越",
+    "后宫",
+    "喜剧"
+   ],
+   "bangumi": {
+    "id": "561171",
+    "url": "https://bgm.tv/subject/561171",
+    "type": "tv",
+    "title_ja": "ガチャを回して仲間を増やす 最強の美少女軍団を作り上げろ",
+    "title_zh_hans": [
+     "通过扭蛋增加同伴 建立最强美少女军团"
+    ],
+    "begin": "2027-01-07T12:25:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "异世界转生骚动记",
+   "title_jp": "異世界転生騒動記",
+   "span_type": "seasonal",
+   "start_date": "1/6",
+   "day_of_week": 3,
+   "broadcast_text": "1/6周三晚间",
+   "official_url": "https://www.soudouki.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1wuWq6KENT/",
+   "tags": [
+    "奇幻",
+    "三魂一体"
+   ],
+   "bangumi": {
+    "id": "635060",
+    "url": "https://bgm.tv/subject/635060",
+    "type": "tv",
+    "title_ja": "異世界転生騒動記",
+    "title_zh_hans": [
+     "异世界转生骚动记"
+    ],
+    "begin": "2027-01-06T13:00:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "转生游戏世界 重玩迷宫就职指南",
+   "title_jp": "ゲーム世界転生〈ダン活〉～ゲーマーは【ダンジョン就活のススメ】を〈はじめから〉プレイする～",
+   "span_type": "seasonal",
+   "start_date": "1/9",
+   "day_of_week": 6,
+   "broadcast_text": "1/9周六深夜",
+   "official_url": "https://dankatsu.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1qB1kzjEzw/",
+   "tags": [
+    "穿越",
+    "奇幻",
+    "养成"
+   ],
+   "bangumi": {
+    "id": "634466",
+    "url": "https://bgm.tv/subject/634466",
+    "type": "tv",
+    "title_ja": "ゲーム世界転生〈ダン活〉～ゲーマーは【ダンジョン就活のススメ】を〈はじめから〉プレイする～",
+    "title_zh_hans": [
+     "游戏世界转生〈地职〉～玩家从〈New Game〉游玩【地下城就职指南】～"
+    ],
+    "begin": "2027-01-09T17:30:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "贤者大叔的异世界生活日记",
+   "title_jp": "アラフォー賢者の異世界生活日記",
+   "span_type": "seasonal",
+   "start_date": "1/4",
+   "day_of_week": 1,
+   "broadcast_text": "1/4周一晚间",
+   "official_url": "https://arafo-kenja.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1ESCPzqE1M/",
+   "tags": [
+    "转生",
+    "奇幻",
+    "喜剧"
+   ],
+   "bangumi": {
+    "id": "643349",
+    "url": "https://bgm.tv/subject/643349",
+    "type": "tv",
+    "title_ja": "アラフォー賢者の異世界生活日記",
+    "title_zh_hans": [
+     "贤者大叔的异世界生活日记"
+    ],
+    "begin": "2027-01-04T12:30:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "被吊销冒险者执照的大叔 与爱女一起歌颂悠闲人生",
+   "title_jp": "冒険者ライセンスを剥奪されたおっさんだけど、愛娘ができたのでのんびり人生を謳歌する",
+   "span_type": "seasonal",
+   "start_date": "1/7",
+   "day_of_week": 4,
+   "broadcast_text": "1/7周四深夜",
+   "official_url": "https://boukensha-license-anime.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV18Qsh6KEyN/",
+   "tags": [
+    "奇幻",
+    "日常",
+    "治愈"
+   ],
+   "bangumi": {
+    "id": "619614",
+    "url": "https://bgm.tv/subject/619614",
+    "type": "tv",
+    "title_ja": "冒険者ライセンスを剥奪されたおっさんだけど、愛娘ができたのでのんびり人生を謳歌する",
+    "title_zh_hans": [
+     "被吊销冒险者执照的大叔，与爱女一起歌颂悠闲人生"
+    ],
+    "begin": "2027-01-07T15:00:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "公主骑士的小白脸",
+   "title_jp": "姫騎士様のヒモ",
+   "span_type": "seasonal",
+   "start_date": "1/3",
+   "day_of_week": 7,
+   "broadcast_text": "1/3周日深夜",
+   "official_url": "https://himehimo.jp/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1zry6zkEyo/",
+   "tags": [
+    "主从",
+    "扭曲",
+    "反差"
+   ],
+   "bangumi": {
+    "id": "537727",
+    "url": "https://bgm.tv/subject/537727",
+    "type": "tv",
+    "title_ja": "姫騎士様のヒモ",
+    "title_zh_hans": [
+     "公主骑士的小白脸"
+    ],
+    "begin": "2027-01-03T14:30:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "悠久愚者阿兹利的贤者之道",
+   "title_jp": "悠久の愚者アズリーの、賢者のすゝめ",
+   "span_type": "seasonal",
+   "start_date": "1/3",
+   "day_of_week": 7,
+   "broadcast_text": "1/3周日晚间",
+   "official_url": "https://asley-anime.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV12QsB6EEHH/",
+   "tags": [
+    "奇幻",
+    "旅行",
+    "反差"
+   ],
+   "bangumi": {
+    "id": "625669",
+    "url": "https://bgm.tv/subject/625669",
+    "type": "tv",
+    "title_ja": "悠久の愚者アズリーの、賢者のすゝめ",
+    "title_zh_hans": [
+     "悠久愚者阿兹利的贤者之道"
+    ],
+    "begin": "2027-01-09T13:00:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "末世孤雄",
+   "title_jp": "ゾンビのあふれた世界で俺だけが襲われない",
+   "span_type": "seasonal",
+   "start_date": "1/1",
+   "day_of_week": 5,
+   "broadcast_text": "1/1周五深夜",
+   "official_url": "https://zom-ore.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV13epY6BERB/",
+   "tags": [
+    "僵尸",
+    "后宫",
+    "涩涩"
+   ],
+   "bangumi": {
+    "id": "478555",
+    "url": "https://bgm.tv/subject/478555",
+    "type": "tv",
+    "title_ja": "ゾンビのあふれた世界で俺だけが襲われない",
+    "title_zh_hans": [
+     "在遍地都是丧尸的世界里唯独我不被袭击"
+    ],
+    "begin": "2027-01-01T16:00:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "SSS级重生猎人",
+   "title_jp": "死して生きるSSS級ハンター",
+   "span_type": "seasonal",
+   "start_date": "1/6",
+   "day_of_week": 3,
+   "broadcast_text": "1/6周三深夜",
+   "official_url": "https://sss-revival.com/",
+   "source_type": "小说改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1NcpJ69Ev3/",
+   "tags": [
+    "战斗",
+    "死亡回溯"
+   ],
+   "bangumi": {
+    "id": "700399",
+    "url": "https://bgm.tv/subject/700399",
+    "type": "tv",
+    "title_ja": "死して生きるSSS級ハンター",
+    "title_zh_hans": [
+     "SSS级重生猎人",
+     "SSS級死而復生的獵人"
+    ],
+    "begin": "2027-01-06T15:45:00.000Z",
+    "matched_by": "exact_zh"
+   }
+  },
+  {
+   "title": "迪士尼 扭曲仙境 SAVANACLAW篇",
+   "title_jp": "ディズニー ツイステッドワンダーランド ザ アニメーション ～エピソード オブ サバナクロー～",
+   "span_type": "seasonal",
+   "start_date": "12/23",
+   "broadcast_text": "12/23网络放送",
+   "official_url": "https://www.disneyplus.com/ja-jp/explore/twisted-wonderland-the-animation-savanaclaw",
+   "source_type": "游戏改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1DGyfz5EYj/",
+   "tags": [
+    "魔法",
+    "校园",
+    "反派"
+   ],
+   "bangumi": {
+    "id": "524988",
+    "url": "https://bgm.tv/subject/524988",
+    "type": "web",
+    "title_ja": "ディズニー ツイステッドワンダーランド ザ アニメーション ～エピソード オブ サバナクロー～",
+    "title_zh_hans": [
+     "迪士尼 扭曲仙境 EPISODE of SAVANACLAW"
+    ],
+    "begin": "2026-12-23T08:00:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
+   "title": "怪物弹珠 梅拉×死神 死神与我的异常之恋",
+   "title_jp": "モンスターストライク メラ×デス 死神と僕の異常な恋",
+   "span_type": "seasonal",
+   "start_date": "1/5",
+   "day_of_week": 2,
+   "broadcast_text": "1/5周二晚间",
+   "official_url": "https://anime.monster-strike.com/meradeath/",
+   "source_type": "游戏改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1tGkkzWE78/",
+   "tags": [
+    "架空",
+    "恋爱",
+    "扭曲"
+   ],
+   "bangumi": {
+    "id": "708167",
+    "url": "https://bgm.tv/subject/708167",
+    "type": "tv",
+    "title_ja": "モンスターストライク メラ×デス 死神と僕の異常な恋",
+    "title_zh_hans": [],
+    "begin": null,
+    "matched_by": "human"
+   }
+  }
+ ],
+ "pending": []
+}

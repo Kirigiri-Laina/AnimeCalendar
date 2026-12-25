@@ -1,0 +1,118 @@
+name: Desktop
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: python -m pip install -r scripts/requirements.txt
+      - run: python -m unittest discover -s scripts -p 'test_*.py'
+      - run: python scripts/catalog.py --check
+      - run: npm run build
+  build:
+    name: Build ${{ matrix.name }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: macOS-arm64
+            os: macos-15
+            target: aarch64-apple-darwin
+          - name: macOS-x64
+            os: macos-15
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
+      PLATFORM: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install Rust target
+        shell: bash
+        run: |
+          rustup default stable
+          rustup target add "$TARGET"
+      - name: Windows portable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npm run tauri -- build --ci --no-bundle --target $env:TARGET
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path release
+          Copy-Item -LiteralPath "src-tauri/target/$env:TARGET/release/bangumi-timetable.exe" -Destination 'release/BangumiTimetable.exe'
+          Copy-Item -LiteralPath LICENSE,NOTICE.md -Destination release
+          Compress-Archive -Path release/* -DestinationPath "BangumiTimetable-$env:PLATFORM.zip"
+      - name: Verify native API routes
+        if: runner.os == 'Windows'
+        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml --target ${{ matrix.target }}
+      - name: macOS disk image
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          npm run tauri -- build --ci --bundles app --target "$TARGET"
+          mkdir release
+          app="release/Bangumi Timetable.app"
+          ditto "src-tauri/target/$TARGET/release/bundle/macos/Bangumi Timetable.app" "$app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          arch="${TARGET%%-*}"
+          if [ "$arch" = aarch64 ]; then arch=arm64; fi
+          lipo "$app/Contents/MacOS/bangumi-timetable" -verify_arch "$arch"
+          ln -s /Applications release/Applications
+          cp LICENSE NOTICE.md release/
+          hdiutil create -volname "Bangumi Timetable" -srcfolder release -format UDZO "BangumiTimetable-$PLATFORM.dmg"
+          hdiutil verify "BangumiTimetable-$PLATFORM.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: BangumiTimetable-${{ matrix.name }}.*
+          if-no-files-found: error
+          retention-days: 5
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          test "v$(node -p 'require("./package.json").version')" = "$VERSION"
+          cd artifacts
+          test -s BangumiTimetable-Windows-x64.zip
+          test -s BangumiTimetable-macOS-arm64.dmg
+          test -s BangumiTimetable-macOS-x64.dmg
+          sha256sum BangumiTimetable-* > SHA256SUMS.txt
+          gh release create "$VERSION" --verify-tag --title "番组课表 $VERSION" --notes-file ../docs/release.md ./*

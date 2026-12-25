@@ -1,0 +1,101 @@
+/** 公开数据按整套快照切换。远端文件不完整时保留当前版本。 */
+const base = 'https://raw.githubusercontent.com/Kirigiri-Laina/BangumiTimetable/main/public/data/'
+const core = ['live.json', 'enhance.json', 'seasons.json']
+const seasonKey = /^\d{4}(01|04|07|10)$/
+export interface Catalog {
+  version: 1
+  generated: string
+  files: Record<string, string>
+  report: { season: string; bangumiData: number; yuc: number; union: number; conflicts: { id: number }[]; pending: string[] }
+}
+let current: Catalog | undefined
+let bundled: Catalog | undefined
+let data = new Map<string, any>()
+let updating: Promise<boolean> | undefined
+
+export type PublicState = { phase: 'checking' | 'updated' | 'cached' | 'offline'; catalog?: Catalog }
+let state: PublicState = { phase: 'checking' }
+const listeners = new Set<() => void>()
+export const getPublicState = () => state
+export function subscribePublic(fn: () => void) {
+  listeners.add(fn)
+  return () => { listeners.delete(fn) }
+}
+
+function publish(phase: PublicState['phase']) {
+  state = { phase, catalog: current }
+  listeners.forEach((fn) => fn())
+}
+
+async function download(name: string, hash?: string) {
+  const response = await fetch(base + name, {
+    credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout?.(12000),
+  })
+  if (!response.ok) throw Error('HTTP ' + response.status)
+  const bytes = await response.arrayBuffer()
+  if (bytes.byteLength > 5_000_000) throw Error('File too large')
+  if (hash) {
+    const digest = await crypto.subtle.digest('SHA-256', bytes)
+    const actual = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+    if (actual !== hash) throw Error('Incomplete snapshot')
+  }
+  return JSON.parse(new TextDecoder().decode(bytes))
+}
+
+function valid(c: Catalog) {
+  return c?.version === 1 && Number.isFinite(Date.parse(c.generated)) &&
+    core.every((name) => /^[a-f0-9]{64}$/.test(c.files?.[name])) &&
+    seasonKey.test(c.report?.season) && Array.isArray(c.report.conflicts) && Array.isArray(c.report.pending)
+}
+
+async function check() {
+  publish('checking')
+  try {
+    if (!current) {
+      const r = await fetch(import.meta.env.BASE_URL + 'data/catalog.json')
+      if (r.ok) {
+        const local = await r.json()
+        if (valid(local)) current = bundled = local
+      }
+    }
+    const next: Catalog = await download('catalog.json')
+    if (!valid(next) || (current && Date.parse(next.generated) < Date.parse(current.generated))) throw Error('Invalid catalog')
+    if (current && JSON.stringify(current.files) === JSON.stringify(next.files)) {
+      publish('cached')
+      return false
+    }
+    const [live, enhance, seasons] = await Promise.all(core.map((name) => download(name, next.files[name])))
+    if (live.generated_at !== next.generated || !live.items?.length || !live.calendar?.length || !enhance.entries ||
+        !seasons.seasons?.length || !seasons.seasons.every((q: string) => seasonKey.test(q) &&
+          /^[a-f0-9]{64}$/.test(next.files['season-' + q + '.json']))) throw Error('Invalid release')
+    data = new Map([['live.json', live], ['enhance.json', enhance], ['seasons.json', seasons]])
+    current = next
+    publish('updated')
+    return true
+  } catch {
+    publish('offline')
+    return false
+  }
+}
+
+export function checkPublicData() {
+  return updating ??= check().finally(() => { updating = undefined })
+}
+
+export async function publicFile(name: string): Promise<any | undefined> {
+  const saved = data.get(name)
+  if (saved) return saved
+  if (!/^season-\d{4}(01|04|07|10)\.json$/.test(name)) return
+  const snapshot = current
+  const hash = snapshot?.files[name]
+  if (!hash || hash === bundled?.files[name]) return
+  try {
+    const pack = await download(name, hash)
+    if (pack.season !== name.slice(7, 13) || !pack.shows?.length) throw Error('Wrong season')
+    if (snapshot === current) data.set(name, pack)
+    return pack
+  } catch {
+    if (!bundled?.files[name]) throw Error('Archive unavailable')
+  }
+}

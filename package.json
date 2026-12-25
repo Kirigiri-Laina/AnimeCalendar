@@ -1,0 +1,32 @@
+{
+  "name": "bangumi-timetable-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "node --test --test-concurrency=3 --test-timeout=60000 \"test/*.test.mjs\"",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "desktop": "tauri dev",
+    "desktop:build": "tauri build"
+  },
+  "dependencies": {
+    "qrcode-generator": "1.4.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-opener": "^2"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "@tauri-apps/cli": "2.13.1"
+  },
+  "license": "MIT",
+  "repository": "github:Kirigiri-Laina/BangumiTimetable"
+}
