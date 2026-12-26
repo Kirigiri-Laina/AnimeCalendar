@@ -1,4 +1,4 @@
-/** 按放送日取放送:周 / 日 / 月视图、今天更新、迷你月历、撞档共用,同一次放出在哪里都落在同一天、同一时刻 */
+/** 按放送日取放送:周 / 日 / 月视图、今天更新、迷你月历共用,同一次放出在哪里都落在同一天、同一时刻 */
 import type { Settings, Show } from '../types'
 import { dateOnly, epTime, occurrencesBetween, type Occurrence } from './schedule'
 import { DAY_MS, addDays, airDay, airDayStart, dayNumber, type AirDay } from './time'
@@ -52,25 +52,4 @@ export function daysToPremiere(shows: Show[], settings: Settings, now: number): 
   const left = shows.map((s) => firstAirDay(s, settings)).flatMap((d) => (d ? [dayNumber(d) - today] : []))
   const ahead = left.filter((n) => n > 0)
   return ahead.length ? Math.min(...ahead) : null
-}
-
-/** 撞档按具体放送时刻判断。个人速览默认查未来两周，放送课表查所选时段。 */
-export function clashes(shows: Show[], settings: Settings, now: number, through = now + 14 * DAY_MS): { day: number; minutes: number; shows: Show[] }[] {
-  const byTime = new Map<number, Show[]>()
-  for (const s of shows)
-    for (const o of occurrencesBetween(s, now, through)) {
-      if (dateOnly(s, o.ep, o.broadcast)) continue
-      const at = byTime.get(o.t) ?? []
-      if (!at.some((item) => item.id === s.id)) byTime.set(o.t, [...at, s])
-    }
-  const slots = new Map<string, { day: number; minutes: number; shows: Set<Show> }>()
-  for (const [t, list] of byTime) {
-    if (list.length < 2) continue
-    const { wd, minutes } = airDay(t, settings)
-    const key = `${wd}:${minutes}`
-    const slot = slots.get(key) ?? { day: wd, minutes, shows: new Set() }
-    list.forEach((s) => slot.shows.add(s))
-    slots.set(key, slot)
-  }
-  return [...slots.values()].map((s) => ({ ...s, shows: [...s.shows] })).sort((a, b) => a.day - b.day || a.minutes - b.minutes)
 }

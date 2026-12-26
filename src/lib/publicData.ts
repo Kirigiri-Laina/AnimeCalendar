@@ -1,8 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
-import { desktop } from './desktop'
+import { nativeApp } from './native'
 
 /** 公开数据按整套快照切换。远端文件不完整时保留当前版本。 */
-const base = 'https://raw.githubusercontent.com/Kirigiri-Laina/BangumiTimetable/main/public/data/'
+const base = 'https://raw.githubusercontent.com/Kirigiri-Laina/AnimeCalendar/main/public/data/'
 const core = ['live.json', 'enhance.json', 'seasons.json']
 const seasonKey = /^\d{4}(01|04|07|10)$/
 export interface Catalog {
@@ -70,7 +70,7 @@ function useLocal({ catalog, files, changed }: Snapshot) {
 }
 
 export async function preparePublic() {
-  if (!desktop) return
+  if (!nativeApp) return
   try {
     useLocal(await invoke<Snapshot>('load_public'))
     publish('local')
@@ -83,7 +83,7 @@ export async function preparePublic() {
 async function check(force: boolean) {
   publish('checking')
   try {
-    if (desktop) {
+    if (nativeApp) {
       const changed = useLocal(await invoke<Snapshot>('update_public', { force }))
       publish(changed ? 'updated' : 'cached')
       return changed
@@ -132,11 +132,11 @@ export async function publicFile(name: string): Promise<any | undefined> {
   const hash = snapshot?.files[name]
   if (!hash || hash === bundled?.files[name]) return
   try {
-    const pack = desktop ? await invoke<any>('read_archive', { name, hash }) : await download(name, hash)
+    const pack = nativeApp ? await invoke<any>('read_archive', { name, hash }) : await download(name, hash)
     if (pack.season !== name.slice(7, 13) || !pack.shows?.length) throw Error('Wrong season')
     if (snapshot === current) data.set(name, pack)
     return pack
   } catch {
-    if (!desktop && !bundled?.files[name]) throw Error('Archive unavailable')
+    if (!nativeApp && !bundled?.files[name]) throw Error('Archive unavailable')
   }
 }

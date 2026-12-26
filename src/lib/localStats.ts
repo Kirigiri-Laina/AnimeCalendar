@@ -4,7 +4,7 @@ import { STATUS_TO_TYPE } from './collection'
 import { airDateJst } from './merge'
 import { epTime } from './schedule'
 
-/** 收藏字段取当前账号的本机副本。搁置和仅从课表隐藏的收藏仍计入 Bangumi 统计。 */
+/** 收藏字段取当前账号的本机副本。搁置和仅从日历隐藏的收藏仍计入 Bangumi 统计。 */
 export function localLibrary(cached: Library | null, tracking: Tracking, lookup: (id: number) => Show | undefined): Library | null {
   const saved = new Map(cached?.items.map((item) => [item.id, item]))
   const ids = new Set([...saved.keys(), ...Object.keys(tracking.status).map(Number)])

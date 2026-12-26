@@ -11,11 +11,13 @@ import { behindCount, isTracked } from '../lib/progress'
 import { displayName, getLang, subName, t, wdFull, wdShort } from '../lib/i18n'
 import { UNKNOWN, buildWeek, type Cell, type OffShow } from '../lib/week'
 import ShowCard, { Cover, epMark, moodOf, progressOf } from './ShowCard'
+import Agenda from './Agenda'
 
 interface Props {
+  phone?: boolean
   continuityFilter?: Continuity[]
   layout: 'day' | 'week' // day = 七天标签加当天的表
-  selDay: number | null // 日课表选中的是这周第几天,null = 今天
+  selDay: number | null // 日视图选中的是这周第几天,null = 今天
   onSelDay: (i: number) => void
   onJumpDay: (offset: number) => void
   shows: Show[]
@@ -23,7 +25,7 @@ interface Props {
   settings: Settings
   now: number
   seasonStart: number
-  archive?: boolean // 历史季度:纯课表,不标已播、停更和当前时间
+  archive?: boolean // 历史季度:纯日历,不标已播、停更和当前时间
   upcoming?: boolean // 下季前瞻:不显示日期和今天;日期待定的作品单独列在表下
   friendsMap: FriendsMap
   weekOffset: number // 由 App 持有,工具条和键盘都能翻页
@@ -32,6 +34,7 @@ interface Props {
 }
 
 export default function WeekView({
+  phone,
   layout,
   continuityFilter,
   selDay,
@@ -66,7 +69,7 @@ export default function WeekView({
   // 打开本周时把"现在"滚到视野上部,前后都看得见
   const nowRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!showToday) return
+    if (!showToday || (phone && layout === 'week')) return
     const mark = nowRef.current
     const box = mark?.closest<HTMLElement>('.view-area')
     if (!mark || !box) return
@@ -75,7 +78,7 @@ export default function WeekView({
     // 从尽量早的一行开始显示,"现在"要在视野上部六成以内;比当天第一行还早时,从"现在"开始
     const near = [...box.querySelectorAll('.week-grid .wg-time, .dt-row')].map(top).filter((y) => top(mark) - y < (box.clientHeight - head) * 0.6)
     box.scrollTop = Math.max(0, Math.min(top(mark), ...near) - head)
-  }, [showToday, layout])
+  }, [showToday, layout, phone])
 
   // 版面不超过 640 像素时(见 styles.css),格子里只有封面,宽度随列宽变化,约为版面的八分之一
   const [coverWidth, setCoverWidth] = useState<number>()
@@ -100,9 +103,14 @@ export default function WeekView({
 
   const days = dayHeads.map((h) => h.wd)
   const sel = selDay === null ? todayWd : dayHeads[selDay].wd
+  const sections = useRef(new Map<number, HTMLElement>())
+  useEffect(() => {
+    if (!phone || layout !== 'week') return
+    sections.current.get(sel)?.scrollIntoView({ block: 'start' })
+  }, [phone, layout, sel, weekOffset])
   const offNote = ({ ended, next }: OffShow) =>
     ended ? t('已完结') : next ? t('下次更新 {d}', { d: `${next.mo}/${next.d}` }) : t('下次更新时间未定')
-  // 日课表只列到所选那天为止已经首播的"时间未定"番剧
+  // 日视图只列到所选那天为止已经首播的"时间未定"番剧
   const ofDay = (wd: number) => {
     const n = dayHeads.find((h) => h.wd === wd)!.n
     return rows.flatMap((r) => r.cells.get(wd) ?? []).filter((c) => c.from === undefined || c.from <= n)
@@ -132,16 +140,6 @@ export default function WeekView({
     />
   )
 
-  const cellBody = (list: Cell[], minutes: number, wd: number): ReactNode => {
-    const mine = list.filter((c) => isTracked(tracking, c.show.id)).length
-    return (
-      <>
-        {minutes !== UNKNOWN && mine > 1 && <span className="conflict">{t('{n} 部时间冲突', { n: mine })}</span>}
-        {list.map((c) => card(c, wd))}
-      </>
-    )
-  }
-
   const nowRow = (
     <div className="wg-row" key="now">
       <div className="wg-now-time" data-m={nowEff + 0.5} data-now ref={nowRef} title={t('当前时间')}>
@@ -153,7 +151,27 @@ export default function WeekView({
     </div>
   )
 
-  // 日:上面一排七天,下面是当天的表
+  if (phone && layout === 'week') {
+    const groups = dayHeads.map((h) => ({ ...h, entries: ofDay(h.wd) }))
+    return <div className="phone-week">
+      <div className="day-strip">
+        {groups.map(({ wd, label, entries }, i) => (
+          <button key={wd} aria-pressed={wd === sel} className={showToday && wd === todayWd ? 'today' : ''}
+            onClick={() => { onSelDay(i); sections.current.get(wd)?.scrollIntoView({ block: 'start' }) }}>
+            <b>{wdShort(wd)}</b><span>{label}</span><small>{entries.length || '–'}</small>
+          </button>
+        ))}
+      </div>
+      {groups.map(({ wd, n, label, entries }) => <section key={wd}
+        ref={(el) => { if (el) sections.current.set(wd, el); else sections.current.delete(wd) }}>
+        <Agenda entries={entries} label={label + ' · ' + wdFull(wd)} today={showToday && wd === todayWd}
+          onDay={() => onJumpDay(n - dayNumber(airDay(now, settings)))}
+          {...{ tracking, now, seasonStart, friendsMap, onOpen }} />
+      </section>)}
+    </div>
+  }
+
+  // 日视图可在同周内快速切换日期。
   if (layout === 'day') {
     const all = ofDay(sel)
     const nowAt = showToday && sel === todayWd ? all.findIndex((c) => c.minutes > nowEff) : -2
@@ -166,8 +184,8 @@ export default function WeekView({
       <div className="dt">
         <div className="dt-days">
           {dayHeads.map((h, i) => (
-            <button key={h.wd} className={`${h.wd === sel ? 'on' : ''}${showToday && h.wd === todayWd ? ' today' : ''}`} onClick={() => onSelDay(i)}>
-              <b>{dayName(h.wd)}</b>
+            <button key={h.wd} aria-pressed={h.wd === sel} className={`${h.wd === sel ? 'on' : ''}${showToday && h.wd === todayWd ? ' today' : ''}`} onClick={() => onSelDay(i)}>
+              <b>{phone ? wdShort(h.wd) : dayName(h.wd)}</b>
               <span>{h.label}</span>
             </button>
           ))}
@@ -251,7 +269,7 @@ export default function WeekView({
               <div data-m={minutes} className="wg-time">{minutes === UNKNOWN ? t('未定') : hhmm(minutes)}</div>
               {days.map((wd) => (
                 <div key={wd} className={`wg-cell${showToday && wd === todayWd ? ' today' : ''}`}>
-                  {cellBody(cells.get(wd) ?? [], minutes, wd)}
+                  {cells.get(wd)?.map((c) => card(c, wd))}
                 </div>
               ))}
             </div>
@@ -285,7 +303,7 @@ export default function WeekView({
   )
 }
 
-/** 课表下面的附加清单:本周停更 / 已完结 / 日期待定 */
+/** 日历下面的附加清单:本周停更 / 已完结 / 日期待定 */
 function Extra({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="week-extra">

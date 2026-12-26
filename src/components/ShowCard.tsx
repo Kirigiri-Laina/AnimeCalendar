@@ -197,15 +197,3 @@ export default function ShowCard({
     </button>
   )
 }
-
-/** 只有封面的小卡:手机月课表用,悬停看片名和话数 */
-export function MiniCard({ show, tracking, hint, mark, dim, onOpen }: { show: Show; tracking: Tracking; hint: string; mark?: Mark; dim?: boolean; onOpen: (id: number) => void }) {
-  const st = tracking.status[show.id]
-  const label = [displayName(show), hint, releaseMode(show) === 'once' && t('一次性放送'), st ? t(statusLabel(st)) : ''].filter(Boolean).join(' · ')
-  return (
-    <button className={`mini-card st-${tracking.status[show.id] ?? 'none'}${dim ? ' aired' : ''}`} onClick={() => onOpen(show.id)} title={label} aria-label={label}>
-      <Cover show={show} mark={mark} />
-      {releaseMode(show) === 'once' && <span className="mini-once" aria-hidden>{t('单次')}</span>}
-    </button>
-  )
-}

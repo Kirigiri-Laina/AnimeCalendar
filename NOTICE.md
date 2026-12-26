@@ -1,6 +1,6 @@
 # 署名与数据使用
 
-桌面版源自 [Miint-Sunny / Bangumi_ClassTimeTable](https://github.com/Miint-Sunny/Bangumi_ClassTimeTable/tree/662a6661c041eda6dfd310a1004d36bc9b88e16b) 的代码及历史快照。Copyright © 2026 Miint-Sunny。软件按 [MIT](LICENSE) 发布。修改包括桌面窗口、离线存储、凭据管理、双向同步、公开数据更新、跨季放送时间轴、逐集日期核对、排期校验和发布流程。原站与本发行版分别维护。
+追番日历（Anime Calendar）源自 [Miint-Sunny / Bangumi_ClassTimeTable](https://github.com/Miint-Sunny/Bangumi_ClassTimeTable/tree/662a6661c041eda6dfd310a1004d36bc9b88e16b) 的代码及历史快照。Copyright © 2026 Miint-Sunny。软件按 [MIT](LICENSE) 发布。本项目由 Kirigiri-Laina 独立维护，与 Bangumi 官方无关。修改包括名称和图标、Android 客户端、桌面窗口、离线存储、凭据管理、双向同步、公开数据更新、跨季放送时间轴、逐集日期核对、排期校验和发布流程。原站与本发行版分别维护。
 
 | 来源 | 使用范围与条件 |
 | --- | --- |

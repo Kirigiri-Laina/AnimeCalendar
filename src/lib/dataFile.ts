@@ -1,7 +1,7 @@
 import { publicFile } from './publicData'
 /**
  * 随站点发布的数据文件(live.json、enhance.json)。读取失败先重试一次,仍失败就用上次成功的那份;
- * 都没有才抛错,由上层告诉用户 —— 校正数据缺了,课表照样能画出来,只是时间不对,不说就没人知道。
+ * 都没有才抛错,由上层告诉用户 —— 校正数据缺了,日历照样能画出来,只是时间不对,不说就没人知道。
  */
 const STORE = 'btt-data' // Cache Storage;不占 localStorage 的空间
 

@@ -1,4 +1,4 @@
-name: Desktop
+name: Anime Calendar
 on:
   workflow_dispatch:
   push:
@@ -63,9 +63,9 @@ jobs:
           npm run tauri -- build --ci --no-bundle --target $env:TARGET
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Path release
-          Copy-Item -LiteralPath "src-tauri/target/$env:TARGET/release/bangumi-timetable.exe" -Destination 'release/BangumiTimetable.exe'
+          Copy-Item -LiteralPath "src-tauri/target/$env:TARGET/release/anime-calendar.exe" -Destination 'release/AnimeCalendar.exe'
           Copy-Item -LiteralPath LICENSE,NOTICE.md -Destination release
-          Compress-Archive -Path release/* -DestinationPath "BangumiTimetable-$env:PLATFORM.zip"
+          Compress-Archive -Path release/* -DestinationPath "AnimeCalendar-$env:PLATFORM.zip"
       - name: Verify native API routes
         if: runner.os == 'Windows'
         run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml --target ${{ matrix.target }}
@@ -75,26 +75,63 @@ jobs:
         run: |
           npm run tauri -- build --ci --bundles app --target "$TARGET"
           mkdir release
-          app="release/Bangumi Timetable.app"
-          ditto "src-tauri/target/$TARGET/release/bundle/macos/Bangumi Timetable.app" "$app"
+          app="release/Anime Calendar.app"
+          ditto "src-tauri/target/$TARGET/release/bundle/macos/Anime Calendar.app" "$app"
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
           arch="${TARGET%%-*}"
           if [ "$arch" = aarch64 ]; then arch=arm64; fi
-          lipo "$app/Contents/MacOS/bangumi-timetable" -verify_arch "$arch"
+          lipo "$app/Contents/MacOS/anime-calendar" -verify_arch "$arch"
           ln -s /Applications release/Applications
           cp LICENSE NOTICE.md release/
-          hdiutil create -volname "Bangumi Timetable" -srcfolder release -format UDZO "BangumiTimetable-$PLATFORM.dmg"
-          hdiutil verify "BangumiTimetable-$PLATFORM.dmg"
+          hdiutil create -volname "Anime Calendar" -srcfolder release -format UDZO "AnimeCalendar-$PLATFORM.dmg"
+          hdiutil verify "AnimeCalendar-$PLATFORM.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
-          path: BangumiTimetable-${{ matrix.name }}.*
+          path: AnimeCalendar-${{ matrix.name }}.*
           if-no-files-found: error
           retention-days: 5
-  publish:
+  android:
+    name: Verify Android arm64
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android dependencies
+        run: |
+          npm ci --ignore-scripts
+          rustup default stable
+          rustup target add aarch64-linux-android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "platforms;android-37.0" \
+            "build-tools;36.0.0" "build-tools;37.0.0" "ndk;28.2.13676358"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Build and check unsigned APK
+        run: |
+          npm run tauri -- android build --apk --ci --split-per-abi --target aarch64
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          mapfile -t files < <(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk')
+          test "${#files[@]}" = 1
+          apk="${files[0]}"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > package-info.txt
+          grep -F "package: name='io.github.kirigirilaina.animecalendar'" package-info.txt
+          grep -F "versionName='$(node -p 'require("./package.json").version')'" package-info.txt
+          grep -Fx "native-code: 'arm64-v8a'" package-info.txt
+          if grep -q 'application-debuggable' package-info.txt; then exit 1; fi
+          unzip -tq "$apk"
+  draft:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [verify, build]
+    needs: [verify, build, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -104,15 +141,14 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-      - name: Publish verified packages
+      - name: Prepare draft for local Android signing
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ github.ref_name }}
         run: |
           test "v$(node -p 'require("./package.json").version')" = "$VERSION"
           cd artifacts
-          test -s BangumiTimetable-Windows-x64.zip
-          test -s BangumiTimetable-macOS-arm64.dmg
-          test -s BangumiTimetable-macOS-x64.dmg
-          sha256sum BangumiTimetable-* > SHA256SUMS.txt
-          gh release create "$VERSION" --verify-tag --title "番组课表 $VERSION" --notes-file ../docs/release.md ./*
+          test -s AnimeCalendar-Windows-x64.zip
+          test -s AnimeCalendar-macOS-arm64.dmg
+          test -s AnimeCalendar-macOS-x64.dmg
+          gh release create "$VERSION" --draft --verify-tag --title "追番日历 $VERSION" --notes-file ../docs/release.md AnimeCalendar-*

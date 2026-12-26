@@ -8,7 +8,7 @@ interface Props {
   children: ReactNode
 }
 
-/** 课表上方的一条提示:出了问题、用户需要知道或处理时才出现,右侧是处理它的按钮 */
+/** 日历上方的一条提示:出了问题、用户需要知道或处理时才出现,右侧是处理它的按钮 */
 export default function Notice({ err, action, onAction, disabled, children }: Props) {
   return (
     <div className={`notice${err ? ' err' : ''}`} role={err ? 'alert' : 'status'}>

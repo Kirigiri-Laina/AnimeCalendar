@@ -37,7 +37,7 @@ interface YucTable {
   shows: YucShow[]
 }
 
-/** 下季前瞻:课表的"下季"一项、讨论会都用它 */
+/** 下季前瞻:日历的"下季"一项、讨论会都用它 */
 export interface Upcoming {
   season: string // yyyymm
   shows: Show[]

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use tauri::{AppHandle, State};
 
 const ROOT: &str =
-    "https://raw.githubusercontent.com/Kirigiri-Laina/BangumiTimetable/main/public/data/";
+    "https://raw.githubusercontent.com/Kirigiri-Laina/AnimeCalendar/main/public/data/";
 const MAX_BYTES: usize = 5_000_000;
 
 fn supported(name: &str) -> bool {

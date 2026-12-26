@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { desktop } from './desktop'
+import { nativeApp } from './native'
 import type { BgmAccount, Tracking } from '../types'
 import type { RemotePull } from './bgm'
 import { STATUS_TO_TYPE } from './collection'
@@ -76,7 +76,7 @@ function prepare(key: string) {
 
 function schedule() {
   pending = true
-  if (writes || !desktop) return
+  if (writes || !nativeApp) return
   set({ saving: true })
   // 同一个 JS 事件中修改的进度、基准、冲突及队列作为一批提交。
   writes = Promise.resolve().then(async () => {
@@ -103,7 +103,7 @@ function schedule() {
 }
 
 export async function flushDisk() {
-  if (!desktop) return
+  if (!nativeApp) return
   if (state.unavailable) throw Error('Database unavailable')
   if (pending && !writes) schedule()
   while (writes) await writes
@@ -153,7 +153,7 @@ function hydrate(local: Local, token?: string) {
 }
 
 export async function initPersistence() {
-  if (!desktop) return
+  if (!nativeApp) return
   let limit = DEFAULT_SETTINGS.imageLimit
   try {
     const settings = hydrate(await invoke<Local>('load_local'))
@@ -168,7 +168,7 @@ export async function initPersistence() {
 
 export async function selectProfile(acc: BgmAccount) {
   await flushDisk()
-  if (!desktop) return
+  if (!nativeApp) return
   if (!acc.id) throw Error('Missing account ID')
   const profile: Profile = { id: acc.id, username: acc.username, nickname: acc.nickname, avatar: acc.avatar, remember: !!acc.remember }
   const local = await invoke<Local>('select_profile', { profile, token: acc.remember ? acc.token : null })
@@ -177,7 +177,7 @@ export async function selectProfile(acc: BgmAccount) {
 
 export async function leaveProfile(erase: boolean) {
   await flushDisk()
-  if (!desktop || !profile) return
+  if (!nativeApp || !profile) return
   await invoke('leave_profile', { owner: profile.id, erase })
   hydrate({ prefs: lastPrefs, parts: {}, profile: null, locked: false })
 }
@@ -185,4 +185,4 @@ export async function leaveProfile(erase: boolean) {
 export interface DiskUsage { directory: string; personal: number; public: number; count: number; images: number }
 export const diskUsage = () => invoke<DiskUsage>('disk_usage')
 export const showDirectory = () => invoke('show_directory')
-export const setCoverPolicy = (limit: number, clear = false) => desktop ? invoke('cover_policy', { limit, clear }) : Promise.resolve()
+export const setCoverPolicy = (limit: number, clear = false) => nativeApp ? invoke('cover_policy', { limit, clear }) : Promise.resolve()

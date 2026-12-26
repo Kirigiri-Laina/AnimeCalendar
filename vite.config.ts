@@ -32,7 +32,7 @@ export default defineConfig({
       '/api/bgm': {
         target: 'https://api.bgm.tv',
         changeOrigin: true,
-        headers: { 'User-Agent': 'Kirigiri-Laina/BangumiTimetable (dev)' },
+        headers: { 'User-Agent': 'Kirigiri-Laina/AnimeCalendar (dev)' },
         rewrite: (p: string) => p.replace(/^\/api\/bgm/, ''),
         configure: relay,
       },
@@ -46,14 +46,14 @@ export default defineConfig({
       '/api/p1': {
         target: 'https://next.bgm.tv',
         changeOrigin: true,
-        headers: { 'User-Agent': 'Kirigiri-Laina/BangumiTimetable (dev)' },
+        headers: { 'User-Agent': 'Kirigiri-Laina/AnimeCalendar (dev)' },
         rewrite: (p: string) => p.replace(/^\/api\/p1/, '/p1'),
         configure: relay,
       },
       '/api/timeline': {
         target: 'https://next.bgm.tv',
         changeOrigin: true,
-        headers: { 'User-Agent': 'Kirigiri-Laina/BangumiTimetable (dev)' },
+        headers: { 'User-Agent': 'Kirigiri-Laina/AnimeCalendar (dev)' },
         rewrite: (p: string) => {
           const u = new URL(p, 'http://x')
           const user = u.searchParams.get('user') ?? ''

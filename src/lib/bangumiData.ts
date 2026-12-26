@@ -1,6 +1,6 @@
 import type { AnimeFormat, Show } from '../types'
 import { memory } from './memory'
-import { desktop } from './desktop'
+import { nativeApp } from './native'
 /**
  * 排期数据:精确放送时刻(begin + broadcast 周期)、完结时间、播放平台链接。
  *
@@ -42,7 +42,7 @@ export interface BdItem {
   sites: { site: string; url: string }[]
 }
 
-/** 课表条目的补充信息(scripts/build_live.py 每日从 bgm 官方 API 取) */
+/** 日历条目的补充信息(scripts/build_live.py 每日从 bgm 官方 API 取) */
 export interface SubjectLite {
   platform?: AnimeFormat
   taggedFormat?: AnimeFormat
@@ -170,7 +170,7 @@ async function fetchLive(): Promise<(BdBundle & { t: number }) | null> {
 export async function fetchBangumiData(): Promise<BdBundle> {
   const now = Date.now()
   const live = await fetchLive()
-  if (live && (desktop || now - live.t < STALE)) {
+  if (live && (nativeApp || now - live.t < STALE)) {
     dropOldCache()
     return live
   }
@@ -220,7 +220,7 @@ async function fetchFromCdn(now: number): Promise<BdItem[] | null> {
       lastErr = e
     }
   }
-  console.warn('bangumi-data 拉取失败,课表将缺少精确时间', lastErr)
+  console.warn('bangumi-data 拉取失败,日历将缺少精确时间', lastErr)
   return null
 }
 

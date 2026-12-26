@@ -18,7 +18,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-USER_AGENT = "bangumi-timetable/0.1 (+https://github.com/Kirigiri-Laina/BangumiTimetable)"
+USER_AGENT = "AnimeCalendar/2 (+https://github.com/Kirigiri-Laina/AnimeCalendar)"
 
 
 # 数据源：jsDelivr 走 npm 包路径，比 GitHub raw 稳

@@ -93,9 +93,9 @@ export function DetailBody(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listed.id])
 
-  useEscape(onClose, false) // 宽屏时它是侧栏,方向键仍归课表
+  useEscape(onClose, false) // 宽屏时它是侧栏,方向键仍归日历
 
-  // 课表里还没有总集数的,先用刚取到的:已播、落后、下一集都按它算
+  // 日历里还没有总集数的,先用刚取到的:已播、落后、下一集都按它算
   const show = useMemo(() => (listed.epsTotal || !info?.eps ? listed : { ...listed, epsTotal: info.eps }), [listed, info?.eps])
   const status: WatchStatus | 'none' = tracking.status[show.id] ?? 'none'
   const state = props.occurrence ? eventContinuity(show, props.occurrence) : continuity(show, seasonStart)
@@ -296,7 +296,7 @@ export function DetailBody(props: Props) {
             )}
             {(shifted || mode === 'once' && firstSlot) && <div className="lineup-note">
               {shifted && <>{t('先行放送')} <b>{jstDay(first)}</b>{paren(t('日本日期'))}<br /></>}
-              {firstSlot && <>{t('课表位置')} <b>{firstSlot.y}/{firstSlot.mo}/{firstSlot.d} {hhmm(firstSlot.minutes)}</b>
+              {firstSlot && <>{t('日历位置')} <b>{firstSlot.y}/{firstSlot.mo}/{firstSlot.d} {hhmm(firstSlot.minutes)}</b>
                 {paren(t(settings.tzMode === 'jst' ? '日本时间' : '本地时间'))}{shifted && <br />}</>}
               {shifted && <>{t('新番季度')} <b>{fmtSeason(jstDay(primary).slice(0, 7).replace('-', ''))}</b></>}
             </div>}
@@ -406,7 +406,7 @@ export function DetailBody(props: Props) {
         <div className="dm-sec">
           <div className="sec-t">
             {t('放送信息校正')}
-            {hasLocalOverride ? t('（本机校正）') : show.airFix ? t('（使用公开课表）') : ''}
+            {hasLocalOverride ? t('（本机校正）') : show.airFix ? t('（使用公开数据）') : ''}
           </div>
           {editingFix ? (
             <FixEditor

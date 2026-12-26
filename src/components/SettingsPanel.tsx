@@ -1,6 +1,6 @@
 import Icon from './Icon'
 import StoragePanel from './StoragePanel'
-import { desktop } from '../lib/desktop'
+import { android, nativeApp } from '../lib/native'
 import { getDisk, subscribeDisk } from '../lib/persistence'
 import { hasPending } from '../lib/exit'
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -22,7 +22,7 @@ export const BGM_DOMAINS = ['bgm.tv', 'bangumi.tv', 'chii.in']
 declare const __APP_VERSION__: string
 
 const sections = {
-  general: '通用', timetable: '课表', account: '账号', sync: '同步', friends: '好友', public: '公开课表', storage: '存储', about: '关于',
+  general: '通用', timetable: '日历', account: '账号', sync: '同步', friends: '好友', public: '公开数据', storage: '存储', about: '关于',
 }
 type Section = keyof typeof sections
 
@@ -48,7 +48,7 @@ interface Props {
   onResolve: (c: Conflict, side: 'local' | 'remote') => void
   onResolveAll: (side: 'local' | 'remote') => void
   onChange: (patch: Partial<Settings>) => void
-  onExportIcs: () => void
+  onExportIcs: (share?: boolean) => Promise<void>
   onAbout: () => void
   onClose: () => void
 }
@@ -71,18 +71,26 @@ export default function SettingsPanel({
   onAbout,
   onClose,
 }: Props) {
-  useEscape(onClose)
+  useEscape(() => confirm ? setConfirm(null) : onClose())
   const { phase, catalog, changedFiles } = useSyncExternalStore(subscribePublic, getPublicState, getPublicState)
   const report = catalog?.report
   const [section, setSection] = useState<Section>(initial)
   const [remember, setRemember] = useState(!!account?.remember)
   const [confirm, setConfirm] = useState<'leave' | 'erase' | null>(null)
   const [failure, setFailure] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const exportCalendar = async (share: boolean) => {
+    setExporting(true)
+    try { await onExportIcs(share) } finally { setExporting(false) }
+  }
   const disk = useSyncExternalStore(subscribeDisk, getDisk)
   const onlineAccount = !!account?.token && !account.invalid
   const locked = sync.busy || sync.switching
   useEffect(() => { setSection(initial) }, [initial])
-  useEffect(() => { setConfirm(null); setToken(''); setLoginErr(''); setFailure(false) }, [section])
+  useEffect(() => {
+    setConfirm(null); setToken(''); setLoginErr(''); setFailure(false)
+    document.querySelector('.prefs-page')?.scrollTo(0, 0)
+  }, [section])
   const [name, setName] = useState('')
   const [token, setToken] = useState('')
   const [verifying, setVerifying] = useState(false)
@@ -192,18 +200,18 @@ export default function SettingsPanel({
           </span>
         </div>
 
-        <h3 className="set-h">{t('课表')}</h3>
+        <h3 className="set-h">{t('启动与视图')}</h3>
         <div className="set-row">
           <span className="lbl">{t('启动页面')}</span>
           <span className="seg small" data-setting="startPage">
             {(['mine', 'broadcast', 'last'] as const).map((scope, i) =>
               <button key={scope} className={settings.startPage === scope ? 'on' : ''}
-                onClick={() => onChange({ startPage: scope })}>{t(['我的课表', '放送课表', '上次浏览'][i])}</button>)}
+                onClick={() => onChange({ startPage: scope })}>{t(['我的追番', '放送日历', '上次浏览'][i])}</button>)}
           </span>
         </div>
         {(['personalView', 'broadcastView'] as const).map((key) => (
           <div className="set-row" key={key}>
-            <span className="lbl">{t(key === 'personalView' ? '我的课表默认视图' : '放送课表默认视图')}</span>
+            <span className="lbl">{t(key === 'personalView' ? '我的追番默认视图' : '放送日历默认视图')}</span>
             <span className="seg small" data-setting={key}>
               {(['day', 'week', 'month', 'season'] as const).map((view, i) =>
                 <button key={view} className={settings[key] === view ? 'on' : ''}
@@ -212,7 +220,7 @@ export default function SettingsPanel({
           </div>
         ))}
         <div className="set-row">
-          <span className="lbl" id="watching-groups-label">{t('我的课表补充分组')}</span>
+          <span className="lbl" id="watching-groups-label">{t('我的追番补充分组')}</span>
           <span className="seg small" role="group" aria-labelledby="watching-groups-label" data-setting="expandWatchingGroups">
             {[false, true].map((expanded) => (
               <button key={String(expanded)} className={settings.expandWatchingGroups === expanded ? 'on' : ''}
@@ -224,14 +232,15 @@ export default function SettingsPanel({
           </span>
         </div>
         <p className="set-sub">{t('适用于日、周、月和季视图。搜索时自动展开匹配的分组。')}</p>
-        <Check label={t('记住放送课表筛选条件')} checked={settings.rememberFilters}
+        <Check label={t('记住放送日历筛选条件')} checked={settings.rememberFilters}
           change={(rememberFilters) => onChange({ rememberFilters })} />
         <h3 className="set-h">{t('数据')}</h3>
         <div className="set-row">
           <span className="lbl">{t('导出')}</span>
-          <button className="iconbtn" onClick={onExportIcs}>
+          <button className="iconbtn" disabled={exporting} onClick={() => void exportCalendar(false)}>
             {t('导出追番日历（.ics）')}
           </button>
+          {android && <button className="iconbtn" disabled={exporting} onClick={() => void exportCalendar(true)}>{t('分享日历')}</button>}
         </div>
 
         </>}
@@ -317,26 +326,26 @@ export default function SettingsPanel({
           <button className="iconbtn" onClick={() => void onRefreshPublic()} disabled={phase === 'checking'}>
             {phase === 'checking' ? t('正在检查更新…') : t('检查更新')}
           </button>
-          {desktop && <button className="iconbtn" onClick={() => void onRefreshPublic(true)} disabled={phase === 'checking'}>
+          {nativeApp && <button className="iconbtn" onClick={() => void onRefreshPublic(true)} disabled={phase === 'checking'}>
             {t('重新下载全部季度')}
           </button>}
-          <span role="status">{phase === 'updated' ? t('课表已更新') : phase === 'cached' ? t('已是最新版本') :
-            phase === 'local' ? t('已加载本机课表') : phase === 'offline' ? t('更新未完成，继续使用已有课表') : null}</span>
+          <span role="status">{phase === 'updated' ? t('公开数据已更新') : phase === 'cached' ? t('已是最新版本') :
+            phase === 'local' ? t('已加载本机数据') : phase === 'offline' ? t('更新未完成，继续使用已有数据') : null}</span>
         </div>
         {phase === 'updated' && !!changedFiles && <p className="set-sub">{t('已更新 {n} 个文件', { n: changedFiles })}</p>}
-        <div className="set-note">{t('通过 GitHub 核对文件摘要，仅下载变化的公开数据。校验通过后切换，更新失败仍可离线查看原课表。')}</div>
+        <div className="set-note">{t('通过 GitHub 核对文件摘要，仅下载变化的公开数据。校验通过后切换，更新失败仍可离线查看原有数据。')}</div>
         {catalog && report && (
           <div className="set-note">
             {t('公开数据更新于 {s}', { s: new Date(catalog.generated).toLocaleString() })}<br />
             {t('{s} 新番候选 {n} 部，跨季作品另计', { s: fmtSeason(report.season), n: report.union })}<br />
-            bangumi-data {report.bangumiData} · yuc.wiki {report.yuc} · <a target="_blank" rel="noreferrer" href="https://github.com/Kirigiri-Laina/BangumiTimetable/blob/main/public/data/catalog.json">{t('待核对 {n} 项', { n: report.conflicts.length + report.pending.length })}</a>
+            bangumi-data {report.bangumiData} · yuc.wiki {report.yuc} · <a target="_blank" rel="noreferrer" href="https://github.com/Kirigiri-Laina/AnimeCalendar/blob/main/public/data/catalog.json">{t('待核对 {n} 项', { n: report.conflicts.length + report.pending.length })}</a>
           </div>
         )}
         </>}
         {section === 'storage' && <StoragePanel settings={settings} onChange={onChange} />}
         {section === 'about' && <>
-        <div className="profile-card"><div><b>Bangumi Timetable</b><small>v{__APP_VERSION__} · MIT</small></div>
-          <a className="iconbtn" href="https://github.com/Kirigiri-Laina/BangumiTimetable" target="_blank" rel="noreferrer">GitHub</a>
+        <div className="profile-card"><img src="./icon.svg" width="42" height="42" alt="" /><div><b>{t('追番日历')}</b><small>v{__APP_VERSION__} · MIT</small></div>
+          <a className="iconbtn" href="https://github.com/Kirigiri-Laina/AnimeCalendar" target="_blank" rel="noreferrer">GitHub</a>
         </div>
         <div className="set-row">
           <span className="lbl">{t('更多')}</span>
@@ -399,20 +408,23 @@ export default function SettingsPanel({
         )}
         <h3 className="set-h">{t('自动同步')}</h3>
         {([
-          ['syncStartup', '启动时同步'], ['syncEdits', '修改后自动上传'], ['syncFocus', '返回窗口时同步（至少间隔 5 分钟）'], ['syncOnline', '恢复联网时同步'],
+          ['syncStartup', '启动时同步'], ['syncEdits', '修改后自动上传'],
+          ['syncFocus', android ? '返回前台时同步（间隔 5 分钟，有待上传改动时立即同步）' : '返回窗口时同步（至少间隔 5 分钟）'],
+          ['syncOnline', '恢复联网时同步'],
         ] as const).map(([key, label]) => <Check key={key} label={t(label)} checked={settings[key]} change={(v) => onChange({ [key]: v })} />)}
         <label className="pref-check">{t('前台同步间隔')}
           <select value={settings.syncInterval} onChange={(e) => onChange({ syncInterval: +e.target.value })}>
             {[0, 5, 15, 30, 60].map((n) => <option key={n} value={n}>{n ? t('{n} 分钟', { n }) : t('关闭')}</option>)}
           </select>
         </label>
+        {android ? <p className="set-note">{t('切到后台时先保存到本机。开启自动上传后会尝试发送改动，未完成的改动留待下次同步。')}</p> :
         <label className="pref-check">{t('退出前同步')}
           <select value={settings.exitSync} onChange={(e) => onChange({ exitSync: e.target.value as Settings['exitSync'] })}>
             <option value="auto">{t('有待处理的改动时')}</option>
             <option value="required">{t('每次退出时完整同步')}</option>
             <option value="off">{t('仅保存到本机')}</option>
           </select>
-        </label>
+        </label>}
         <p className="set-note">{t('同一字段在两端改成不同值时，由你决定保留哪一边。离线退出会保留队列和冲突。')}</p>
         </>}
         {section === 'account' && <>
@@ -431,11 +443,11 @@ export default function SettingsPanel({
           <p className="set-sub">{t('访问令牌的生成页面：')}{' '}
             <a href="https://next.bgm.tv/demo/access-token" target="_blank" rel="noreferrer">next.bgm.tv/demo/access-token</a>
           </p>
-          {desktop && <Check label={t('记住登录')} checked={remember} change={setRemember} disabled={verifying} />}
+          {nativeApp && <Check label={t('记住登录')} checked={remember} change={setRemember} disabled={verifying} />}
           {disk.locked && <p className="set-sub err">{t('系统凭据库不可用，请解锁后重试或重新登录。')}</p>}
           {loginErr && <p role="alert" className="set-sub err">{loginErr}</p>}
         </>}
-        {desktop && onlineAccount && <Check label={t('记住登录')} checked={!!account?.remember} disabled={locked || verifying || !!account?.verifyOnUse}
+        {nativeApp && onlineAccount && <Check label={t('记住登录')} checked={!!account?.remember} disabled={locked || verifying || !!account?.verifyOnUse}
           change={async (value) => {
             setFailure(false)
             setVerifying(true)
@@ -443,12 +455,14 @@ export default function SettingsPanel({
             catch { setFailure(true) }
             finally { setVerifying(false) }
           }} />}
-        {desktop && <p className="set-note">{t('勾选后，访问令牌由 Windows 凭据管理器或 macOS 钥匙串保存。未勾选时，关闭应用会清除令牌，个人记录仍保留在本机。')}</p>}
+        {nativeApp && <p className="set-note">{t(android
+          ? '勾选后，令牌由 Android 密钥库加密保护。未勾选时，令牌仅在当前进程中有效，切到后台不会自动退出登录。'
+          : '勾选后，访问令牌由 Windows 凭据管理器或 macOS 钥匙串保存。未勾选时，关闭应用会清除令牌，个人记录仍保留在本机。')}</p>}
         <p className="set-note">{t('取消追番仅在本机隐藏记录，不会删除 Bangumi 收藏。')}</p>
         {account && <>
           <div className="set-row">
             <button className="iconbtn" disabled={sync.switching || verifying} onClick={() => setConfirm('leave')}>{t('退出登录')}</button>
-            {desktop && <button className="iconbtn danger" disabled={locked || verifying || hasPending(sync)}
+            {nativeApp && <button className="iconbtn danger" disabled={locked || verifying || hasPending(sync)}
               onClick={() => setConfirm('erase')}>{t('删除本机账号数据')}</button>}
           </div>
           {hasPending(sync) && <p className="set-sub">{t('有待处理的改动。完成同步并解决冲突后才能删除数据。')}</p>}

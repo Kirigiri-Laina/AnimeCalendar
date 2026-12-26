@@ -1,9 +1,9 @@
 import { memory } from './memory'
-import { desktop, nativeRequest } from './desktop'
+import { nativeApp, nativeRequest } from './native'
 /**
  * Bangumi 收藏的读取与合并规则。流程(登录、续期、何时同步)在 sync.ts,写回在 outbox.ts。
  *
- * 访问令牌仅在会话中使用。选择记住登录时，桌面端另存一份到系统凭据库。
+ * 令牌默认仅在会话中使用。选择记住登录后，应用通过系统凭据服务保护令牌。
  *
  * 同步语义:
  *  - 应用内改动 → 立即入队,防抖后逐条写回(bgm API 无删除收藏,本地取消追番不回写,只记下来不再加回)
@@ -461,7 +461,7 @@ export async function fetchTimeline(username: string, until?: number): Promise<{
   if (until) q.set('until', String(until))
   const query = new URLSearchParams(q)
   query.delete('user')
-  const resp = desktop ? await nativeRequest('p1', '/users/' + encodeURIComponent(username) + '/timeline?' + query) : await fetch(`${import.meta.env.BASE_URL}api/timeline?${q}`, { cache: 'no-store', headers: { Accept: 'application/json' } })
+  const resp = nativeApp ? await nativeRequest('p1', '/users/' + encodeURIComponent(username) + '/timeline?' + query) : await fetch(`${import.meta.env.BASE_URL}api/timeline?${q}`, { cache: 'no-store', headers: { Accept: 'application/json' } })
   if (!resp.ok) throw new Error(`timeline HTTP ${resp.status}`)
   const rows: any[] = await resp.json()
   if (!Array.isArray(rows)) throw new Error('timeline: bad payload')

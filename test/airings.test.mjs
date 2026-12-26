@@ -28,7 +28,7 @@ async function setup({ tz = 'Asia/Shanghai', settings = {} } = {}) {
   return { time, merge, ...sched, ...air, ...ics, seasons, shows, bd, enh, s, props, render, find: (id) => shows.find((x) => x.id === id) }
 }
 const decode = (html) => html.replaceAll('&#x27;', "'").replaceAll('&amp;', '&')
-/** 周课表里的每张卡片:所在列(1..7 = 周一..周日)、行的时刻、番剧、无障碍名称 */
+/** 周视图里的每张卡片:所在列(1..7 = 周一..周日)、行的时刻、番剧、无障碍名称 */
 function weekCells(html) {
   const out = []
   const grid = decode(html.split('class="week-extra"')[0])
@@ -42,7 +42,7 @@ function weekCells(html) {
 }
 const weekCards = (html, name) => weekCells(html).filter((c) => c.label.includes(name)).map((c) => `${c.col} ${c.time} ${c.label}`)
 
-test('真实数据:一周里每次放出,周、日、月课表落在同一天同一时刻', async () => {
+test('真实数据:一周里每次放出,周、日、月视图落在同一天同一时刻', async () => {
   const { time, shows, s, render, airings } = await setup()
   const first = time.weekStartDay(NOW, s)
   const expected = airings(shows, first, 7, s, NOW)
@@ -51,13 +51,13 @@ test('真实数据:一周里每次放出,周、日、月课表落在同一天同
   const on = (wd) => expected.filter((a) => a.day.wd === wd).map((a) => key(a.show.id, time.hhmm(a.day.minutes))).sort()
 
   const week = weekCells(await render('WeekView', { shows })).filter((c) => c.time !== '未定')
-  for (let wd = 1; wd <= 7; wd++) assert.deepEqual(week.filter((c) => c.col === wd).map((c) => key(c.id, c.time)).sort(), on(wd), `周课表 周${wd}`)
+  for (let wd = 1; wd <= 7; wd++) assert.deepEqual(week.filter((c) => c.col === wd).map((c) => key(c.id, c.time)).sort(), on(wd), `周视图 周${wd}`)
 
   for (let i = 0; i < 7; i++) {
     const day = time.addDays(first, i)
     const html = await render('WeekView', { shows, layout: 'day', selDay: i })
     const rows = [...html.matchAll(/<button data-m="(\d+)" data-id="(\d+)" class="dt-row/g)].filter((m) => m[1] !== '9999')
-    assert.deepEqual(rows.map((m) => key(Number(m[2]), time.hhmm(Number(m[1])))).sort(), on(day.wd), `日课表 周${day.wd}`)
+    assert.deepEqual(rows.map((m) => key(Number(m[2]), time.hhmm(Number(m[1])))).sort(), on(day.wd), `日视图 周${day.wd}`)
   }
 
   const month = decode(await render('MonthView', { shows, cursor: { y: 2026, mo: 12 }, onCursor() {} }))
@@ -67,6 +67,26 @@ test('真实数据:一周里每次放出,周、日、月课表落在同一天同
     const here = expected.filter((a) => a.day.d === day.d)
     assert.equal(Number(/class="mg-n">(\d+)</.exec(cell)?.[1] ?? 0), here.length, `${day.d} 日`)
     for (const m of cell.matchAll(/class="nm">([^<]*)</g)) assert.ok(here.some((a) => a.show.nameCn === m[1]), `${day.d} 日 ${m[1]}`)
+  }
+})
+
+test('手机周列表和月历选日复用同一批逐集放送，按周起始日排序', async () => {
+  const { time, shows, s, render, airings } = await setup({ settings: { weekStart: 7 } })
+  const first = time.weekStartDay(NOW, s)
+  const expected = airings(shows, first, 7, s, NOW)
+  const cards = (html) => html.split('</button>').flatMap((button) => {
+    const id = /data-id="(\d+)"/.exec(button)?.[1]
+    const slot = /class="slot-time">(\d+:\d+)<\/span>/.exec(button)?.[1]
+    return id && slot ? [id + ' ' + slot] : []
+  }).sort()
+  const sections = (await render('WeekView', { shows, phone: true })).split('<section>').slice(1)
+  assert.equal(sections.length, 7)
+  for (let i = 0; i < 7; i++) {
+    const cursor = time.addDays(first, i)
+    const slot = expected.filter((a) => a.day.wd === cursor.wd && a.day.minutes >= 0)
+      .map((a) => a.show.id + ' ' + time.hhmm(a.day.minutes)).sort()
+    assert.deepEqual(cards(sections[i].split('</section>')[0]), slot)
+    assert.deepEqual(cards(await render('MonthView', { shows, phone: true, cursor })), slot)
   }
 })
 
@@ -114,7 +134,7 @@ test('翻回以前的一周:「下次」从那一周往后找', async () => {
   assert.match(html, /下次更新 12\/21/)
 })
 
-test('导出的日历:每次放出一个事件,和课表一一对应', async () => {
+test('导出的日历:每次放出一个事件,和日历一一对应', async () => {
   const { shows, find, buildIcs, occurrencesBetween, totalEps } = await setup()
   const ids = [718694, 663525, 393010, 899] // 一次放 7 集、先行后换档、改过时段、柯南
   const picked = ids.map(find)
@@ -172,11 +192,20 @@ test('奥克兰的月历不错列;1 日凌晨「今天」仍在上个月', async
   assert.deepEqual([y, mo, d], [2027, 2, 28])
 })
 
-test('撞档:只报接下来真会同时放出的,不报已完结和档期不重叠的', async () => {
-  const { find, shows, clashes, s, occurrencesBetween } = await setup()
-  assert.deepEqual(clashes([find(624923), find(643349)], s, NOW), [])
-  const airing = shows.filter((x) => occurrencesBetween(x, NOW, NOW + 7 * 86400_000).length)
-  for (const c of clashes(airing, s, NOW)) assert.ok(c.shows.length >= 2)
+test('两部在看同时更新时，周表和侧栏各自列出两部作品，无需提示冲突', async () => {
+  const { render, props } = await setup()
+  const shows = [1, 2].map(id => ({
+    id, nameCn: '动画' + id, nameJp: '作品' + id, begin: NOW + 3600_000, periodDays: 7, epsTotal: 12, sites: [],
+  }))
+  const tracking = { ...props.tracking, status: { 1: 'watching', 2: 'watching' } }
+  const week = await render('WeekView', { shows, tracking })
+  const cells = weekCells(week)
+  assert.deepEqual(cells.map(c => c.id).sort(), [1, 2])
+  assert.equal(cells[0].col, cells[1].col)
+  assert.equal(cells[0].time, cells[1].time)
+  const panel = await render('SidePanel', { shows, tracking, personal: true, openShow: null })
+  assert.equal(panel.match(/class="dash-row sched-row/g)?.length, 2)
+  assert.doesNotMatch(week + panel, /时间冲突|sec-conflicts|class="conflict"/)
 })
 
 test('下季首播日取第一次放出,倒计时算到最早那部', async () => {

@@ -1,12 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#16171d"/>
-  <rect x="16" y="16" width="480" height="480" rx="84" fill="none" stroke="#ec9aa2" stroke-width="20"/>
-  <rect x="88" y="120" width="336" height="14" rx="7" fill="#ec9aa2" opacity="0.85"/>
-  <rect x="88" y="180" width="96" height="70" rx="10" fill="#ec9aa2"/>
-  <rect x="208" y="180" width="96" height="70" rx="10" fill="#6fc0e2" opacity="0.9"/>
-  <rect x="328" y="180" width="96" height="70" rx="10" fill="#ec9aa2" opacity="0.55"/>
-  <rect x="88" y="274" width="96" height="70" rx="10" fill="#ddb35c" opacity="0.9"/>
-  <rect x="208" y="274" width="96" height="70" rx="10" fill="#ec9aa2" opacity="0.7"/>
-  <rect x="328" y="274" width="96" height="70" rx="10" fill="#6cc094" opacity="0.85"/>
-  <rect x="88" y="368" width="216" height="24" rx="12" fill="#ec9aa2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <title>追番日历 · 猫咪日历</title>
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2="0.2" y2="1">
+      <stop stop-color="#fffafb"/>
+      <stop offset="1" stop-color="#F3F3F5"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="252" height="252" rx="59" fill="url(#surface)"/>
+  <g stroke="#BE3F58" stroke-linecap="round" stroke-linejoin="round" stroke-width="11">
+    <path d="M189 197 C222 193 240 167 232 142 C226 125 211 132 214 145 C216 154 224 157 233 156" fill="none"/>
+    <path d="M37.5 164 L44 82 L46 50 Q47 32 62 40 L96 60 Q119 53 145 60 L175 40 Q190 31 192 51 L200 154 Q204 213 165 213 H73 Q34 213 37.5 164 Z" fill="#FFFFFF"/>
+    <path d="M42 114 L46 50 Q47 32 62 40 L96 60 Q119 53 145 60 L175 40 Q190 31 192 51 L197 114Z" fill="#FDE9EC"/>
+  </g>
+  <g fill="#2A2A2E">
+    <circle cx="84" cy="86" r="6.5"/>
+    <circle cx="154" cy="86" r="6.5"/>
+    <path d="M105 91 C107 99 116 99 119 93 C122 99 131 99 133 91" stroke="#2A2A2E" stroke-linecap="round" stroke-width="5.4" fill="none"/>
+  </g>
+  <g stroke="#BE3F58" stroke-width="11" stroke-linecap="round">
+    <path d="M77 106 V123 M161 106 V123"/>
+  </g>
+  <g fill="#DEDEE3">
+    <rect x="59" y="136" width="34" height="26" rx="6"/>
+    <rect x="102" y="136" width="34" height="26" rx="6" fill="#F8C8D0"/>
+    <rect x="145" y="136" width="34" height="26" rx="6"/>
+    <rect x="59" y="170" width="34" height="26" rx="6" fill="#F8C8D0"/>
+    <rect x="102" y="170" width="34" height="26" rx="6"/>
+    <rect x="143" y="168" width="38" height="30" rx="8" fill="#EF8F98"/>
+    <path transform="translate(-3 -2)" d="M158 177.5 Q158 175 160.4 176.2 L173.5 183.3 Q176.5 185 173.5 186.7 L160.4 193.8 Q158 195 158 192.5 Z" fill="#2B171B"/>
+  </g>
 </svg>

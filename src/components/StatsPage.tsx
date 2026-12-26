@@ -82,7 +82,7 @@ export default function StatsPage({ account, tracking, lookup, onSync, loading, 
     <div className="stats-page">
         <div className="st-head">
           <button className="iconbtn st-back" onClick={onClose}>
-            ← {t('返回课表')}
+            ← {t('返回日历')}
           </button>
           <h2>{t('追番统计')}</h2>
           <span className="sub">
@@ -216,7 +216,7 @@ export default function StatsPage({ account, tracking, lookup, onSync, loading, 
                 <div className="st-sec">
                   <div className="st-sec-t">
                     {t(st.timelineUnit === 'season' ? '每季追番数量' : '每年追番数量')}
-                    {st.timelineUnit === 'season' && <span className="hint">{t('点击柱形可查看该季课表（2014 年起）')}</span>}
+                    {st.timelineUnit === 'season' && <span className="hint">{t('点击柱形可查看该季日历（2014 年起）')}</span>}
                   </div>
                   {st.timeline.length ? (
                     <Timeline buckets={st.timeline} unit={st.timelineUnit} seasonList={seasonList} onOpenSeason={onOpenSeason} />

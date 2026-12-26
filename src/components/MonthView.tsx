@@ -8,12 +8,14 @@ import { hhmm, addDays, airDay, dayNumber, dayOrder } from '../lib/time'
 import { airings, firstAirDay } from '../lib/airings'
 import { epCountable, epLabel, evidence, hasTime, type Occurrence } from '../lib/schedule'
 import { isTracked } from '../lib/progress'
-import { displayName, t, wdFull } from '../lib/i18n'
-import { MiniCard, epMark, epShort, moodOf } from './ShowCard'
+import { displayName, t, wdFull, wdShort } from '../lib/i18n'
+import Agenda from './Agenda'
+import { epMark, epShort, moodOf } from './ShowCard'
 
 export interface MonthCursor {
   y: number
   mo: number
+  d?: number
 }
 
 interface Props {
@@ -25,8 +27,9 @@ interface Props {
   seasonStart: number
   archive?: boolean // 历史季度:不做已播灰显
   cursor: MonthCursor // 由 App 持有,工具条和键盘都能翻页
-  onJumpDay?: (offset: number) => void // 点日期进入当日课表
+  onJumpDay?: (offset: number) => void // 点日期进入当日视图
   phone: boolean
+  onSelect?: (offset: number) => void
   friendsMap: FriendsMap
   onOpen: (id: number, occurrence?: Occurrence) => void
 }
@@ -47,13 +50,11 @@ interface Cell {
   isToday: boolean
 }
 
-/** 手机每格放几张封面;放不下的不展开时,总数看右上角,全部内容点日期进当天看 */
-const TILES = 4
 const LINES = 8 // 桌面每格写几部的片名,其余的点进当天看
 
-/** 月课表:桌面每部番剧一行片名,手机用封面 */
-export default function MonthView({ shows, tracking, settings, now, archive, cursor, onJumpDay, phone, onOpen, continuityFilter }: Props) {
-  const today = airDay(now, settings) // 凌晨播的归前一天,与周、日课表同一套日界
+/** 手机端点日期时保留月历，下面列出当天的逐集放送。 */
+export default function MonthView({ shows, tracking, settings, now, archive, cursor, onJumpDay, onSelect, phone, onOpen, friendsMap, seasonStart, continuityFilter }: Props) {
+  const today = airDay(now, settings) // 凌晨播的归前一天,与周、日视图同一套日界
   const [grown, setGrown] = useState<Set<string>>(new Set())
 
   const { cells, headWds } = useMemo(() => {
@@ -78,18 +79,19 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
     for (let i = -lead; i < days || cells.length % 7 !== 0; i++) {
       const { y, mo, d } = addDays(first, i)
       const out = mo !== cursor.mo
-      const entries = out ? [] : (buckets.get(keyOf({ y, mo, d })) ?? []).sort((a, b) => a.minutes - b.minutes || a.show.id - b.show.id)
+      const entries = out ? [] : (buckets.get(keyOf({ y, mo, d })) ?? []).sort((a, b) =>
+        Number(a.minutes < 0) - Number(b.minutes < 0) || a.minutes - b.minutes || a.show.id - b.show.id)
       cells.push({ y, mo, d, out, entries, isToday: y === today.y && mo === today.mo && d === today.d })
     }
     return { cells, headWds }
   }, [cursor, shows, settings, now, today.y, today.mo, today.d, archive, continuityFilter])
 
-  // 日期 → 相对今天的偏移(与日课表同一套深夜日界)
+  // 日期 → 相对今天的偏移(与日视图同一套深夜日界)
   const offsetOf = (c: Cell) => dayNumber(c) - dayNumber(today)
 
   const grow = (k: string) => setGrown((g) => new Set(g).add(k))
 
-  /** 月课表按每一话算:这一话播了没看是深色,看过的变浅 */
+  /** 月视图按每一话算:这一话播了没看是深色,看过的变浅 */
   const monthMood = (e: Entry) => {
     const m = moodOf(e.show, tracking, now, e.aired)
     if (tracking.status[e.show.id] !== 'watching' || e.occ.broadcast) return m
@@ -137,41 +139,23 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
     )
   }
 
-  /** 手机格子窄,用封面;在追的排在前面 */
-  const covers = (c: Cell) => {
-    const mine = c.entries.filter((e) => isTracked(tracking, e.show.id))
-    const rest = c.entries.filter((e) => !isTracked(tracking, e.show.id))
-    const wall = [...mine, ...rest]
-    let shown = wall
-    const full = !!onJumpDay // 点得进当天时,封面占满格子,不再留"展开"按钮
-    if (wall.length > TILES && !grown.has(keyOf(c))) {
-      // 留下在看人数最多的几部,再按时刻排回去
-      const pop = (e: Entry) => (isTracked(tracking, e.show.id) ? Infinity : (e.show.watchers ?? 0))
-      const keep = new Set([...wall].sort((a, b) => pop(b) - pop(a)).slice(0, full ? TILES : TILES - 1))
-      shown = wall.filter((e) => keep.has(e))
-    }
-    return (
-      shown.length > 0 && (
-        <div className="mini-wall">
-          {shown.map((e) => (
-            <MiniCard
-              key={`${e.show.id}-${e.occ.broadcast ? 'tv-' : ''}${e.occ.ep}`}
-              show={e.show}
-              tracking={tracking}
-              hint={[epShort(e.show, e.occ), airText(e.show, e.occ.ep, false, e.occ.broadcast)].join(' · ')}
-              mark={epMark(e.show, e.occ)}
-              dim={e.aired}
-              onOpen={(id) => onOpen(id, e.occ)}
-            />
-          ))}
-          {!full && wall.length > shown.length && (
-            <button className="mini-more" title={t('展开')} onClick={() => grow(keyOf(c))}>
-              +{wall.length - shown.length}
-            </button>
-          )}
-        </div>
-      )
-    )
+  if (phone) {
+    const selected = cells.find((c) => !c.out && c.d === cursor.d) ?? cells.find((c) => !c.out && c.isToday) ?? cells.find((c) => !c.out)!
+    const dayLabel = (c: Cell) => c.mo + '/' + c.d + ' · ' + wdFull(addDays(c, 0).wd)
+    return <div className="phone-month">
+      <div className="month-picker">
+        {headWds.map((wd) => <b key={wd}>{wdShort(wd)}</b>)}
+        {cells.map((c) => c.out ? <span key={keyOf(c)} /> : <button
+          key={keyOf(c)} className={c.isToday ? 'today' : ''}
+          aria-pressed={c === selected} aria-label={[dayLabel(c), c.entries.length || t('当天无更新')].join(' · ')}
+          onClick={() => (onSelect ?? onJumpDay)?.(offsetOf(c))}>
+          {c.d}<small>{c.entries.length || ''}</small>
+        </button>)}
+      </div>
+      <Agenda entries={selected.entries} label={dayLabel(selected)} today={selected.isToday}
+        onDay={() => onJumpDay?.(offsetOf(selected))}
+        {...{ tracking, now, seasonStart, friendsMap, onOpen }} />
+    </div>
   }
 
   return (
@@ -192,10 +176,10 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
               ) : (
                 <span className="mg-day">{c.d}</span>
               )}
-              {c.isToday && !phone ? <span className="today-mark">{t('今天')}</span> : null}
+              {c.isToday ? <span className="today-mark">{t('今天')}</span> : null}
               {c.entries.length > 0 && <span className="mg-n">{c.entries.length}</span>}
             </div>
-            {!c.out && (phone ? covers(c) : names(c))}
+            {!c.out && names(c)}
           </div>
         ))}
       </div>

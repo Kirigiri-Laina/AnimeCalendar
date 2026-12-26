@@ -6,14 +6,14 @@ import { dateOnly, nextEpisode, type Occurrence } from '../lib/schedule'
 import { MIN_VOTES, fmtVotes, weightedScore } from '../lib/score'
 import { DAY_MS, addDays, airDay, dayOrder, hhmm, relTime } from '../lib/time'
 import type { Period } from '../lib/period'
-import { airings, clashes } from '../lib/airings'
+import { airings } from '../lib/airings'
 import { displayName, monthTitle, t, wdFull, wdShort } from '../lib/i18n'
 import { DetailBody } from './DetailModal'
 import { Cover, epMark, epShort } from './ShowCard'
 
 const MIN_WIDTH = 240 // 拖到这以下松手 = 收起
 const MAX_WIDTH = 900
-const GAP = 26 // 和课表之间的距离,与 .panel-slot > .side-panel 的 margin-left 一致
+const GAP = 26 // 和日历之间的距离,与 .panel-slot > .side-panel 的 margin-left 一致
 const SLIDE = 240 // 与 .panel-slot 的过渡时长一致
 const AUTO = 'clamp(264px, 20.83vw, 320px)' // 没拖动过时,宽度随窗口走
 
@@ -123,10 +123,6 @@ function DashBody(props: Props) {
     return st === 'watching' || st === 'wish'
   })
 
-  // 选中的时段可能同时包含新番与长篇。按同一时间轴判断，休播周不报常规档冲突。
-  const conflicts = archive ? [] : clashes(tracked, settings, Math.max(now, period?.lo ?? now), period?.hi)
-
-  // 共同追番:我在追 × 好友公开在看
   const mutual = (() => {
     const byFriend = new Map<string, Show[]>()
     for (const s of tracked) {
@@ -204,7 +200,7 @@ function DashBody(props: Props) {
       {idle ? (
         <>
           <div className="dash-hint">
-            {t('点击课表中的番剧可查看详情。')}
+            {t('点击日历中的番剧可查看详情。')}
             <br />
             {period ? t('将番剧标为“在看”或“想看”后，此处显示未观看的话数和更新日程。') : t('暂无在看的动画')}
           </div>
@@ -281,33 +277,6 @@ function DashBody(props: Props) {
             </div>
           )}
         </>
-      )}
-
-      {!archive && conflicts.length > 0 && (
-        <div className="dm-sec sec-conflicts">
-          <div className="sec-t">{t('时间冲突')}</div>
-          {conflicts.map((c) => (
-            <div key={`${c.day}:${c.minutes}`} className="conflict-group">
-              <div className="cg-when">
-                {wdFull(c.day)} {hhmm(c.minutes)}
-              </div>
-              {c.shows.map((s) => {
-                const behind = behindCount(s, tracking, now)
-                const fr = friendsMap.get(s.id)?.size ?? 0
-                return (
-                  <div key={s.id} className="dash-row">
-                    <a href="#" className="nm" onClick={openLink(s.id)} title={displayName(s)}>
-                      {displayName(s)}
-                    </a>
-                    {s.score ? <span className="score">★{s.score.toFixed(1)}</span> : null}
-                    {fr > 0 ? <span className="user">{t('好友 {n}', { n: fr })}</span> : null}
-                    {behind > 0 ? <span className="behind">-{behind}</span> : null}
-                  </div>
-                )
-              })}
-            </div>
-          ))}
-        </div>
       )}
 
       {mutual.length > 0 && (
@@ -428,11 +397,11 @@ function TopRated(props: Props & { openLink: (id: number) => (e: MouseEvent) => 
 }
 
 type MiniCalProps = Pick<Props, 'shows' | 'tracking' | 'settings' | 'now'> & {
-  selected?: number // 日课表选中的日期,相对今天的天数;周课表不传
+  selected?: number // 日视图选中的日期,相对今天的天数;周视图不传
   onJumpDay: (offset: number) => void
 }
 
-/** 迷你月历:追番的更新日打点,点日期进当天的日课表 */
+/** 迷你月历:追番的更新日打点,点日期进当天的日视图 */
 export function MiniCal({ shows, tracking, settings, now, selected, onJumpDay }: MiniCalProps) {
   const p = addDays(airDay(now, settings), selected ?? 0)
   const daysInMonth = new Date(Date.UTC(p.y, p.mo, 0)).getUTCDate()

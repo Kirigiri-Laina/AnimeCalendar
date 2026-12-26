@@ -1,3 +1,5 @@
+import { invoke } from '@tauri-apps/api/core'
+import { android } from './native'
 import { downloadBlob } from './download'
 import { displayName, t } from './i18n'
 import type { Show, Tracking } from '../types'
@@ -12,10 +14,10 @@ const text = (s: string) => s.replace(/([,;\\])/g, '\\$1').replace(/\r?\n/g, '\\
 
 /**
  * 只导出自己在追(想看+在看)的番的更新日历 —— 同类 ICS 项目都是全量导出。
- * 每次放出一个事件,和课表上看到的一一对应:停播、改期、整批上架都不会被排成每周一次。
+ * 每次放出一个事件,和日历上看到的一一对应:停播、改期、整批上架都不会被排成每周一次。
  */
 export function buildIcs(shows: Show[], tracking: Tracking, now: number): string {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//bangumi-timetable//CN', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${text(t('番组课表'))}`]
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Anime Calendar//CN', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${text(t('追番日历'))}`]
   for (const show of shows) {
     const st = tracking.status[show.id]
     if (st !== 'wish' && st !== 'watching') continue
@@ -38,6 +40,8 @@ export function buildIcs(shows: Show[], tracking: Tracking, now: number): string
   return lines.join('\r\n')
 }
 
-export function downloadIcs(content: string) {
-  downloadBlob(new Blob([content], { type: 'text/calendar;charset=utf-8' }), 'bangumi-timetable.ics')
+export async function downloadIcs(content: string, share = false) {
+  if (android) return invoke<boolean>('export_calendar', { content, share })
+  downloadBlob(new Blob([content], { type: 'text/calendar;charset=utf-8' }), 'AnimeCalendar.ics')
+  return true
 }

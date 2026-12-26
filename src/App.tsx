@@ -3,6 +3,8 @@ import ExitDialog from './components/ExitDialog'
 import SyncIndicator from './components/SyncIndicator'
 import { checkPublicData } from './lib/publicData'
 import { getDisk } from './lib/persistence'
+import { android } from './lib/native'
+import { listenForBack } from './lib/mobile'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import type { AirFix, FriendsMap, Scope, Settings, Show, View } from './types'
 import { fetchCalendar, fillSubjects, type CalItem, type SubjectInfo } from './lib/api'
@@ -134,7 +136,7 @@ export default function App() {
   // 加载失败按来源记:一个历史季打不开,不影响当季和别的季
   const [errors, setErrors] = useState<Record<string, unknown>>({}) // 'live' 或归档季 YYYYMM
   const [noEnhance, setNoEnhance] = useState(false) // 放送校正数据没读到
-  const [dataTry, setDataTry] = useState(0) // 加一 = 重新读取课表数据
+  const [dataTry, setDataTry] = useState(0) // 加一 = 重新读取日历数据
   const [reloading, setReloading] = useState(false)
   const packed = useRef(new Set<number>()) // 每日数据包里收过的条目:它没写的封面、集数,bgm 上当天也没有
   const [seasonList, setSeasonList] = useState<string[]>([])
@@ -159,7 +161,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState<boolean | 'account' | 'sync' | 'storage'>(false)
   const [jump, setJump] = useState<{ id: number; from: number; to: number; owner?: string } | null>(null)
   const [showAbout, setShowAbout] = useState(false)
-  // 顶层页面:课表 / 统计(#stats),浏览器后退可回课表
+  // 顶层页面:日历 / 统计(#stats),浏览器后退可回日历
   const [page, setPage] = useState<Page>(() => pageOfHash())
   // 下季首播资料只用于补齐时间轴，浏览范围始终由日期决定。
   const [nextUp, setNextUp] = useState<Upcoming | null>(null)
@@ -202,7 +204,7 @@ export default function App() {
     }
   }, [settings.theme])
 
-  // ── 页面切换(#stats):进入子页 pushState,浏览器后退回课表 ──
+  // ── 页面切换(#stats):进入子页 pushState,浏览器后退回日历 ──
   const gotoPage = useCallback((p: Page) => {
     if (p === pageRef.current) return
     pageRef.current = p
@@ -222,6 +224,7 @@ export default function App() {
 
   // ── Bangumi 账号:登录与同步都在 lib/sync.ts ─────────────────────
   useEffect(() => engine.start(), [engine])
+  useEffect(listenForBack, [])
 
   const endSession = useCallback(async (erase: boolean) => {
     await engine.switchProfile(null, erase)
@@ -251,18 +254,27 @@ export default function App() {
 
   useEffect(() => {
     if (!settings.publicUpdates) return
-    const check = () => void refreshPublic(false)
+    let checked = 0
+    const check = () => {
+      checked = Date.now()
+      void refreshPublic(false)
+    }
+    const resume = () => {
+      if (!document.hidden && Date.now() - checked >= 6 * 3600_000) check()
+    }
     check()
     const id = window.setInterval(check, 6 * 3600_000)
     window.addEventListener('online', check)
+    if (android) document.addEventListener('visibilitychange', resume)
     return () => {
       clearInterval(id)
       window.removeEventListener('online', check)
+      document.removeEventListener('visibilitychange', resume)
     }
   }, [refreshPublic, settings.publicUpdates])
 
   const sourceSeason = currentSeason(now).yyyymm
-  // 先用随站点发布的放送表快照出图,实时的到了再换上:首屏不等 bgm,bgm 接口挂了课表也照常。
+  // 先用随站点发布的放送表快照出图,实时的到了再换上:首屏不等 bgm,bgm 接口挂了日历也照常。
   useEffect(() => {
     let alive = true
     ;(async () => {
@@ -335,7 +347,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shows?.length, tracking.status]) // 条目本身补全了不重跑,多了、少了才重跑
 
-  /** 用取到的条目信息补上课表里缺的几项。没有可补的就原样返回,整张课表不重新计算 */
+  /** 用取到的条目信息补上日历里缺的几项。没有可补的就原样返回,整张日历不重新计算 */
   const applySubjectInfo = useCallback((info: SubjectInfo) => {
     const fill = (list: Show[]): Show[] => {
       const s = list.find((x) => x.id === info.id)
@@ -506,10 +518,17 @@ export default function App() {
   }, [scoped, tracking.status])
   const tracked = useMemo(() => [...(allShows?.values() ?? [])].filter((s) => isTracked(tracking, s.id)),
     [allShows, tracking.status])
-  const exportIcs = useCallback(() => {
+  const exportIcs = useCallback(async (share = false) => {
     const ics = buildIcs(tracked, tracking, Date.now())
-    if (ics.includes('BEGIN:VEVENT')) downloadIcs(ics)
-    else window.alert(t('暂无可导出的放送。日历仅包含在看和想看番剧的后续更新。'))
+    if (!ics.includes('BEGIN:VEVENT')) {
+      window.alert(t('暂无可导出的放送。日历仅包含在看和想看番剧的后续更新。'))
+      return
+    }
+    try {
+      await downloadIcs(ics, share)
+    } catch {
+      window.alert(t('无法导出日历，请检查可用空间或选择其他应用。'))
+    }
   }, [tracked, tracking])
 
   const wide = useMedia(WIDE)
@@ -535,6 +554,10 @@ export default function App() {
     setCursor(offset ? addDays(today, offset) : null)
     setView('day')
   })
+  const focusDay = (offset: number) => {
+    setOpenOccurrence(undefined)
+    setCursor(offset ? addDays(today, offset) : null)
+  }
   const selectQuarter = (key: string) => withViewTransition(() => {
     setCursor(quarterCursor(key, current.season))
     setOpenId(null)
@@ -573,6 +596,12 @@ export default function App() {
       case 'w': changeView('week'); break
       case 'm': changeView('month'); break
       case 's': changeView('season'); break
+      case 'escape':
+        if (advOpen) setAdvOpen(false)
+        else if (phone && searchOpen) setSearchOpen(false)
+        else if (phone && query) setQuery('')
+        else return
+        break
       default: return
     }
     e.preventDefault()
@@ -597,7 +626,7 @@ export default function App() {
     </ErrorBoundary>
   )
 
-  // 课表上方的提示
+  // 日历上方的提示
   const failedCount = account && !account.invalid ? sync.failed.length : 0
   const conflictCount = account ? sync.conflicts.length : 0
   const enhanceMissing = page === 'timetable' && (noEnhance || !!historyData?.failed.length)
@@ -668,12 +697,14 @@ export default function App() {
     <div className="container">
       <header className="site-header">
         <h1>
-          {t('番组课表')}
+          <img className="brand-icon" src="./icon.svg" width="30" height="30" alt="" />
+          <span className="brand-name">{t('追番日历')}</span>
           <Dropdown
             className="season-sel"
             title={t('切换季度')}
             inline
             value={seasonSel}
+            summary={phone ? (page === 'timetable' && view === 'season' ? t('切换季度') : fmtSeason(seasonSel)) : undefined}
             reselect
             onChange={(key) => { gotoPage('timetable'); selectQuarter(key) }}
             groups={[
@@ -698,7 +729,7 @@ export default function App() {
             ]}
           />
         </h1>
-        <PageNav items={navItems} current={navCurrent} onGo={goNav} />
+        {!phone && <PageNav items={navItems} current={navCurrent} onGo={goNav} />}
         <span className="spacer" />
         {!phone && page === 'timetable' && (
           <label className="searchbox">
@@ -708,9 +739,9 @@ export default function App() {
         )}
         <SyncIndicator sync={sync} onOpen={() => setShowSettings(getDisk().unavailable || getDisk().failed ? 'storage' :
           account?.token && !account.invalid ? 'sync' : 'account')} />
-        <button className="iconbtn" onClick={() => setShowSettings(true)}>
-          <Icon name="gear" />
-          {t('设置')}
+        <button className="iconbtn" aria-label={t('设置')} title={t('设置')} onClick={() => setShowSettings(true)}>
+          <Icon name="gear" size={phone ? 21 : 16} />
+          {!phone && t('设置')}
         </button>
       </header>
 
@@ -754,7 +785,7 @@ export default function App() {
         {personal ? (
           <span className="watch-summary">
             {t('在看 {n} 部', { n: watching.length })}
-            <span>{t(view === 'season' ? '本季课表 {n} 部' : '有放送 {n} 部', { n: visibleShows.length })}</span>
+            <span>{t(view === 'season' ? '本季在看 {n} 部' : '有放送 {n} 部', { n: visibleShows.length })}</span>
             {query.trim() && <span>{t('匹配 {n} 部', { n: matches.length })}</span>}
           </span>
         ) : <>
@@ -870,8 +901,8 @@ export default function App() {
 
         </>}
         {phone && (
-          <button className={`chip${searchOpen || query ? ' on' : ''}`} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
-            {t('搜索')}
+          <button className={`chip find-toggle${searchOpen || query ? ' on' : ''}`} title={t('搜索')} aria-label={t('搜索')} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
+            <Icon name="search" size={19} />
           </button>
         )}
         {phone && searchOpen && (
@@ -970,7 +1001,7 @@ export default function App() {
         </div>
       ) : loadError && !effShows ? (
         <div className="error-box">
-          {t('无法加载课表数据。请检查网络连接后重试。')}
+          {t('无法加载放送数据。请检查网络连接后重试。')}
           <div className="error-actions">
             <button className="iconbtn accent" onClick={() => setDataTry((n) => n + 1)}>
               {t('重试')}
@@ -980,7 +1011,7 @@ export default function App() {
         </div>
       ) : effShows === null ? (
         <div className="loading">
-          {archive ? t('正在加载 {s}课表…', { s: fmtSeason(seasonSel) }) : t('正在加载本季课表…')}
+          {archive ? t('正在加载 {s}日历…', { s: fmtSeason(seasonSel) }) : t('正在加载本季日历…')}
         </div>
       ) : (
         <div className="content-row">
@@ -988,12 +1019,13 @@ export default function App() {
             {personal && !watching.length ? (
               <div className="empty-range">{t(sync.busy ? '正在同步…' : '暂无在看的动画')}</div>
             ) : <>
-              {view === 'season' && <SeasonView shows={visibleShows} {...viewProps} />}
+              {view === 'season' && <SeasonView shows={visibleShows} phone={phone} {...viewProps} />}
               {(view === 'day' || view === 'week') && (
                 <WeekView
                   layout={view}
+                  phone={phone}
                   selDay={selDay}
-                  onSelDay={(i) => jumpToDay(weekCursor * 7 + i - todayIdx)}
+                  onSelDay={(i) => focusDay(weekCursor * 7 + i - todayIdx)}
                   onJumpDay={jumpToDay}
                   shows={visibleShows}
                   weekOffset={weekCursor}
@@ -1004,6 +1036,7 @@ export default function App() {
                 <MonthView
                   shows={visibleShows}
                   cursor={period.day}
+                  onSelect={focusDay}
                   onJumpDay={jumpToDay}
                   phone={phone}
                   {...viewProps}
@@ -1037,6 +1070,7 @@ export default function App() {
         </div>
       )}
 
+      {phone && <PageNav items={navItems} current={navCurrent} onGo={goNav} />}
       {!wide && page === 'timetable' && openShow && (
         <DetailModal {...detailProps} show={openShow} hasLocalOverride={openShow.id in overrides} onClose={() => setOpenId(null)} />
       )}
@@ -1057,7 +1091,7 @@ export default function App() {
           setJump(null)
         }}
       />}
-      <ExitDialog engine={engine} local={local} />
+      {!android && <ExitDialog engine={engine} local={local} />}
       {showSettings && (
         <SettingsPanel
           settings={settings}

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Bangumi Timetable",
+  "productName": "Anime Calendar",
   "identifier": "io.github.kirigiri-laina.bangumi-timetable",
   "version": "../package.json",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "番组课表 · Bangumi Timetable",
+        "title": "追番日历 · Anime Calendar",
         "label": "main",
         "width": 1360,
         "height": 870,
@@ -27,7 +27,7 @@
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://raw.githubusercontent.com https://cdn.jsdelivr.net https://unpkg.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
       "capabilities": [
         {
-          "identifier": "desktop",
+          "identifier": "main-window",
           "windows": [
             "main"
           ],

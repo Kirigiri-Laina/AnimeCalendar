@@ -191,7 +191,7 @@ export function buildTimeline(history: HistoryData, live: Show[], upcoming: Upco
     const gap = firstAirDate && show.begin ? Math.abs(dateAt(firstAirDate) - show.begin) / DAY_MS : 0
     const scheduleConflict = show.scheduleConflict || (!!(gap >= 360 && gap <= 372) &&
       !dates?.[0] && !airFix?.epDates?.[1] && !airFix?.advanceAt && !airFix?.lineupSeason)
-    // 旧版只从当周日历保存的条目把当时的季度写作首播季。无新番表依据时不沿用该提示。
+    // 旧版只从当周视图保存的条目把当时的季度写作首播季。无新番表依据时不沿用该提示。
     const saved = bd.supplement?.[id] ?? history.timeline[id]
     const calendarOnly = !show.begin && !info?.lineupSeason && saved?.airWeekdayJst &&
       !saved.tags && !saved.officialSite && !saved.sourceType && !history.timeline[id]?.pack
@@ -229,7 +229,7 @@ export function buildTimeline(history: HistoryData, live: Show[], upcoming: Upco
   return map
 }
 
-/** 账号收藏只用于补齐本人课表，不把私人库条目混入公共放送表。 */
+/** 账号收藏只用于补齐本人日历，不把私人库条目混入公共放送表。 */
 export function watchingShows(timeline: Map<number, Show>, tracking: Tracking, items: LibItem[],
                               overrides: Record<number, AirFix>): Show[] {
   const library = new Map(items.map((item) => [item.id, item]))

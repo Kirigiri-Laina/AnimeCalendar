@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { desktop } from '../lib/desktop'
+import { nativeApp } from '../lib/native'
 import { hasPending, prepareExit, type ExitResult } from '../lib/exit'
 import type { SyncEngine } from '../lib/sync'
 import type { LocalStore } from '../lib/store'
@@ -29,7 +29,7 @@ export default function ExitDialog({ engine, local }: { engine: SyncEngine; loca
     setStatus(null)
   }
   useEffect(() => {
-    if (!desktop) {
+    if (!nativeApp) {
       const before = (e: BeforeUnloadEvent) => {
         if (hasPending(engine.get())) {
           e.preventDefault()

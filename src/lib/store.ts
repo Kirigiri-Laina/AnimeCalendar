@@ -125,7 +125,7 @@ export function sanitizePersisted(p: any): Persisted {
   if ('lateNight' in old && !('lateNightCutoff' in old)) old.lateNightCutoff = old.lateNight ? 2 : 0
   // 380 是以前写进每个人设置里的默认宽度,不代表拖动过
   if (old.panelWidth === 380) old.panelWidth = 0
-  // 2.0 的默认视图只对原来的公共课表生效，保留原来的视图选择。
+  // 2.0 的默认视图只对原来的公共日历生效，保留原来的视图选择。
   if (!('broadcastView' in old) && ['day', 'week', 'month'].includes(old.defaultView)) old.broadcastView = old.defaultView
   const settings: any = { ...DEFAULT_SETTINGS }
   for (const [k, dflt] of Object.entries(DEFAULT_SETTINGS)) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { desktop } from '../lib/desktop'
+import { nativeApp } from '../lib/native'
 import { coverSrc } from '../lib/api'
 
 const inflight = new Map<string, Promise<string>>()
@@ -21,7 +21,7 @@ export default function CachedCover({ url, sizes, className, onError }: {
   const [result, setResult] = useState<{ src: string; value: string }>()
   const source = coverSrc(url, sizes)
   const src = source.src
-  const cached = desktop && src.startsWith('https://lain.bgm.tv/')
+  const cached = nativeApp && src.startsWith('https://lain.bgm.tv/')
   useEffect(() => {
     const node = img.current
     if (!node || !cached) return

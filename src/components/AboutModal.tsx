@@ -1,8 +1,9 @@
 import { getLang, t, type Lang } from '../lib/i18n'
 import { useEscape } from '../lib/keys'
+import license from '../../LICENSE?raw'
 
 declare const __APP_VERSION__: string
-const REPO = 'https://github.com/Kirigiri-Laina/BangumiTimetable'
+const REPO = 'https://github.com/Kirigiri-Laina/AnimeCalendar'
 
 /** 更新历史:面向用户的里程碑(按 commit 提炼),每条自带四语言 */
 interface LogEntry {
@@ -11,6 +12,14 @@ interface LogEntry {
 }
 
 const CHANGELOG: LogEntry[] = [{
+  d: '2.3.0',
+  x: {
+    'zh-Hans': '应用更名为「追番日历」，新增 Android 版。「我的追番」汇集在看作品，「放送日历」按日期查找更新。同一时间放送的作品并列显示。',
+    'zh-Hant': '應用程式更名為「追番日曆」，新增 Android 版。「我的追番」彙整在看作品，「放送日曆」可依日期查詢更新。同時播出的作品並列顯示。',
+    ja: 'アニメカレンダーに改称し、Android 版を追加しました。「視聴中」で視聴中の作品を、「放送カレンダー」で日付別の放送を確認できます。同時刻の作品も通常どおり表示します。',
+    en: 'Renamed to Anime Calendar and now available on Android. Watching lists your current shows. Calendar shows releases by date. Simultaneous releases appear without warnings.',
+  },
+}, {
   d: '2.2.0',
   x: {
     'zh-Hans': '季表按主要放送季度收录，先行场和季初收尾仍保留在日历中。新增作品类型、放送方式和未收藏筛选，支持多选。一次性放送在季表按日期单列。',
@@ -21,32 +30,32 @@ const CHANGELOG: LogEntry[] = [{
 }, {
   d: '2.1.0',
   x: {
-    'zh-Hans': '我的课表汇集全部在看，放送课表按日期筛选。日、周、月可跨季翻阅，季视图按星期展示常规档位。两张课表可分别选择默认视图。',
-    'zh-Hant': '我的課表集中顯示全部在看，放送課表依日期篩選。日、週、月可跨季瀏覽，季檢視依星期顯示常規時段。兩張課表可分別設定預設檢視。',
-    ja: 'マイ時間割には視聴中の全作品を、放送表には指定期間の放送を表示します。日・週・月で季節をまたいで移動でき、季では通常の放送枠を確認できます。初期表示は個別に選べます。',
+    'zh-Hans': '我的追番汇集全部在看，放送日历按日期筛选。日、周、月可跨季翻阅，季视图按星期展示常规档位。两个页面可分别选择默认视图。',
+    'zh-Hant': '我的追番集中顯示全部在看，放送日曆依日期篩選。日、週、月可跨季瀏覽，季檢視依星期顯示常規時段。兩個頁面可分別設定預設檢視。',
+    ja: '視聴中には視聴中の全作品を、放送表には指定期間の放送を表示します。日・週・月で季節をまたいで移動でき、季では通常の放送枠を確認できます。初期表示は個別に選べます。',
     en: 'My schedule includes every show you’re watching. Browse broadcasts across seasons by day, week or month, or see regular time slots by season. Choose a default view for each schedule.',
   },
 }, {
   d: '2.0.1',
   x: {
-    'zh-Hans': '补上「搁置」。详情、课表筛选和统计按 Bangumi 的顺序显示五种收藏状态。搁置保留观看进度，不再提醒追更。',
-    'zh-Hant': '補上「擱置」。詳情、課表篩選和統計依 Bangumi 的順序顯示五種收藏狀態。擱置保留觀看進度，不再提醒追更。',
+    'zh-Hans': '补上「搁置」。详情、日历筛选和统计按 Bangumi 的顺序显示五种收藏状态。搁置保留观看进度，不再提醒追更。',
+    'zh-Hant': '補上「擱置」。詳情、日曆篩選和統計依 Bangumi 的順序顯示五種收藏狀態。擱置保留觀看進度，不再提醒追更。',
     ja: '「保留」に対応しました。詳細・絞り込み・統計の5つの状態を Bangumi と同じ順に表示します。保留中は視聴履歴を残したまま未視聴話の通知を止めます。',
     en: 'Added “On hold”. Details, filters and stats follow Bangumi’s five-status order. Putting a show on hold keeps your progress and pauses reminders.',
   },
 }, {
   d: '2.0.0',
   x: {
-    'zh-Hans': '公开课表和个人记录可离线使用。登录凭据可交由系统保管。同步时逐字段核对，冲突由你选择。',
-    'zh-Hant': '公開課表和個人紀錄可離線使用。登入憑證可交由系統保管。同步時逐欄核對，衝突由你選擇。',
+    'zh-Hans': '公开数据和个人记录可离线使用。登录凭据可交由系统保管。同步时逐字段核对，冲突由你选择。',
+    'zh-Hant': '公開資料和個人紀錄可離線使用。登入憑證可交由系統保管。同步時逐欄核對，衝突由你選擇。',
     ja: '番組表と個人データはオフラインでも利用できます。ログインの保持に対応し、項目ごとの競合を選んで解決できます。',
     en: 'Offline timetables and personal records, optional sign-in via system credentials and field-by-field conflict resolution.',
   },
 }, {
   d: '1.0.0',
   x: {
-    'zh-Hans': 'Windows 和 macOS 桌面版。公开课表独立更新，个人统计取自 Bangumi，账号仅在本次运行有效。',
-    'zh-Hant': 'Windows 和 macOS 桌面版。公開課表獨立更新，個人統計取自 Bangumi，帳號僅在本次執行有效。',
+    'zh-Hans': 'Windows 和 macOS 桌面版。公开数据独立更新，个人统计取自 Bangumi，账号仅在本次运行有效。',
+    'zh-Hant': 'Windows 和 macOS 桌面版。公開資料獨立更新，個人統計取自 Bangumi，帳號僅在本次執行有效。',
     ja: 'Windows と macOS に対応。番組表を個別に更新し、統計は Bangumi から取得します。ログインは起動中のみ有効です。',
     en: 'Windows and macOS. Timetables update independently. Personal stats use Bangumi. Sign-in lasts for this session.',
   },
@@ -65,10 +74,11 @@ export default function AboutModal({ onClose }: { onClose: () => void }) {
         </button>
 
         <div className="about-head">
-          <h2>{t('番组课表')}</h2>
-          <div className="tagline">{t('番剧放送课表与追番记录')}</div>
+          <img className="about-icon" src="./icon.svg" width="72" height="72" alt="" />
+          <h2>{t('追番日历')}</h2>
+          <div className="tagline">{t('动画放送日历与追番管理')}</div>
           <div className="ver">
-            {t('版本 {v}', { v: __APP_VERSION__ })} · Desktop · {t('基于 MIT 许可证开源')}
+            {t('版本 {v}', { v: __APP_VERSION__ })} · {t('基于 MIT 许可证开源')}
           </div>
         </div>
 
@@ -85,8 +95,10 @@ export default function AboutModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="set-note about-credit">
+          {t('本应用由 Kirigiri-Laina 独立维护，改编自 Miint-Sunny 的开源项目，与 Bangumi 官方无关。')}<br />
           <a href="https://github.com/Miint-Sunny/Bangumi_ClassTimeTable" target="_blank" rel="noreferrer">© 2026 Miint-Sunny · MIT</a> · <a href={REPO + '/blob/main/NOTICE.md'} target="_blank" rel="noreferrer">CC BY 4.0 / CC BY-NC-SA</a><br />
           {t('数据来自 Bangumi、bangumi-data、番組維基（bgm.wiki）与 yuc.wiki，感谢各社区的维护者。')}
+          <details className="license"><summary>MIT License</summary><pre>{license}</pre></details>
         </div>
 
         <div className="dm-sec">

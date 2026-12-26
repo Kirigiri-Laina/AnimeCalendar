@@ -1,26 +1,19 @@
-## 2.2.0 · 季度归属与放送筛选
+「番组课表」更名为 **追番日历 · Anime Calendar**，采用浅色猫咪日历图标。本版首次提供 Android 客户端。
 
-- **两张季表使用相同的季度归属规则**。我的课表将当季阵容中的「在看」列入「本季课表」，其余归入「其他在看」。日、周、月保留原有分组，先行和收尾仍按放送日期显示。
-- **我的课表补充分组**在四种视图中默认折叠。可在「设置 → 通用 → 课表」改为默认展开。搜索命中时自动展开对应分组。
-- **长期放送**优先采用明确的长期连载依据。根据排期推断时，未确定完结的作品须持续放送满一年，已有有效总话数或完结日的作品须持续放送超过两周年。
-- **放送课表的四种视图都可以多选筛选**。要查看常规连载的新番，在连载状态选「本季新番」，作品类型选「TV」和「WEB」，再选「多次放送」。我的课表仍保留全部「在看」，不受放送筛选影响。
-- **一次性放送单独列出**。季表下方按日本公开日排列单话作品和整季同日上线的作品。详情显示有依据的本地课表位置。时区和凌晨换日设置可能使两个日期不同。
-- **补全公开资料**。新增作品类型、话数和正片日期，补录符合条件的剧场版、OVA 和动态漫画。只有日期的放送可导出为全天事件。排期可能随来源修订。
-
-**从 2.1.x 升级**请关闭旧应用后打开新版。保留原来的本机数据和筛选，新增筛选默认不限。公开资料可离线升级，个人记录仍按原账号分别保存。
-
-**从 2.0.x 升级**请关闭旧应用后替换程序。保留本机账号、进度、队列及偏好，原默认视图迁移至放送课表。公开课表仍通过 GitHub 单独更新，换季无需重装。公开仓库不包含个人收藏或登录令牌。
-
-## 下载安装
+- **我的追番** 保留全部在看作品。**放送日历** 可按日、周、月、季查找放送，季视图沿用 2.2.0 的季度归属规则。默认视图和补充分组在「设置 → 通用 → 启动与视图」调整。
+- **手机布局** 支持按星期跳转、整周列表和月历点选。用系统返回键关闭弹窗，可将追番日历保存或分享为 ICS 文件。
+- **离线与同步** 支持在手机上离线修改进度和收藏，回到前台后按同步设置核对 Bangumi。勾选「记住登录」后，令牌由 Android 密钥库保护。
+- **同一时刻放送** 的作品正常并列显示。若不同设备对同一条收藏的同一字段作了不同修改，仍会提示选择保留哪一项。
 
 | 设备 | 文件 |
 | --- | --- |
-| Windows 10 / 11 x64 | `BangumiTimetable-Windows-x64.zip`，解压后运行 BangumiTimetable.exe |
-| Mac，Apple 芯片 | `BangumiTimetable-macOS-arm64.dmg` |
-| Mac，Intel 处理器 | `BangumiTimetable-macOS-x64.dmg` |
+| Windows 10 / 11 x64 | `AnimeCalendar-Windows-x64.zip`，解压运行 AnimeCalendar.exe |
+| Mac，Apple 芯片 | `AnimeCalendar-macOS-arm64.dmg` |
+| Mac，Intel 处理器 | `AnimeCalendar-macOS-x64.dmg` |
+| Android 8.0 及以上，64 位 ARM | `AnimeCalendar-Android-arm64.apk`，请使用最新可用的 Android System WebView |
 
-Windows 需要 WebView2，程序未做商业代码签名。macOS 12 或更高版本请将应用拖入「应用程序」。Mac 包使用临时签名，未经 Apple 公证。请核对下载来源和 `SHA256SUMS.txt`，必要时在系统的「隐私与安全性」中查看打开选项。
+**桌面升级**请先关闭旧版，再运行新版。原账号、进度、待上传改动和偏好沿用原数据目录。首次使用 Android 时，先在原设备完成同步，再用同一 Bangumi 账号登录手机。设备偏好各自独立。
 
-**从 1.0 升级**请先在旧版完成同步，再关闭并替换应用。进入「设置 → 账号」填写 [Bangumi 个人访问令牌](https://next.bgm.tv/demo/access-token)。旧版未上传的会话数据无法迁移。取消追番只会在本机隐藏，不会删除 Bangumi 收藏。
+Windows 需要 WebView2，便携包未做商业代码签名。Mac 需要 macOS 12 或更新版本，应用使用临时签名，未经 Apple 公证。下载后可用 SHA256SUMS.txt 校验文件。Android 发布签名证书的 SHA-256 指纹为 `F12AEC0DB39D2BEF9549D9B39988224EE46C433FF413C6CF9F2399AC8F737779`。
 
-[使用说明](https://github.com/Kirigiri-Laina/BangumiTimetable/blob/v2.2.0/README.md) · [数据来源与同步限制](https://github.com/Kirigiri-Laina/BangumiTimetable/blob/v2.2.0/docs/data.md) · [许可与署名](https://github.com/Kirigiri-Laina/BangumiTimetable/blob/v2.2.0/NOTICE.md)
+[安装与同步说明](https://github.com/Kirigiri-Laina/AnimeCalendar/blob/v2.3.0/README.md) · [数据来源](https://github.com/Kirigiri-Laina/AnimeCalendar/blob/v2.3.0/docs/data.md) · [署名及许可](https://github.com/Kirigiri-Laina/AnimeCalendar/blob/v2.3.0/NOTICE.md)

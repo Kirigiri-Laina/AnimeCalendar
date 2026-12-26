@@ -63,7 +63,7 @@ export default function DiscussPage({ discussion, ...rest }: Props) {
         {t(discussion === null ? '暂无可讨论的番剧' : '载入中…')}
         {discussion === null && (
           <button className="iconbtn dq-fill" onClick={rest.onClose}>
-            {t('返回课表')}
+            {t('返回日历')}
           </button>
         )}
       </div>
@@ -157,7 +157,7 @@ function Discussion({ season, shows: lineup, tracking, settings, friends, hostNi
     [list, season],
   )
 
-  // 页头有菜单展开、或上面盖着设置和关于时,按键是给它们的,这里不插手;后面的课表在讨论会页上不接按键
+  // 页头有菜单展开、或上面盖着设置和关于时,按键是给它们的,这里不插手;后面的日历在讨论会页上不接按键
   useKeys((e) => {
     if (document.querySelector('.overlay, [aria-expanded="true"]')) return
     if (e.key === 'Escape') {

@@ -1,6 +1,6 @@
 /**
  * 键盘:同一次按键只由最上面的一层处理。
- * 弹窗、讨论会、统计页打开时,后面的课表不跟着翻页;一次 Esc 只关一层。
+ * 弹窗、讨论会、统计页打开时,后面的日历不跟着翻页;一次 Esc 只关一层。
  */
 import { useEffect, useRef } from 'react'
 
@@ -16,7 +16,12 @@ const typing = (el: EventTarget | null) =>
 function onKeyDown(e: KeyboardEvent) {
   if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return // 下拉菜单等控件已经处理过
   if (typing(e.target) && e.key !== 'Escape') return
-  for (let i = layers.length - 1; i >= 0; i--) if (layers[i].fn(e) || layers[i].modal) return
+  for (let i = layers.length - 1; i >= 0; i--) {
+    if (layers[i].fn(e) || layers[i].modal) {
+      if (e.key === 'Escape') e.preventDefault()
+      return
+    }
+  }
 }
 
 /** 处理了就返回 true,不再往下传;modal = 不管处理没处理,都到此为止 */

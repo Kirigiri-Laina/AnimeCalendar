@@ -8,7 +8,7 @@ import type { AnimeFormat } from '../types'
  * 正常使用一天只会真正打到 API 几次,不给 bgm.tv 添负担。
  */
 
-import { desktop, nativeRequest } from './desktop'
+import { nativeApp, nativeRequest } from './native'
 import { clearDataFiles } from './dataFile'
 import { p1, v0, withP1Fallback } from './p1'
 import { unescapeHtml } from './text'
@@ -31,7 +31,7 @@ export const timed = (init: RequestInit | undefined, ms: number): RequestInit | 
  * 代理只透传 Authorization,不落日志(见 worker/worker.js relay)。
  */
 export async function bgmFetch(path: string, init?: RequestInit): Promise<Response> {
-  if (desktop) return nativeRequest('bgm', path, init)
+  if (nativeApp) return nativeRequest('bgm', path, init)
   if (preferProxy) {
     const r = await viaProxy(path, init)
     if (r) return r
@@ -113,7 +113,7 @@ async function cachedJson<T>(key: string, path: string, ttlMs: number, trim: (ra
 
 /**
  * 封面图片的地址和可选宽度,由浏览器按显示宽度(sizes)和屏幕密度选一张。
- * sizes 不要写 auto:图片移出页面时 Chrome 会重新选图,切换一次视图就把整张课表的封面按 400 宽再下载一遍。
+ * sizes 不要写 auto:图片移出页面时 Chrome 会重新选图,切换一次视图就把整张日历的封面按 400 宽再下载一遍。
  * bgm 的旧接口给 150 像素宽的地址(/pic/cover/c/),新接口给 400 或 800 的(/r/400/pic/cover/l/),后半段路径相同。
  */
 export function coverSrc(url: string, sizes: string) {
@@ -161,7 +161,7 @@ export function fetchCalendar(): Promise<CalItem[]> {
         image: cover(it.images),
       })),
     )
-    // 接口偶尔应答成功却是空的:当失败处理,不写缓存,也不拿它替换已经排好的课表
+    // 接口偶尔应答成功却是空的:当失败处理,不写缓存,也不拿它替换已经排好的日历
     if (!list.length) throw new Error('empty calendar')
     return list
   })

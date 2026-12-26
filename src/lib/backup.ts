@@ -27,7 +27,7 @@ export function makeBackup(data: Persisted): string {
 export function downloadBackup(data: Persisted) {
   const d = new Date()
   const day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
-  downloadBlob(new Blob([makeBackup(data)], { type: 'application/json' }), `bangumi-timetable-backup-${day}.json`)
+  downloadBlob(new Blob([makeBackup(data)], { type: 'application/json' }), `AnimeCalendar-backup-${day}.json`)
 }
 
 /** 读备份文件;不是备份、或关键内容对不上时抛错。认得旧版(没有 log、discuss)和裸 Persisted 格式。 */

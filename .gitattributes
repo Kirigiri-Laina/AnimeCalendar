@@ -2,4 +2,6 @@
 *.png binary
 *.ico binary
 *.icns binary
+*.jar binary
+*.bat text eol=crlf
 public/data/*.json -text

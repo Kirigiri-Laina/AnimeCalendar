@@ -1,5 +1,5 @@
 //! 个人记录按 Bangumi 数值 ID 隔离。一次用户操作对应一次 SQLite 事务。
-use crate::vault;
+use crate::vault::Vault;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -9,7 +9,8 @@ use std::{
     path::{Path, PathBuf},
     sync::Mutex,
 };
-use tauri::{AppHandle, State};
+use tauri::State;
+#[cfg(desktop)]
 use tauri_plugin_opener::OpenerExt;
 
 pub type Result<T> = std::result::Result<T, String>;
@@ -162,13 +163,13 @@ fn snapshot(db: &Connection) -> Result<Local> {
     })
 }
 
-#[tauri::command]
-pub fn load_local(storage: State<'_, Storage>) -> Result<Local> {
+#[tauri::command(async)]
+pub fn load_local(storage: State<'_, Storage>, vault: State<'_, Vault>) -> Result<Local> {
     let _lock = storage.session.lock().map_err(|_| UNAVAILABLE)?;
     let mut local = snapshot(&storage.db()?)?;
     if let Some(ref p) = local.profile {
         if p.remember {
-            local.token = vault::read(&p.id).unwrap_or_default();
+            local.token = vault.read(&p.id).unwrap_or_default();
             local.locked = local.token.is_none();
         }
     }
@@ -250,9 +251,10 @@ fn select(db: &mut Connection, p: &Profile) -> Result<Local> {
     Ok(local)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn select_profile(
     storage: State<'_, Storage>,
+    vault: State<'_, Vault>,
     profile: Profile,
     token: Option<String>,
 ) -> Result<Local> {
@@ -272,13 +274,13 @@ pub fn select_profile(
         let t = token
             .filter(|t| !t.is_empty() && t.len() <= 2048)
             .ok_or("Missing token")?;
-        vault::write(&profile.id, &t)?;
+        vault.write(&profile.id, &t)?;
     } else if remembered(&db, &profile.id)? {
-        vault::remove(&profile.id)?;
+        vault.remove(&profile.id)?;
     }
     let result = select(&mut db, &profile);
     if result.is_err() && profile.remember {
-        let _ = vault::remove(&profile.id);
+        let _ = vault.remove(&profile.id);
     }
     result
 }
@@ -314,15 +316,20 @@ fn detach(db: &mut Connection, id: &str, erase: bool) -> Result<()> {
     Ok(())
 }
 
-#[tauri::command]
-pub fn leave_profile(storage: State<'_, Storage>, owner: String, erase: bool) -> Result<()> {
+#[tauri::command(async)]
+pub fn leave_profile(
+    storage: State<'_, Storage>,
+    vault: State<'_, Vault>,
+    owner: String,
+    erase: bool,
+) -> Result<()> {
     let _lock = storage.session.lock().map_err(|_| UNAVAILABLE)?;
     let mut db = storage.db()?;
     if active(&db)?.as_ref() != Some(&owner) {
         return Err("Account changed".into());
     }
     if remembered(&db, &owner)? {
-        vault::remove(&owner)?;
+        vault.remove(&owner)?;
     }
     detach(&mut db, &owner, erase)
 }
@@ -336,7 +343,7 @@ pub struct Usage {
     directory: String,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn disk_usage(storage: State<'_, Storage>) -> Result<Usage> {
     let size = |name: &str| {
         fs::metadata(storage.root.join(name))
@@ -353,8 +360,9 @@ pub fn disk_usage(storage: State<'_, Storage>) -> Result<Usage> {
     })
 }
 
+#[cfg(desktop)]
 #[tauri::command]
-pub fn show_directory(app: AppHandle, storage: State<'_, Storage>) -> Result<()> {
+pub fn show_directory(app: tauri::AppHandle, storage: State<'_, Storage>) -> Result<()> {
     app.opener()
         .open_path(storage.root.to_string_lossy().into_owned(), None::<&str>)
         .map_err(|_| UNAVAILABLE.into())

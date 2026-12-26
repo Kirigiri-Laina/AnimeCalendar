@@ -27,7 +27,7 @@ from pathlib import Path
 from make_enhance import _iso_date
 from formats import BD_TYPES, cadence, platform, tagged_format
 
-UA = "Kirigiri-Laina/BangumiTimetable (+https://github.com/Kirigiri-Laina/BangumiTimetable)"
+UA = "Kirigiri-Laina/AnimeCalendar (+https://github.com/Kirigiri-Laina/AnimeCalendar)"
 ROOT = Path(__file__).resolve().parent.parent
 CACHE_SUBJ = Path(__file__).resolve().parent / "cache" / "subjects"
 BD_CACHE = Path(__file__).resolve().parent / "cache" / "bangumi-data.json"

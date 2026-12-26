@@ -1,5 +1,5 @@
 /**
- * 放送日程:「第 N 集什么时候播」只在这里回答。周 / 日 / 月视图、详情、欠集、撞档、导出的日历都用它。
+ * 放送日程:「第 N 集什么时候播」只在这里回答。周 / 日 / 月视图、详情、欠集、导出的日历都用它。
  *
  * 有明确时刻的校正优先。Bangumi 只提供日期，搭配常规档位使用，
  * 无法对齐的来源差异单独标记。周期推算不能覆盖改期、暂停或完结边界。
@@ -84,7 +84,7 @@ class Plan {
 
     const scheduled = this.recorded.at(-1) ?? 0
     // 已经排出比总集数更靠后的集,说明条目写的话数过时了(《罗梅莉亚战记》写 12 集却排到 14),
-    // 当作不知道 —— 不然最后几集会从课表上消失,前面某集还被误标成最终话。
+    // 当作不知道 —— 不然最后几集会从日历上消失,前面某集还被误标成最终话。
     this.total = f?.eps || (s.epsTotal && s.epsTotal >= scheduled ? s.epsTotal : this.period ? undefined : Math.max(1, scheduled))
 
     const at = parseAt(f?.advanceAt) ?? s.begin ?? null

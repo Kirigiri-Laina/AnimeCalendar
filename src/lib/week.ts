@@ -1,5 +1,5 @@
 /**
- * 周课表与日课表共用的计算:把番剧分到各放送时刻、各天。
+ * 周视图与日视图共用的计算:把番剧分到各放送时刻、各天。
  * 只算不画,文字由组件按界面语言生成。
  */
 import type { Settings, Show, Tracking } from '../types'
@@ -17,7 +17,7 @@ export interface Cell {
   minutes: number // 当日分钟数,凌晨归前一天时可超过 1440;-1 = 时间未定
   occ: Occurrence | null // 历史季度、下季不对应具体哪一周,为 null
   aired: boolean
-  from?: number // 时间未定、但知道首播日的:这一天(dayNumber)之前的日课表不列
+  from?: number // 时间未定、但知道首播日的:这一天(dayNumber)之前的日视图不列
 }
 
 export interface Row {

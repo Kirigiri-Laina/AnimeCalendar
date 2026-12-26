@@ -1,4 +1,4 @@
-/** 周课表的分格计算:每部番剧落在哪一天、哪一行,或表下哪一组。数据取自仓库的 public/data */
+/** 周视图的分格计算:每部番剧落在哪一天、哪一行,或表下哪一组。数据取自仓库的 public/data */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'

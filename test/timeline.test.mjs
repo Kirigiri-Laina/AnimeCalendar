@@ -10,7 +10,7 @@ const { buildTimeline, watchingShows } = await load('/src/lib/timeline.ts')
 const { quarterIndex, candidates, roster, statusCounts, seasonSlots, finishedWatching } = await load('/src/lib/roster.ts')
 const { buildShows, buildUpcoming, withOverride } = await load('/src/lib/merge.ts')
 const { addDays, airDay, dayNumber } = await load('/src/lib/time.ts')
-const { airings, clashes } = await load('/src/lib/airings.ts')
+const { airings } = await load('/src/lib/airings.ts')
 const { buildWeek } = await load('/src/lib/week.ts')
 const { buildIcs } = await load('/src/lib/ics.ts')
 const { epTime, airedCount, hasEnded, nextEpisode, occurrencesBetween, evidence, totalEps } = await load('/src/lib/schedule.ts')
@@ -44,7 +44,7 @@ const map = buildTimeline({ timeline: fixed.timeline, packs: {}, seasons: [] },
   buildShows([], fixedBd, fixedEnh, now), null, fixedBd, fixedEnh, now)
 const index = quarterIndex(map.values())
 
-test('我的课表补充分组默认折叠，保留本机选择并忽略无效值', () => {
+test('我的追番补充分组默认折叠，保留本机选择并忽略无效值', () => {
   const read = (settings) => sanitizePersisted({ settings }).settings.expandWatchingGroups
   assert.equal(read({ personalView: 'week' }), false)
   for (const value of [true, false]) {
@@ -122,10 +122,9 @@ test('同一周跨年时合并相邻季，连播、重复来源按条目去重�
   assert.deepEqual(events.map(e=>[e.occ.ep,e.occ.epEnd,e.day.d,e.day.minutes]),[[1,2,28,-1],[3,3,2,-1]])
 })
 
-test('日期没有精确时刻时不报撞档，不把内部占位时刻写入日历', () => {
+test('同日放送缺少精确时刻时，各自保留日期，导出日历不写入占位时刻', () => {
   const shows=[show(1,{dates:['2027-01-03']}),show(2,{dates:['2027-01-03']})]
   assert.equal(evidence(shows[0],1),'unknown')
-  assert.deepEqual(clashes(shows,settings,now),[])
   const ics=buildIcs(shows,{...emptyTracking(),status:{1:'watching',2:'hold'}},now)
   assert.match(ics,/DTSTART;VALUE=DATE:20270103/)
   assert.doesNotMatch(ics,/DURATION:|btt-2-/)
@@ -308,7 +307,7 @@ test('明确的休播、延期从原集号复播；已有新记录时不重复�
   assert.deepEqual(occurrencesBetween(moved,now,at('2027-02-01')).map(o=>o.ep),[2,3])
 })
 
-test('电视台公告休播的日期不产生推算事件，仍在个人课表可见', () => {
+test('电视台公告休播的日期不产生推算事件，仍在我的追番可见', () => {
   const s=map.get(411247)
   for(const date of [day(2026,12,25),day(2027,1,1)]){
     const p=period(date,'day')
@@ -355,15 +354,14 @@ test('深夜跨年按放送日切换季度，时区和截止时间决定当季�
   assert.equal(quarter(airDay(at('2026-12-31T17:00:00Z'),settings)),'202701')
 })
 
-test('所选时段只有真实重叠的场次产生撞档，假期休播和重复编号不计', () => {
+test('同一时刻更新的两部作品分别入表，休播时只移除暂停的作品，复播后按编号去重', () => {
   const begin=at('2026-12-16T12:00:00Z')
   const a=show(1,{begin})
   const b=show(2,{begin,airFix:{interruptions:[{from:'2026-12-22T15:00:00Z',resume:'2027-01-06T12:00:00Z'}]}})
   const p=period(day(2026,12,30))
-  assert.deepEqual(clashes([a,b],settings,p.lo,p.hi),[])
+  assert.deepEqual(ids(roster([a,b],p,settings,now,true).main),[1])
   const q=period(day(2027,1,6))
-  assert.deepEqual(clashes([a,{...a}],settings,q.lo,q.hi),[])
-  assert.equal(clashes([a,b],settings,q.lo,q.hi).length,1)
+  assert.deepEqual(ids(roster([a,{...a},b],q,settings,now,true).main),[1,2])
 })
 
 test('历史条目缺少完结信息时停止推算，后来的正片记录仍能跨过推算边界', () => {

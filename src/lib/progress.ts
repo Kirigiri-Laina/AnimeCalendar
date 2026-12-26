@@ -7,7 +7,7 @@ export function airedEps(show: Show, now: number): number | undefined {
   return airedCount(show, now)
 }
 
-/** 在追 = 在看或想看:课表里始终是大卡片,月历里写出片名 */
+/** 在追 = 在看或想看:日历里始终是大卡片,月历里写出片名 */
 export const isTracked = (tracking: Tracking, id: number): boolean =>
   tracking.status[id] === 'watching' || tracking.status[id] === 'wish'
 

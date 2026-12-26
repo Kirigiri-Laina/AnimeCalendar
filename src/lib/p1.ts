@@ -1,13 +1,13 @@
 /**
  * bgm 两代接口的切换层。
- *  - v0(api.bgm.tv):正牌开放接口,课表/收藏/统计原本全靠它(经 bgmFetch:直连优先,CORS 失败转 /api/bgm 同源转发)。
+ *  - v0(api.bgm.tv):正牌开放接口,日历/收藏/统计原本全靠它(经 bgmFetch:直连优先,CORS 失败转 /api/bgm 同源转发)。
  *  - p1(next.bgm.tv):新版站点自用接口,接受同一套个人令牌,但没开 CORS,只能经本站 Worker 同源转发(/api/p1/*)。
  * 2026-09 v0 后端整体 502 时,登录/同步/统计全部改走 p1;v0 一恢复自动切回。
  *
  * 规则:v0 回 5xx 或浏览器层失败 → 记为"v0 不可用"10 分钟,期间直接走 p1,不再每次先撞一下;
  *       p1 转发不存在(GitHub Pages 镜像)或也不通 → 维持 v0 的原始错误,下次照样先试 v0。
  */
-import { desktop, nativeRequest } from './desktop'
+import { nativeApp, nativeRequest } from './native'
 import { bgmFetch, timed } from './api'
 
 /** 401/403:令牌无效或已吊销,上层据此置 invalid 而非无限重试 */
@@ -51,7 +51,7 @@ export async function p1(token: string | null, path: string, init?: RequestInit)
   let resp: Response
   try {
     const headers = { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers ?? {}) }
-    resp = desktop ? await nativeRequest('p1', path, { ...init, headers }) : await fetch(`${import.meta.env.BASE_URL}api/p1${path}`, timed({ ...init, headers, cache: 'no-store' }, 12000))
+    resp = nativeApp ? await nativeRequest('p1', path, { ...init, headers }) : await fetch(`${import.meta.env.BASE_URL}api/p1${path}`, timed({ ...init, headers, cache: 'no-store' }, 12000))
   } catch (e) {
     throw new P1Unavailable(e instanceof Error ? e.message : String(e))
   }

@@ -194,7 +194,7 @@ function JoinRoom({ code, onClose }: { code: string; onClose: () => void }) {
         )}
         {!conn && (
           <button className="iconbtn" onClick={onClose}>
-            {t('返回课表')}
+            {t('返回日历')}
           </button>
         )}
       </header>

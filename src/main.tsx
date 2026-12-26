@@ -1,12 +1,13 @@
-import { installDesktopLinks } from './lib/desktop'
+import { installNativeLinks } from './lib/native'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { initPersistence } from './lib/persistence'
 import { preparePublic } from './lib/publicData'
 import ErrorBoundary from './components/ErrorBoundary'
 import './styles.css'
+import './mobile.css'
 
-installDesktopLinks()
+installNativeLinks()
 
 async function start() {
   await Promise.all([initPersistence(), preparePublic()])

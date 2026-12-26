@@ -1,4 +1,5 @@
 //! 访问令牌只交给当前操作系统的凭据库。
+#[cfg(any(windows, target_os = "macos"))]
 const SERVICE: &str = "io.github.kirigiri-laina.bangumi-timetable";
 const ERROR: &str = "Credential storage is unavailable";
 
@@ -101,7 +102,7 @@ mod native {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
 mod native {
     use super::*;
     pub fn read(_: &str) -> Result<Option<String>, String> {
@@ -115,11 +116,50 @@ mod native {
     }
 }
 
-pub use native::{read, remove, write};
+#[cfg(not(target_os = "android"))]
+pub struct Vault;
+
+#[cfg(not(target_os = "android"))]
+impl Vault {
+    pub fn read(&self, id: &str) -> Result<Option<String>, String> {
+        native::read(id)
+    }
+    pub fn write(&self, id: &str, token: &str) -> Result<(), String> {
+        native::write(id, token)
+    }
+    pub fn remove(&self, id: &str) -> Result<(), String> {
+        native::remove(id)
+    }
+}
+
+#[cfg(target_os = "android")]
+pub struct Vault(pub tauri::plugin::PluginHandle<tauri::Wry>);
+
+#[cfg(target_os = "android")]
+impl Vault {
+    pub fn read(&self, id: &str) -> Result<Option<String>, String> {
+        self.0
+            .run_mobile_plugin("readCredential", serde_json::json!({ "id": id }))
+            .map_err(|_| ERROR.into())
+    }
+    pub fn write(&self, id: &str, token: &str) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin(
+                "writeCredential",
+                serde_json::json!({ "id": id, "token": token }),
+            )
+            .map_err(|_| ERROR.into())
+    }
+    pub fn remove(&self, id: &str) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("removeCredential", serde_json::json!({ "id": id }))
+            .map_err(|_| ERROR.into())
+    }
+}
 
 #[cfg(all(test, windows))]
 mod tests {
-    use super::*;
+    use super::native::{read, remove, write};
     #[test]
     #[ignore = "requires an interactive Windows user profile"]
     fn credential_roundtrip() {

@@ -1,10 +1,14 @@
 [package]
-name = "bangumi-timetable"
-version = "2.2.0"
+name = "anime-calendar"
+version = "2.3.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT"
 publish = false
+
+[lib]
+name = "anime_calendar_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -16,11 +20,17 @@ serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
 serde_json = "1"
 rusqlite = { version = "0.44", features = ["bundled"] }
-tauri-plugin-single-instance = "2"
-tauri-plugin-window-state = "2"
 tokio = { version = "1", features = ["sync"] }
 base64 = "0.22"
-reqwest = { version = "0.12", features = ["gzip"] }
+reqwest = { version = "0.12", default-features = false, features = ["gzip"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+reqwest = { version = "0.12", features = ["default-tls"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_Foundation"] }

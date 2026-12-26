@@ -4,7 +4,7 @@
  */
 import { saveItem } from './storage'
 import { memory } from './memory'
-import { desktop } from './desktop'
+import { android, nativeApp } from './native'
 import { flushDisk, leaveProfile, selectProfile } from './persistence'
 import type { BgmAccount, CollectMemo, Tracking, WatchStatus } from '../types'
 import { clearAccountCaches, invalidateRequests, verifyToken, fetchRow, lastPull, legacyPull, loadAccount, patchMemo, pullCollections, rememberRow, saveAccount, type RemotePull } from './bgm'
@@ -143,7 +143,7 @@ export class SyncEngine {
   async switchProfile(account: BgmAccount | null, erase = false) {
     if (this.state.switching) return
     if (erase && (this.state.busy || this.state.conflicts.length || this.session?.box.pending().length)) throw Error('Pending changes')
-    if (!desktop) {
+    if (!nativeApp) {
       if (account) void this.login(account)
       else {
         this.logout()
@@ -410,13 +410,28 @@ export class SyncEngine {
       if (settings().syncFocus && active() && Date.now() - this.triedAt >= 5 * 60_000) void this.sync()
     }
     const online = () => { if (settings().syncOnline) void this.sync() }
+    const visibility = () => {
+      if (!android) return focus()
+      if (!document.hidden) {
+        if (settings().syncFocus && active() && this.state.waiting) void this.sync()
+        else focus()
+        return
+      }
+      // Android 随时可能回收后台进程。保存成功后才尝试发送，失败时保留队列。
+      clearTimeout(this.timer)
+      void flushDisk().then(() => {
+        if (settings().syncEdits && this.state.waiting && !this.state.busy && navigator.onLine !== false) void this.flush()
+      }).catch(() => {})
+    }
     const id = setInterval(poll, 60_000)
-    document.addEventListener('visibilitychange', focus)
+    document.addEventListener('visibilitychange', visibility)
+    if (android) window.addEventListener('pagehide', visibility)
     window.addEventListener('focus', focus)
     window.addEventListener('online', online)
     return () => {
       clearInterval(id)
-      document.removeEventListener('visibilitychange', focus)
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('pagehide', visibility)
       window.removeEventListener('focus', focus)
       window.removeEventListener('online', online)
     }

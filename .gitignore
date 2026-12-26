@@ -11,6 +11,14 @@ scripts/cache/
 *.log
 *.pem
 *.pfx
+*.p12
+*.jks
+*.keystore
+*.dpapi
+*.apk
+*.aab
+*.idsig
+*.apks
 release/
 docs/changes/
 public/_headers
@@ -19,7 +27,7 @@ public/_headers
 scripts/slim_dist.mjs
 scripts/check_fresh.mjs
 
-# 桌面端本机记录与导出文件
+# 个人记录与导出文件
 *.db
 *.db-*
 *.sqlite

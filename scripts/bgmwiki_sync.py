@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 API = "https://bgm.wiki/api"
-UA = "Kirigiri-Laina/BangumiTimetable (+https://github.com/Kirigiri-Laina/BangumiTimetable)"
+UA = "Kirigiri-Laina/AnimeCalendar (+https://github.com/Kirigiri-Laina/AnimeCalendar)"
 ROOT = Path(__file__).resolve().parent.parent
 ENHANCE = ROOT / "public" / "data" / "enhance.json"
 BD_CACHE = Path(__file__).resolve().parent / "cache" / "bangumi-data.json"

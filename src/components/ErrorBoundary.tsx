@@ -25,7 +25,7 @@ export default class ErrorBoundary extends Component<Props, { failed: boolean }>
           </button>
           {this.props.onBack && (
             <button className="iconbtn" onClick={this.props.onBack}>
-              {t('返回课表')}
+              {t('返回日历')}
             </button>
           )}
         </div>

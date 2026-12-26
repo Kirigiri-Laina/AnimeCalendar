@@ -1,0 +1,184 @@
+/* 单手浏览时将页面导航固定在滚动区之外，弹窗覆盖整个应用。 */
+@media (max-width: 720px) {
+  .container {
+    height: 100vh;
+    height: 100dvh;
+    padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  }
+  .view-area { --bar: 0px; scrollbar-gutter: auto; padding-bottom: 14px; }
+  .site-header { padding: 3px 0; gap: 3px; min-height: 48px; flex-wrap: nowrap; }
+  .site-header h1 { min-width: 0; font-size: 16px; }
+  .brand-icon { width: 32px; height: 32px; margin-right: 5px; }
+  .site-header .season-sel { min-width: 0; height: 40px; padding: 0 5px; color: var(--text); }
+  .site-header .dd-btn { width: 100%; overflow: hidden; }
+  .site-header .dd-menu { position: fixed; top: calc(47px + env(safe-area-inset-top)); left: 12px; max-width: calc(100vw - 24px); }
+  .site-header .iconbtn { height: 42px; min-width: 40px; padding: 0; flex: none; }
+  .site-header .sync-indicator { min-height: 40px; padding-inline: 4px; gap: 4px; }
+  .container > .page-nav {
+    display: flex; flex: none; margin: 0 -12px; width: calc(100% + 24px);
+    gap: 4px; padding: 5px 12px calc(5px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--edge); background: var(--card);
+  }
+  .page-nav button {
+    display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 4px 2px;
+    justify-content: center; align-items: center; height: 51px; font-size: 12px;
+    line-height: 1.2; border-radius: 12px;
+  }
+  .page-nav .ico { display: block; }
+  .page-nav button.on { background: var(--pink-soft); color: var(--pink-strong); }
+  .toolbar { margin: 0 0 6px; gap: 3px; }
+  .toolbar > .seg { flex: none; }
+  .toolbar > .seg button { min-height: 35px; padding-inline: clamp(7px, 2.4vw, 14px); }
+  .toolbar > .chip, .toolbar .adv-wrap > .chip { padding: 0 8px; min-height: 39px; }
+  .toolbar .find-toggle { margin-left: auto; flex: none; }
+  .toolbar .adv-wrap > .chip .ico { display: none; }
+  .toolbar > .chip-dd { max-width: 100%; }
+  .toolbar > .chip-dd .dd-label, .site-header .dd-label { min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .toolbar > .chip-dd .dd-btn { width: 100%; }
+  .toolbar .period-nav { flex: 1 0 100%; order: 8; }
+  .toolbar .nav-in { margin: 0; justify-content: center; gap: 6px; position: relative; }
+  .nav-in .arrow { width: 40px; height: 38px; }
+  .nav-in .cal-wrap { position: static; }
+  .nav-in .m-title { min-height: 38px; font-size: 14px; font-weight: 600; }
+  .nav-in .reset-slot:empty { display: none; }
+  .nav-in .reset-slot .iconbtn { padding: 0 6px; margin: 0; min-height: 38px; }
+  .nav-in .cal-pop { max-height: calc(100dvh - 200px); overflow: auto; }
+  .toolbar .watch-summary { order: 7; flex: 1 0 100%; justify-content: center; padding: 4px 0; }
+  .toolbar .search { flex: 1 0 100%; width: 100%; font-size: 16px; min-height: 38px; }
+  .toolbar .filter-pop {
+    width: 100%; padding: 12px; gap: 10px; top: 42px;
+    max-height: calc(100dvh - 128px); max-width: 100%; overflow-x: hidden;
+  }
+  .filter-pop .fp-row { flex-wrap: wrap; gap: 7px; }
+  .filter-pop .fp-row:last-child { margin: 0 -12px -4px; padding: 10px 12px 0; }
+  .filter-pop .fp-row:last-child .iconbtn { margin-left: 0; }
+  .fp-explain { order: 3; width: 100%; }
+  .filter-pop .fp-t { width: 100%; flex: 0 0 100%; font-size: 13px; }
+  .filter-pop .chip, .filter-pop .seg button { min-height: 36px; }
+  .filter-pop .seg { flex-wrap: wrap; max-width: 100%; }
+  .notices { flex-wrap: nowrap; overflow-y: auto; max-height: 22dvh; }
+  .notice { flex: none; padding-block: 6px; }
+
+  /* 日期、时刻和数量的含义与桌面端一致。 */
+  .day-strip, .month-picker {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px;
+    font-variant-numeric: tabular-nums; border-radius: 12px; padding: 5px;
+    background: var(--card); border: 1px solid var(--edge);
+  }
+  .day-strip {
+    position: sticky; top: 0; z-index: 4; box-shadow: 0 3px 0 var(--bg);
+  }
+  .day-strip button, .month-picker button {
+    display: flex; align-items: center; flex-direction: column; justify-content: center;
+    background: none; color: var(--text); border: none; border-radius: 8px;
+    padding: 4px 0; gap: 2px; min-height: 43px; font-size: 14px; line-height: 17px;
+  }
+  .day-strip b, .month-picker b { font-weight: 600; font-size: 13px; text-align: center; }
+  .month-picker b { color: var(--text-soft); padding: 3px 0 5px; }
+  .month-picker button { gap: 0; }
+  .day-strip button:disabled { opacity: .48; }
+  .day-strip span { font-size: 11px; color: var(--text-soft); line-height: 15px; }
+  .day-strip small, .month-picker small {
+    font-size: 11px; font-variant-numeric: tabular-nums;
+    color: var(--pink-strong); height: 14px; line-height: 14px;
+  }
+  :is(.day-strip, .month-picker) button.today { box-shadow: inset 0 0 0 1.5px var(--pink); }
+  :is(.day-strip, .month-picker) button[aria-pressed=true] {
+    color: var(--pink-strong); background: var(--pink-soft); font-weight: 700;
+  }
+  .phone-week section { scroll-margin-top: 74px; }
+  .agenda { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .agenda h2, .season-grid h2 {
+    position: sticky; z-index: 2; display: flex; gap: 7px;
+    font-size: 15px; line-height: 20px; color: var(--text); background: var(--bg);
+    align-items: center; justify-content: flex-start; margin: 0; min-height: 43px;
+    font-weight: 600; border: none; padding: 4px 2px;
+  }
+  .agenda h2 { top: 0; }
+  .phone-week .agenda h2 { top: 74px; }
+  .agenda h2 button, .agenda h2 em {
+    font: inherit; font-weight: 500; font-size: 12px; color: var(--pink-strong);
+    background: transparent; border: 0;
+  }
+  .agenda h2 button { margin-left: auto; padding: 8px; }
+  .agenda p { text-align: center; color: var(--text-soft); font-size: 13px; margin: 6px 0 14px; }
+  .season-grid { display: block; background: none; border: none; }
+  .season-grid > section { border: none; scroll-margin-top: 55px; }
+  .season-grid .season-column + .season-column { border: none; }
+  .season-grid h2 { top: 55px; }
+  .season-grid .season-once:only-child h2 { top: 0; }
+  .season-jump { justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+  .season-jump button, .season-once h2 button { padding: 8px; }
+  .season-grid .season-cards, .watch-group .week-extra-list {
+    grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 0;
+  }
+  .agenda .show-card, .season-cards .show-card, .watch-group .show-card {
+    --lines: 3; --lh: 20px; display: flex; align-items: center; flex-direction: row;
+    gap: 12px; padding: 9px 12px; background: var(--card); border-radius: 12px;
+    min-height: 87px; min-width: 0;
+  }
+  :is(.agenda, .season-cards, .watch-group) .show-card .body { text-align: left; width: auto; }
+  :is(.agenda, .season-cards, .watch-group) .show-card .cover {
+    display: block; flex: none; width: 49px; height: 69px; border-radius: 6px;
+  }
+  :is(.agenda, .season-cards, .watch-group) .show-card .slot-time {
+    color: var(--pink-strong); font-size: 12px; line-height: 16px; font-weight: 600;
+  }
+  :is(.agenda, .season-cards, .watch-group) .show-card .title {
+    font-size: 15px; line-height: 20px; -webkit-line-clamp: 3;
+    max-height: 60px; text-wrap: pretty; margin: 2px 0;
+  }
+  :is(.agenda, .season-cards, .watch-group) .show-card .info {
+    display: flex; flex-wrap: wrap; white-space: normal; font-size: 12px; line-height: 17px;
+  }
+  .dt-days b { font-size: 13px; }
+  .dt-days span { font-size: 12px; }
+  .dt-row .dt-sub { white-space: normal; font-size: 12px; }
+  .dt-row .dt-n b { font-size: 15px; }
+
+  .prefs-overlay { padding: 0; align-items: flex-end; }
+  .prefs-modal { width: 100%; max-height: 96dvh; height: 96dvh; }
+  .prefs-modal .prefs-nav { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); padding: 8px 42px 8px 6px; }
+  .prefs-modal .prefs-nav button { min-height: 38px; justify-content: center; padding: 5px 2px; font-size: 13px; }
+  .prefs-modal .close { top: 9px; right: 4px; }
+  .prefs-page { min-width: 0; overscroll-behavior: contain; }
+  .prefs-page h2 { min-height: 46px; margin-bottom: 10px; }
+  .prefs-page .set-row { flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .prefs-page select, .prefs-page .dd, .prefs-page input, .friend-add { min-width: 0; max-width: 100%; }
+  .prefs-page .iconbtn, .prefs-page .seg button, .prefs-page .dd-btn { min-height: 37px; }
+  .prefs-page .login-form input, .prefs-page input:not([type=checkbox]) { min-height: 40px; font-size: 16px; }
+  .prefs-page .profile-card { flex-wrap: wrap; }
+  .prefs-page .disk-usage { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .prefs-page .disk-usage > div { min-width: 0; padding: 9px; font-size: 12px; overflow-wrap: anywhere; }
+  .stats-page .st-head { padding-top: 8px; gap: 6px; }
+  .stats-page .st-head .st-back { display: none; }
+  .stats-page .st-head .sub { overflow-wrap: anywhere; }
+  .modal .close { width: 38px; height: 38px; }
+  .modal .status-row button { min-height: 42px; }
+}
+@media (max-width: 720px) and (min-width: 540px) {
+  .season-grid .season-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  :root:is(:lang(ja),:lang(en)) .brand-name { display: none; }
+}
+@media (max-width: 381px) {
+  .brand-name { display: none; }
+  .container .toolbar > .seg button { font-size: 12px; padding-inline: 6px; }
+  .toolbar > .chip, .toolbar .adv-wrap > .chip { padding-inline: 5px; }
+  .toolbar > .chip-dd .dd-btn { gap: 2px; }
+  .toolbar .nav-in { gap: 1px; }
+  .phone-month .month-picker { gap: 1px; }
+}
+@media (max-width: 439px) {
+  :root:is(:lang(en), :lang(ja)) .toolbar:has(> .chip-dd) > .seg { flex: 1 0 100%; }
+  :root:is(:lang(en), :lang(ja)) .toolbar:has(> .chip-dd) > .seg button { flex: 1; }
+}
+@media (max-width: 720px) and (max-height: 510px) {
+  .container > .page-nav { flex-direction: row; padding-block: 2px; }
+  .page-nav button { height: 36px; flex-direction: row; }
+  .prefs-modal .prefs-nav { display: flex; flex-wrap: nowrap; overflow-x: auto; }
+  .prefs-modal .prefs-nav button { white-space: nowrap; flex: none; }
+  .prefs-modal .prefs-nav { margin-right: 42px; padding: 4px; }
+  .notices { max-height: 16dvh; }
+}

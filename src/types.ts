@@ -87,7 +87,7 @@ export interface Show {
   wish?: number // bgm 想看人数(期待度)
 }
 
-/** 课表格子:某番在展示时区下的放送位置 */
+/** 日历格子:某番在展示时区下的放送位置 */
 export interface AirSlot {
   show: Show
   day: number // ISO 1..7(深夜表记开启时已归到前一天)
