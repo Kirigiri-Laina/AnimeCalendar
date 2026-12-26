@@ -14,9 +14,19 @@ SEASON = re.compile(r"\d{4}(?:01|04|07|10)")
 
 
 def validate_rows(rows: list, key: str) -> None:
-    ids = [row[key] for row in rows]
-    if not ids or any(not isinstance(i, int) or i < 1 for i in ids) or len(ids) != len(set(ids)):
+    ids = [row.get(key) if isinstance(row, dict) else None for row in rows]
+    if not ids or any(type(i) is not int or not 0 < i <= 9_999_999_999 for i in ids) or len(ids) != len(set(ids)):
         raise ValueError(f"无效或重复的 {key}")
+
+
+def premiere(ms: int) -> datetime:
+    # 长期放送的作品可能早于 1970 年，Windows 的 fromtimestamp 不接受负值。
+    if type(ms) is not int:
+        raise ValueError("首播时间须以毫秒表示")
+    try:
+        return datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=ms)
+    except OverflowError as exc:
+        raise ValueError("首播日期超出范围") from exc
 
 
 def build(root: Path = OUT_DIR) -> dict:
@@ -40,16 +50,20 @@ def build(root: Path = OUT_DIR) -> dict:
     if len(files) - 3 != len(list(root.glob("season-*.json"))):
         raise ValueError("存在未列入索引的归档")
     validate_rows(live["items"], "bgmId")
+    validate_rows(live["calendar"], "id")
+    for group in (live["subjects"], enh["entries"]):
+        if not isinstance(group, dict) or any(not re.fullmatch(r"[1-9][0-9]{0,9}", k) for k in group):
+            raise ValueError("条目编号无效")
     if min(len(live[k]) for k in ("calendar", "items", "subjects")) < 50 or len(enh["entries"]) < 50:
         raise ValueError("公开数据量异常")
-    stamp = datetime.fromisoformat(live["generated_at"]).astimezone(JST)
+    stamp = datetime.strptime(live["generated_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).astimezone(JST)
     month = ((stamp.month - 1) // 3 + 1) * 3 + 1
     season = f"{stamp.year + int(month > 12)}{(month - 1) % 12 + 1:02d}"
     start = season_start(season)
     bd, conflicts = set(), []
     for item in live["items"]:
         sid = item["bgmId"]
-        begin = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=item["begin"])
+        begin = premiere(item["begin"])
         if start - timedelta(days=14) <= begin < start + timedelta(days=75):
             bd.add(sid)
         official = live["subjects"].get(str(sid), {}).get("d")
@@ -60,9 +74,13 @@ def build(root: Path = OUT_DIR) -> dict:
         if 360 <= abs((day - official).days) <= 372:
             conflicts.append({"id": sid, "begin": str(day), "bangumi": str(official)})
     up = enh.get("upcoming") or {}
+    if up:
+        if not SEASON.fullmatch(str(up.get("season", ""))):
+            raise ValueError("季度表季号无效")
+        validate_rows(up.get("shows", []), "id")
+        if not isinstance(up.get("pending", []), list) or any(not isinstance(x, str) for x in up.get("pending", [])):
+            raise ValueError("待核对列表无效")
     extra = up.get("shows", []) if up.get("season") == season else []
-    if extra:
-        validate_rows(extra, "id")
     yuc = {s["id"] for s in extra}
     pending = up.get("pending", []) if extra else []
     if pending or conflicts:

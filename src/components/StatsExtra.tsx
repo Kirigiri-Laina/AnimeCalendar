@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { coverSrc } from '../lib/api'
+import CachedCover from './CachedCover'
 import type { CapsuleEvent, LibItem } from '../lib/bgm'
 import { computeRhythm } from '../lib/rhythm'
 import { TYPE_ORDER, TYPE_VAR, type Catchup, type Deviation, type Drops, type Obscure, type Taste } from '../lib/stats'
@@ -12,6 +12,7 @@ import { aggregateStaff, fetchStaff, staffMinutes, type StaffInfo, type StaffRan
 import { FriendError, fetchFriendLibrary, friendErrorText, overlap, type FriendLib, type Overlap } from '../lib/friends'
 import { t, wdFull, wdShort } from '../lib/i18n'
 
+const useMeasureEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 const fmt1 = (n: number | null) => (n === null ? '–' : n.toFixed(1))
 const pct = (n: number | null) => (n === null ? '–' : `${Math.round(n * 100)}%`)
 const level = (n: number, max: number) => (n <= 0 ? 0 : n <= max * 0.25 ? 1 : n <= max * 0.5 ? 2 : n <= max * 0.75 ? 3 : 4)
@@ -23,7 +24,7 @@ const level = (n: number, max: number) => (n <= 0 ? 0 : n <= max * 0.25 ? 1 : n 
 function useWidth() {
   const [el, ref] = useState<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(0)
-  useLayoutEffect(() => {
+  useMeasureEffect(() => {
     if (!el) return
     const calc = () => setWidth(el.clientWidth)
     calc()
@@ -101,7 +102,7 @@ export function CoverGrid({ items, badge }: { items: LibItem[]; badge: (it: LibI
       {items.map((it) => (
         <a key={it.id} className="st-cover" href={`https://bgm.tv/subject/${it.id}`} target="_blank" rel="noreferrer" title={`${it.nameCn}${it.name && it.name !== it.nameCn ? ` / ${it.name}` : ''}`}>
           <span className="img">
-            {it.image ? <img loading="lazy" alt="" {...coverSrc(it.image, '120px')} /> : <span className="ph">{it.nameCn.slice(0, 1)}</span>}
+            {it.image ? <CachedCover url={it.image} sizes="120px" /> : <span className="ph">{it.nameCn.slice(0, 1)}</span>}
             <span className="badge">{badge(it)}</span>
           </span>
           <span className="t">{it.nameCn}</span>

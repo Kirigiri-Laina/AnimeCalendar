@@ -1,16 +1,7 @@
 import { memory } from './memory'
 /**
- * 判断同一部番在本机和 bgm 上的记录哪一方较新。纯函数,不访问网络。
- *
- * 状态、进度、评分、标签、吐槽、私密六项分别比较。每个账号保存一份“上次双方一致时的内容”(基准),
- * 本机修改时间另存于 Tracking.edited:
- *  - 只有一方与基准不同:该方较新。
- *  - 双方都与基准不同:bgm 的时间晚于本机修改时间时,bgm 较新;否则无法判断,
- *    进度取较大值,标签合并,私密取“私密”,状态、评分、吐槽由用户选择,选择前双方内容都不改变。
- *  - 没有基准(首次连接、旧版数据、导入的备份):只有一方有内容时使用该方,双方都有时按上一条处理。
- *
- * bgm 的更新时间只能证明在该时刻修改过,不能证明此后没有修改。本站写回也会更新这个时间,
- * 因此它必须同时晚于本机修改时间和上次写回时间,才能作为 bgm 较新的依据。
+ * 逐字段比较基准、本机和 Bangumi。单边修改直接采用，两边改成不同值时等待选择。
+ * 收藏的更新时间可能来自其他字段，不能据此决定哪次修改优先。
  */
 import type { CollectMemo, Tracking, WatchStatus } from '../types'
 import type { PushPatch } from './outbox'
@@ -59,8 +50,8 @@ const empty = (v: Row[Field]) => !v || (Array.isArray(v) && !v.length)
 const digest = (id: number, f: Field, v: Row[Field]): string => (empty(v) ? '' : hash(`${id}:${f}:${JSON.stringify(Array.isArray(v) ? [...v].sort() : v)}`))
 const digestAll = (id: number, r: Row) => FIELDS.map((f) => digest(id, f, r[f]))
 
-/** 条目 → [六项的摘要…, 上次写回的时刻]。断开账号后仍需保留基准,所以只存摘要,不存私密内容。 */
-type Entries = Record<number, (string | number)[]>
+/** 兼容旧版的六个摘要和写回时间。最后一项保存可供用户核对的基准。 */
+type Entries = Record<number, (string | number | Partial<Row>)[]>
 
 export class Ledger {
   private entries: Entries
@@ -83,9 +74,19 @@ export class Ledger {
     const e = this.entries[id]?.[FIELDS.indexOf(f)]
     return e === undefined || e === '?' ? undefined : e === digest(id, f, v)
   }
+  value(id: number, f: Field): Row[Field] | undefined {
+    const values = this.entries[id]?.[FIELDS.length + 1]
+    return typeof values === 'object' ? values?.[f] : undefined
+  }
+  stripValues() {
+    for (const e of Object.values(this.entries)) e.splice(FIELDS.length + 1)
+    this.save()
+  }
   agree(id: number, f: Field, v: Row[Field]) {
     const e = (this.entries[id] ??= [...FIELDS.map(() => '?'), 0])
     e[FIELDS.indexOf(f)] = digest(id, f, v)
+    const values = e[FIELDS.length + 1] ??= {}
+    Object.assign(values, { [f]: v })
   }
   wrote(id: number, at: number) {
     if (this.entries[id]) this.entries[id][FIELDS.length] = at
@@ -136,7 +137,8 @@ const copy = (t: Tracking): Tracking => ({
 
 export interface Conflict {
   id: number
-  field: 'type' | 'rate' | 'tags' | 'comment'
+  field: Field
+  base?: Row[Field]
   local: Row[Field]
   remote: Row[Field] // type 为 0 表示 bgm 上的收藏已删除
 }
@@ -147,41 +149,45 @@ export interface Remote {
 }
 /** 出现分歧时才单独查询的信息 */
 export interface Probe {
-  epAt: Record<number, number> // 单集标记的最近更新时刻(ms);无法查询时为 0
   gone: Set<number> // 单独查询后确认不在收藏中的条目
 }
-export const NO_PROBE: Probe = { epAt: {}, gone: new Set() }
+export const NO_PROBE: Probe = { gone: new Set() }
 
 export interface Outcome {
   tracking: Tracking
   /** 需要写回的内容。cur = 写回时 bgm 上应有的收藏状态 */
   pushes: Map<number, { patch: PushPatch; cur: number }>
   conflicts: Conflict[]
-  needEpAt: number[]
   needGone: number[]
 }
 
 /** 比较全部条目。会直接修改 ledger,由调用方保存;need* 列出需要单独查询的条目,查询后应再次比较。 */
-export function reconcile(tracking: Tracking, remote: Remote, ledger: Ledger, probe: Probe, now: number): Outcome {
+export function reconcile(tracking: Tracking, remote: Remote, ledger: Ledger, probe: Probe, now: number, only?: number): Outcome {
   const t = copy(tracking)
-  const out: Outcome = { tracking: t, pushes: new Map(), conflicts: [], needEpAt: [], needGone: [] }
-  const ids = new Set([...Object.keys(remote.rows), ...Object.keys(t.status), ...Object.keys(t.cancelled)].map(Number).concat(ledger.ids()))
+  const out: Outcome = { tracking: t, pushes: new Map(), conflicts: [], needGone: [] }
+  const ids = only !== undefined ? [only] : new Set([...Object.keys(remote.rows), ...Object.keys(t.status), ...Object.keys(t.cancelled)].map(Number).concat(ledger.ids()))
   for (const id of ids) {
     const r = remote.rows[id]
     if (t.cancelled[id] && !t.status[id]) {
       if (!r) {
-        if (!remote.partial) delete t.cancelled[id] // bgm 上也已没有这条收藏,取消记录不再需要
+        if (probe.gone.has(id)) {
+          delete t.cancelled[id]
+          ledger.drop(id)
+        } else if (!remote.partial) out.needGone.push(id)
         continue
       }
       if (!reopened(t, id, r, ledger)) {
         if (t.cancelled[id].was === undefined) t.cancelled[id] = { ...t.cancelled[id], was: Ledger.whole(id, r) }
-        for (const f of FIELDS) ledger.agree(id, f, r[f])
+        if (TYPE_TO_STATUS[r.type]) t.status[id] = TYPE_TO_STATUS[r.type]!
+        ledger.agree(id, 'type', r.type)
+        compare(out, id, r, ledger, now)
+        delete t.status[id]
         continue
       }
       delete t.cancelled[id]
       ledger.agree(id, 'type', 0) // 使状态按 bgm 新标记的内容处理
     } else if (t.cancelled[id]) delete t.cancelled[id]
-    if (r) compare(out, id, r, ledger, probe, now)
+    if (r) compare(out, id, r, ledger, now)
     else missing(out, id, remote.partial, ledger, probe)
   }
   return out
@@ -193,7 +199,7 @@ function reopened(t: Tracking, id: number, r: RemoteRow, ledger: Ledger): boolea
   return (was !== undefined && was !== Ledger.whole(id, r)) || r.at > Math.max(at, ledger.wroteAt(id)) + CLOCK_SLACK
 }
 
-function compare(out: Outcome, id: number, r: RemoteRow, ledger: Ledger, probe: Probe, now: number) {
+function compare(out: Outcome, id: number, r: RemoteRow, ledger: Ledger, now: number) {
   const t = out.tracking
   const before = localRow(t, id)
   const l = { ...before }
@@ -232,29 +238,12 @@ function compare(out: Outcome, id: number, r: RemoteRow, ledger: Ledger, probe: 
       settled(f)
       continue
     }
-    let want = a
     if (rNew) {
-      if (f === 'ep' && edited.ep !== undefined && probe.epAt[id] === undefined) out.needEpAt.push(id)
-      const at = f === 'ep' ? (probe.epAt[id] ?? 0) : r.at
-      if (edited[f] !== undefined && at > Math.max(edited[f]!, ledger.wroteAt(id)) + CLOCK_SLACK) {
-        take(f, b)
-        settled(f)
-        continue
-      }
-      const both = merged(f, a, b)
-      if (both === undefined) {
-        out.conflicts.push({ id, field: f as Conflict['field'], local: a, remote: b })
-        continue
-      }
-      want = both
-      take(f, want)
-      if (digest(id, f, want) === digest(id, f, b)) {
-        settled(f)
-        continue
-      }
+      out.conflicts.push({ id, field: f, base: ledger.value(id, f), local: a, remote: b })
+      continue
     }
     // 没有收藏状态的条目只保存在本机,不在 bgm 上新建收藏
-    if (TYPE_TO_STATUS[next.type]) (patch as any)[f] = want
+    if (TYPE_TO_STATUS[next.type] || next.type === 4) (patch as any)[f] = a
   }
 
   // 内容没有变化时不写入:LocalStore 按引用判断本页修改过哪些键,多余的写入会覆盖其他标签页的修改
@@ -262,15 +251,6 @@ function compare(out: Outcome, id: number, r: RemoteRow, ledger: Ledger, probe: 
   if (!Object.keys(edited).length) delete t.edited[id]
   else if (Object.keys(edited).length !== Object.keys(t.edited[id] ?? {}).length) t.edited[id] = edited
   if (Object.keys(patch).length) out.pushes.set(id, { patch, cur: patch.type ?? r.type })
-}
-
-/** 无法判断新旧时的合并结果;不能合并的返回 undefined,由用户选择 */
-function merged(f: Field, a: Row[Field], b: Row[Field]): Row[Field] | undefined {
-  if (f === 'ep') return Math.max(a as number, b as number)
-  if (f === 'private') return true
-  if (f !== 'tags') return undefined
-  const all = [...new Set([...(a as string[]), ...(b as string[])])]
-  return all.length <= MAX_TAGS ? all : undefined
 }
 
 /** bgm 上没有这一条 */
@@ -288,7 +268,7 @@ function missing(out: Outcome, id: number, partial: boolean, ledger: Ledger, pro
   if (partial) return
   if (!probe.gone.has(id)) return void out.needGone.push(id) // 分页读取期间列表会变化,可能漏读,需要单独查询确认
   const changed = FIELDS.some((f) => ledger.matches(id, f, l[f]) === false)
-  if (l.type && changed) return void out.conflicts.push({ id, field: 'type', local: l.type, remote: 0 })
+  if (l.type && changed) return void out.conflicts.push({ id, field: 'type', base: ledger.value(id, 'type'), local: l.type, remote: 0 })
   // bgm 上的收藏已删除:本机同步取消,观看进度保留
   writeRow(t, id, { ...NONE, ep: l.ep })
   delete t.edited[id]
@@ -296,10 +276,9 @@ function missing(out: Outcome, id: number, partial: boolean, ledger: Ledger, pro
 }
 
 /** 应用用户的选择。之后需要再次比较,才会产生写回内容。 */
-export function choose(tracking: Tracking, c: Conflict, side: 'local' | 'remote', remote: Remote, ledger: Ledger, now: number): Tracking {
+export function choose(tracking: Tracking, c: Conflict, side: 'local' | 'remote', ledger: Ledger, now: number): Tracking {
   const t = copy(tracking)
-  const r = remote.rows[c.id]
-  if (!r) {
+  if (c.field === 'type' && c.remote === 0) {
     if (side === 'remote') {
       writeRow(t, c.id, { ...NONE, ep: localRow(t, c.id).ep })
       delete t.edited[c.id]
@@ -307,13 +286,14 @@ export function choose(tracking: Tracking, c: Conflict, side: 'local' | 'remote'
     ledger.drop(c.id) // 保留本机时,下次比较会按本机新增的收藏整条写回
     return t
   }
-  ledger.agree(c.id, c.field, r[c.field])
+  ledger.agree(c.id, c.field, c.remote)
   const edited = { ...t.edited[c.id] }
   if (side === 'local') edited[c.field] = now
   else {
-    writeRow(t, c.id, { ...localRow(t, c.id), [c.field]: r[c.field] })
+    writeRow(t, c.id, { ...localRow(t, c.id), [c.field]: c.remote })
     delete edited[c.field]
   }
-  t.edited[c.id] = edited
+  if (Object.keys(edited).length) t.edited[c.id] = edited
+  else delete t.edited[c.id]
   return t
 }

@@ -77,30 +77,35 @@ test('bgm 拒绝写回:记下原因、不反复重发、不被旧值盖掉;改�
   e.setMemo(1, { tags: ['神'] })
   await e.flush()
   assert.deepEqual([e.get().waiting, e.get().failed], [0, [{ id: 1, reason: 'HTTP 400 tag 最短为两个字' }]])
-  const posts = bgm.count('POST', /./)
+  const posts = bgm.count('PATCH', /./)
   await e.sync()
-  assert.deepEqual([rec().memos[1], bgm.count('POST', /./)], [{ tags: ['神'] }, posts], '自动同步不重发,本机内容还在')
+  assert.deepEqual([rec().memos[1], bgm.count('PATCH', /./)], [{ tags: ['神'] }, posts], '自动同步不重发,本机内容还在')
   await e.sync(true)
-  assert.equal(bgm.count('POST', /./), posts + 1, '手动同步再试一次')
+  assert.equal(bgm.count('PATCH', /./), posts + 1, '手动同步再试一次')
   e.setMemo(1, { tags: ['神作'] })
   await e.flush()
   assert.deepEqual([bgm.row('t', 1).tags, e.get().failed], [['神作'], []])
 })
 
-test('bgm 登记的集数不够:能标的先标上,并说明原因', async () => {
+test('bgm 登记的集数不够:不做部分写入，保留完整目标并说明原因', async () => {
   const { bgm, e, rec } = await open()
   bgm.put('t', 1, { type: 3, ep: 11 })
   await e.sync()
   e.setWatched(1, 14)
   await e.sync(true)
-  assert.deepEqual([bgm.row('t', 1).ep, rec().watched[1], e.get().failed], [12, 14, [{ id: 1, reason: 'eps:12' }]])
+  assert.deepEqual([bgm.row('t', 1).ep, rec().watched[1], e.get().failed], [11, 14, [{ id: 1, reason: 'eps:12' }]])
 })
 
-test('v0 不通时走 p1;转发不收 PATCH 时,进度单独改走 p1', async () => {
+test('v0 无法核对或不支持 PATCH 时，禁止未经核对的备用写入', async () => {
   const a = await open()
   a.bgm.v0Status = 502
   a.e.setStatus(1, 'watching')
   a.e.setWatched(1, 2)
+  await a.e.flush()
+  assert.equal(a.bgm.row('t', 1), undefined)
+  assert.equal(a.e.get().waiting, 1)
+  assert.equal(a.bgm.log.filter(isWrite).length, 0)
+  a.bgm.v0Status = 0
   await a.e.flush()
   assert.deepEqual([a.bgm.row('t', 1).type, a.bgm.row('t', 1).ep], [3, 2])
 
@@ -111,7 +116,8 @@ test('v0 不通时走 p1;转发不收 PATCH 时,进度单独改走 p1', async ()
   b.e.setStatus(1, 'watching')
   b.e.setWatched(1, 2)
   await b.e.flush()
-  assert.deepEqual([b.bgm.row('t', 1).ep, b.e.get().waiting], [2, 0])
+  assert.deepEqual([b.bgm.row('t', 1).ep, b.e.get().failed.length], [0, 1])
+  assert.equal(b.bgm.log.some((r) => r.via === 'p1' && isWrite(r)), false)
 })
 
 test('没有备用通道的镜像站:断网恢复后立刻能用', async () => {
@@ -143,7 +149,7 @@ test('点了想看又取消:没送出去的撤回;bgm 上已有收藏的只撤�
 
 // ── 拉取与合并 ──────────────────────────────────────────────────
 
-test('写回成功后一小时内再同步:用的是缓存,但不退回旧值', async () => {
+test('写回成功后一小时内再同步:重新拉取且不退回旧值', async () => {
   const { bgm, e, rec } = await open()
   bgm.put('t', 1, { type: 1, ep: 3, rate: 5, comment: '旧' })
   await e.sync()
@@ -156,7 +162,7 @@ test('写回成功后一小时内再同步:用的是缓存,但不退回旧值', 
   const gets = bgm.count('GET', /collections$/)
   await e.sync()
   assert.deepEqual(rec(), before)
-  assert.equal(bgm.count('GET', /collections$/), gets, '没有多拉')
+  assert.equal(bgm.count('GET', /collections$/), gets + 5, '五个状态均检查远端更新')
 })
 
 test('写回成功后隔一小时再同步:以 bgm 为准,两边一致', async (t) => {
@@ -187,20 +193,20 @@ test('断网时改动不丢:试多少次都留着,恢复后送到', async () => 
   assert.deepEqual([rec().watched[1], bgm.row('t', 1).ep, e.get().waiting], [4, 4, 0])
 })
 
-test('首次连接:只有一边有的用那一边,标签合并,两边都有又不同的问用户', async () => {
+test('首次连接:只有一边有的用那一边,两边都有又不同的字段单独选择', async () => {
   const { bgm, e, rec } = await open({ signedIn: false, local: { status: { 1: 'watching', 2: 'wish' }, rates: { 1: 7 }, memos: { 1: { tags: ['新标签'] } } } })
   bgm.put('t', 1, { type: 4, comment: '私密吐槽', private: true, tags: ['旧标签'] })
   await e.login(account('t', 'u'))
   const { comment, private: priv, tags, rate, type } = bgm.row('t', 1)
-  assert.deepEqual([comment, priv, tags, rate, type], ['私密吐槽', true, ['新标签', '旧标签'], 7, 4])
-  assert.deepEqual(rec().memos[1], { tags: ['新标签', '旧标签'], comment: '私密吐槽', private: true })
+  assert.deepEqual([comment, priv, tags, rate, type], ['私密吐槽', true, ['旧标签'], 7, 4])
+  assert.deepEqual(rec().memos[1], { tags: ['新标签'], comment: '私密吐槽', private: true })
   assert.equal(bgm.row('t', 2).type, 1, '本机独有的写过去')
-  assert.deepEqual([e.get().conflicts, rec().status[1]], [[{ id: 1, field: 'type', local: 3, remote: 4 }], 'watching'], '本机在看、bgm 搁置:没选之前两边都不动')
+  assert.deepEqual([e.get().conflicts.map(c => c.field), rec().status[1]], [['type', 'tags'], 'watching'], '本机在看、bgm 搁置:没选之前两边都不动')
   await e.sync(true)
-  assert.deepEqual([rec().status[1], bgm.row('t', 1).type, e.get().conflicts.length], ['watching', 4, 1])
-  e.resolve(e.get().conflicts[0], 'local')
+  assert.deepEqual([rec().status[1], bgm.row('t', 1).type, e.get().conflicts.length], ['watching', 4, 2])
+  e.resolveAll('local')
   await e.flush()
-  assert.deepEqual([bgm.row('t', 1).type, e.get().conflicts], [3, []])
+  assert.deepEqual([bgm.row('t', 1).type, bgm.row('t', 1).tags, e.get().conflicts], [3, ['新标签'], []])
 })
 
 test('看过、在看都读全;平时只读最近动过的看过', async (t) => {
@@ -254,7 +260,8 @@ test('首次合并途中改了一项:这一项留着,别的字段照常合并', 
   page.release()
   await syncing
   assert.deepEqual([rec().watched[1], rec().rates[1], rec().memos[1]], [5, 7, { comment: '云端' }])
-  assert.deepEqual([bgm.row('t', 1).ep, bgm.row('t', 1).rate], [5, 7])
+  assert.deepEqual([bgm.row('t', 1).ep, bgm.row('t', 1).rate], [1, 7])
+  assert.equal(e.get().conflicts[0].field, 'ep')
 })
 
 test('连续改:前一次还在路上时又改,最后一次的值送到', async () => {
@@ -375,7 +382,7 @@ test('重新登录同一账号:退出期间两边各改各的,较新的一方留
   assert.deepEqual([bgm.row('t', 2).ep, rec().watched[2], rec().edited, e.get().conflicts], [5, 5, {}, []])
 })
 
-test('同一项两边都改过:bgm 晚于本机的用 bgm 的;进度看单集的时间,不看整条的', async (t) => {
+test('同一项两边都改过:只对单方改过的字段自动合并，时间不参与裁决', async (t) => {
   const { bgm, e, rec } = await open()
   bgm.put('t', 1, { type: 3, ep: 6, rate: 6 })
   bgm.put('t', 2, { type: 3, ep: 6, rate: 6 })
@@ -389,8 +396,9 @@ test('同一项两边都改过:bgm 晚于本机的用 bgm 的;进度看单集的
   bgm.put('t', 1, { ep: 7, rate: 9 })
   Object.assign(bgm.put('t', 2, { ep: 7 }), { marks: new Map([1, 2, 3, 4, 5, 6, 7].map((n) => [2000 + n, 1000])) }) // 整条刚更新过,但单集是很早以前标的
   await e.login(account('t', 'u'))
-  assert.deepEqual([rec().watched[1], rec().rates[1], bgm.row('t', 1).ep], [7, 9, 7], 'bgm 的更新')
-  assert.deepEqual([rec().watched[2], bgm.row('t', 2).ep, bgm.row('t', 2).rate], [8, 8, 7], '证明不了,进度取大的;评分只有本机改过')
+  assert.deepEqual([rec().watched[1], rec().rates[1], bgm.row('t', 1).ep], [8, 7, 7], '保留各自的值')
+  assert.deepEqual([rec().watched[2], bgm.row('t', 2).ep, bgm.row('t', 2).rate], [8, 7, 7], '仅评分单方修改')
+  assert.equal(e.get().conflicts.length, 3)
 })
 
 test('断网放了一阵子的改动:先看 bgm 上有没有更新的,再决定写不写', async (t) => {
@@ -405,7 +413,8 @@ test('断网放了一阵子的改动:先看 bgm 上有没有更新的,再决定�
   bgm.put('t', 1, { rate: 10 })
   e.setStatus(2, 'wish') // 联网后随手改了另一部
   await e.flush()
-  assert.deepEqual([rec().rates[1], bgm.row('t', 1).rate, bgm.row('t', 2).type], [10, 10, 1])
+  assert.deepEqual([rec().rates[1], bgm.row('t', 1).rate, bgm.row('t', 2).type], [7, 10, 1])
+  assert.deepEqual(e.get().conflicts, [{ id: 1, field: 'rate', base: 6, local: 7, remote: 10 }])
 })
 
 test('分不出新旧的由用户选:选 bgm 的,本机跟着改;选之前重试多少次都不动', async () => {
@@ -420,14 +429,18 @@ test('分不出新旧的由用户选:选 bgm 的,本机跟着改;选之前重试
   assert.deepEqual([rec().memos[1].comment, e.get().conflicts, bgm.log.filter(isWrite).length], ['网站写的', [], 0])
 })
 
-test('加一集时 bgm 上已经看到更后面:不把那边新标的取消掉,本机跟过去', async () => {
+test('加一集时 bgm 上已经看到更后面:保留双方进度和上次基准', async () => {
   const { bgm, e, rec } = await open()
   bgm.put('t', 1, { type: 3, ep: 5 })
   await e.sync()
   bgm.put('t', 1, { ep: 8 })
   e.setWatched(1, 6)
   await e.flush()
-  assert.deepEqual([bgm.row('t', 1).ep, rec().watched[1], e.get().waiting], [8, 8, 0])
+  assert.deepEqual([bgm.row('t', 1).ep, rec().watched[1], e.get().waiting], [8, 6, 0])
+  assert.deepEqual(e.get().conflicts, [{ id: 1, field: 'ep', base: 5, local: 6, remote: 8 }])
+  e.resolveAll('local')
+  await e.flush()
+  assert.equal(bgm.row('t', 1).ep, 6)
 })
 
 // ── 取消追番、在 bgm 上删除 ─────────────────────────────────────
@@ -486,7 +499,7 @@ test('在 bgm 上删掉的:单独确认过才跟着取消;本机也改过的问�
   later(t, HOUR)
   await e.sync()
   assert.deepEqual([rec().status, rec().watched[1]], [{ 2: 'watching' }, 3])
-  assert.deepEqual(e.get().conflicts, [{ id: 2, field: 'type', local: 3, remote: 0 }])
+  assert.deepEqual(e.get().conflicts, [{ id: 2, field: 'type', base: 3, local: 3, remote: 0 }])
   e.resolve(e.get().conflicts[0], 'local')
   await e.flush()
   assert.deepEqual([bgm.row('t', 2).type, bgm.row('t', 2).ep], [3, 4])
@@ -590,7 +603,7 @@ test('备份:带上操作日志和讨论会标记,不带令牌;坏文件和坏�
   assert.deepEqual([data.settings.lang === 'xx', data.settings.theme, data.settings.friends, data.tracking.status, data.tracking.rates], [false, 'light', [], { 1: 'wish' }, {}])
 })
 
-test('连接着账号导入旧备份:逐项比较,bgm 上后来改的留下,备份里独有的写过去', async (t) => {
+test('连接着账号导入旧备份:逐项比较,无共同基准的分歧等待选择，备份独有的写过去', async (t) => {
   const { ls, bgm, store, e, tab } = await open()
   const { makeBackup, readBackup, restoreBackup } = await load('/src/lib/backup.ts')
   bgm.put('t', 1, { type: 3, ep: 3, rate: 6 })
@@ -606,6 +619,8 @@ test('连接着账号导入旧备份:逐项比较,bgm 上后来改的留下,备�
   ls.removeItem('btt:cache:bgm:pull:u')
   const after = tab() // 刷新页面
   await after.e.sync()
+  assert.equal(after.e.get().conflicts.length, 3)
+  after.e.resolveAll('remote')
   assert.deepEqual([after.rec().status, after.rec().watched[1], after.rec().rates[1]], [{ 1: 'done', 2: 'wish' }, 12, 9])
   assert.deepEqual([bgm.row('t', 1).type, bgm.row('t', 1).rate, bgm.row('t', 2).type], [2, 9, 1])
 })
@@ -672,4 +687,67 @@ test('评价表单:bgm 上已有的标签可以超过 10 个,只改吐槽时不�
   assert.deepEqual(memoEdits({ tags }, { ...form, comment: '好看' }), { patch: { comment: '好看' }, overTags: false })
   assert.equal(memoEdits({ tags }, { ...form, tags: tags.slice(1) }).overTags, true, '改过标签的仍按上限检查')
   assert.deepEqual(memoEdits({ tags }, form).patch, {})
+})
+
+test('已有收藏只用 PATCH；写前核对后远端删除也不会自动重建', async () => {
+  const { bgm, e } = await open()
+  bgm.put('t', 1, { rate: 6 })
+  await e.sync()
+  e.setRate(1, 8)
+  const gate = hold(bgm, (r) => r.method === 'GET' && r.path.endsWith('/collections/1'))
+  const writing = e.flush()
+  await gate.arrived
+  bgm.remove('t', 1)
+  gate.release()
+  await writing
+  assert.equal(bgm.row('t', 1), undefined)
+  assert.equal(bgm.count('POST', /./), 0)
+  assert.equal(e.get().failed.length, 1)
+  await e.sync(true)
+  assert.equal(e.get().conflicts[0].remote, 0)
+  e.resolveAll('remote')
+  assert.equal(e.get().conflicts.length, 0)
+})
+
+test('新增收藏只有核对 Bangumi 动画类型和编号后才允许写回', async () => {
+  for (const wrong of [{ id: 1, type: 1 }, { id: 2, type: 2 }]) {
+    const { bgm, e } = await open()
+    const original = bgm.v0.bind(bgm)
+    bgm.v0 = (r, tag) => r.path === '/v0/subjects/1' ? Response.json(wrong) : original(r, tag)
+    e.setStatus(1, 'wish')
+    await e.flush()
+    assert.equal(bgm.log.filter(isWrite).length, 0)
+    assert.deepEqual(e.get().failed, [{ id: 1, reason: 'invalid-subject' }])
+  }
+})
+
+test('章节重复、属于另一部或总进度变化时拒绝整次进度写入', async () => {
+  for (const bad of ['duplicate', 'subject', 'progress']) {
+    const { bgm, e } = await open()
+    const eps = bgm.episodes.get(1)
+    bgm.put('t', 1, { ep: 2 })
+    await e.sync()
+    if (bad === 'duplicate') eps[2].id = eps[1].id
+    if (bad === 'subject') eps[3].subject_id = 2
+    if (bad === 'progress') bgm.row('t', 1).marks.delete(1001)
+    e.setWatched(1, 4)
+    await e.flush()
+    assert.equal(bgm.count('PATCH', /episodes/), 0)
+    assert.equal(e.get().failed[0].reason, 'invalid-episodes')
+  }
+})
+
+test('回退进度只取消正片，保留已标记的特别篇', async () => {
+  const { bgm, e } = await open()
+  const list = bgm.episodes.get(1)
+  list[1].type = 1
+  bgm.put('t', 1, { ep: 3 })
+  await e.sync()
+  e.setWatched(1, 1)
+  await e.flush()
+  assert.deepEqual([...bgm.row('t', 1).marks.keys()], [1002])
+  e.setWatched(1, 0)
+  await e.flush()
+  assert.deepEqual([...bgm.row('t', 1).marks.keys()], [1002])
+  assert.equal(e.get().failed[0].reason, 'invalid-episodes')
 })

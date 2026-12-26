@@ -1,5 +1,9 @@
 import Icon from './Icon'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import StoragePanel from './StoragePanel'
+import { desktop } from '../lib/desktop'
+import { getDisk, subscribeDisk } from '../lib/persistence'
+import { hasPending } from '../lib/exit'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getPublicState, subscribePublic } from '../lib/publicData'
 import { fmtSeason } from '../lib/seasons'
 import Dropdown from './Dropdown'
@@ -15,16 +19,29 @@ import { conflictField, conflictValue, syncLines } from '../lib/syncText'
 /** Bangumi 各域名登录互不相通,按自己常用的点 */
 export const BGM_DOMAINS = ['bgm.tv', 'bangumi.tv', 'chii.in']
 
+const sections = {
+  general: '通用', timetable: '课表', account: '账号', sync: '同步', friends: '好友', public: '公开课表', storage: '存储', about: '关于',
+}
+type Section = keyof typeof sections
+
+function Check({ label, checked, change, disabled }: {
+  label: string; checked: boolean; change: (v: boolean) => void; disabled?: boolean
+}) {
+  return <label className="pref-check"><span>{label}</span>
+    <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => change(e.target.checked)} />
+  </label>
+}
+
 interface Props {
   settings: Settings
   friendErrors: Record<string, FriendError['kind']>
   account: BgmAccount | null
-  focusAccount?: boolean // 从同步提示的“查看”进来:定位到账号一栏
+  initial: Section
   sync: SyncState
   nameOf: (id: number) => string
-  onLogin: (token: string) => Promise<void>
-  onRefreshPublic: () => Promise<void>
-  onLogout: () => void
+  onLogin: (token: string, remember: boolean) => Promise<void>
+  onRefreshPublic: (rebuild?: boolean) => Promise<void>
+  onLogout: (erase: boolean) => Promise<void>
   onSyncNow: () => void
   onResolve: (c: Conflict, side: 'local' | 'remote') => void
   onResolveAll: (side: 'local' | 'remote') => void
@@ -38,7 +55,7 @@ export default function SettingsPanel({
   settings,
   friendErrors,
   account,
-  focusAccount,
+  initial,
   sync,
   nameOf,
   onLogin,
@@ -53,14 +70,17 @@ export default function SettingsPanel({
   onClose,
 }: Props) {
   useEscape(onClose)
-  const { phase, catalog } = useSyncExternalStore(subscribePublic, getPublicState, getPublicState)
+  const { phase, catalog, changedFiles } = useSyncExternalStore(subscribePublic, getPublicState, getPublicState)
   const report = catalog?.report
-  const accountRef = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (!focusAccount) return
-    accountRef.current?.scrollIntoView({ block: 'start' })
-    accountRef.current?.focus({ preventScroll: true })
-  }, [focusAccount])
+  const [section, setSection] = useState<Section>(initial)
+  const [remember, setRemember] = useState(!!account?.remember)
+  const [confirm, setConfirm] = useState<'leave' | 'erase' | null>(null)
+  const [failure, setFailure] = useState(false)
+  const disk = useSyncExternalStore(subscribeDisk, getDisk)
+  const onlineAccount = !!account?.token && !account.invalid
+  const locked = sync.busy || sync.switching
+  useEffect(() => { setSection(initial) }, [initial])
+  useEffect(() => { setConfirm(null); setToken(''); setLoginErr(''); setFailure(false) }, [section])
   const [name, setName] = useState('')
   const [token, setToken] = useState('')
   const [verifying, setVerifying] = useState(false)
@@ -87,12 +107,14 @@ export default function SettingsPanel({
     setVerifying(true)
     setLoginErr('')
     try {
-      await onLogin(tok)
+      await onLogin(tok, remember)
       setToken('')
     } catch (e) {
-      const msg = e instanceof Error ? e.message : ''
+      const msg = e instanceof Error ? e.message : String(e)
       setLoginErr(
-        /40[13]/.test(msg)
+        /Account mismatch/.test(msg) ? t('令牌属于另一个账号，请先退出当前账号。')
+          : /credential|keychain|vault|database|SQLite/i.test(msg) ? t('无法保存账号，请检查系统凭据库和本地存储。')
+          : /40[13]/.test(msg)
           ? t('令牌无效或已过期')
           : /HTTP 5\d\d/.test(msg)
             ? t('Bangumi 服务暂不可用，请稍后重试')
@@ -103,109 +125,48 @@ export default function SettingsPanel({
     }
   }
 
+  const leave = async (erase: boolean) => {
+    setFailure(false)
+    if (erase && (hasPending(sync) || locked)) return
+    try {
+      await onLogout(erase)
+      setRemember(false)
+      setConfirm(null)
+    } catch {
+      setFailure(true)
+    }
+  }
+  const status = <>
+    {account && <div className="profile-card">
+      {account.avatar && <img src={account.avatar} alt="" />}
+      <div><b>{account.nickname}</b><small>@{account.username} · {onlineAccount ? t('已登录') : t('本机模式')}</small></div>
+      {onlineAccount && <button className="iconbtn" disabled={locked} onClick={onSyncNow}>
+        {t(sync.busy ? '正在同步…' : '立即同步')}
+      </button>}
+    </div>}
+    {syncLines(sync, nameOf).map((line, i) =>
+      <div key={i} className={`set-sub${line.err ? ' err' : ''}`}>
+        {line.text}
+        {line.detail && <details><summary>{t('详细信息')}</summary>{line.detail}</details>}
+      </div>)}
+  </>
+
   return (
-    <div className="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
-        <button className="close" onClick={onClose} aria-label={t('关闭')}>
-          <Icon name="close" />
-        </button>
-        <h2 className="modal-t">
-          {t('设置')}
-        </h2>
-
-        <h3 className="set-h" ref={accountRef} tabIndex={-1}>
-          {t('账号')}
-        </h3>
-        <div className="set-row">
-          <span className="lbl">Bangumi</span>
-          {account && !account.invalid ? (
-            <span className="bgm-acc">
-              {account.avatar && <img src={account.avatar} alt="" />}
-              <b>{account.nickname}</b>
-              <span className="dim">@{account.username}</span>
-              <button className="iconbtn" disabled={sync.busy} onClick={onSyncNow}>
-                {t(sync.busy ? '正在同步…' : '立即同步')}
-              </button>
-              <button className="iconbtn" onClick={onLogout}>
-                {t('退出登录')}
-              </button>
-            </span>
-          ) : (
-            <span className="friend-add">
-              <input
-                type="password" autoComplete="off" spellCheck={false} autoCapitalize="none"
-                value={token}
-                placeholder={t('访问令牌')}
-                onChange={(e) => setToken(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && doLogin()}
-              />
-              <button className="iconbtn" disabled={verifying || !token.trim()} onClick={doLogin}>
-                {t(verifying ? '正在验证…' : '登录')}
-              </button>
-              {account?.invalid && <button className="iconbtn" disabled={verifying} onClick={onLogout}>{t('退出登录')}</button>}
-            </span>
-          )}
-        </div>
-        {account?.invalid && sync.error?.kind !== 'login' && (
-          <div className="set-sub err">
-            {t(account.kind === 'oauth' ? '登录已过期，请重新登录' : '令牌已失效，请重新生成令牌后登录')}
-          </div>
-        )}
-        {loginErr && <div className="set-sub err">{loginErr}</div>}
-        {((account && !account.invalid) || sync.error?.kind === 'login' || sync.error?.kind === 'room') &&
-          syncLines(sync, nameOf).map((l) => (
-            <div key={l.text} className={`set-sub${l.err ? ' err' : ''}`}>
-              {l.text}
-              {l.detail && (
-                <details>
-                  <summary>{t('详细信息')}</summary>
-                  {l.detail}
-                </details>
-              )}
-            </div>
+    <div className="overlay prefs-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal prefs-modal" role="dialog" aria-modal="true" aria-label={t('设置')}>
+        <button className="close" onClick={onClose} aria-label={t('关闭')}><Icon name="close" /></button>
+        <nav className="prefs-nav" aria-label={t('设置')}>
+          <h2 className="modal-t">{t('设置')}</h2>
+          {(Object.keys(sections) as Section[]).map((tab) => (
+            <button key={tab} aria-current={section === tab ? 'page' : undefined} onClick={() => setSection(tab)}>
+              {t(sections[tab])}
+              {tab === 'sync' && hasPending(sync) && <b>{sync.waiting + sync.failed.length + sync.conflicts.length}</b>}
+            </button>
           ))}
-        {account && sync.conflicts.length > 0 && (
-          <div className="sync-choose">
-            {/* 旧版本升级后的首次同步可能列出几十项:超过 3 项给批量按钮,列表限高滚动 */}
-            {sync.conflicts.length > 3 && (
-              <div className="bgm-acc sync-all">
-                <span>{t('{n} 项记录需要选择', { n: sync.conflicts.length })}</span>
-                {(['local', 'remote'] as const).map((side) => (
-                  <button key={side} className="iconbtn" onClick={() => resolveAll(side)}>
-                    {t(side === 'local' ? '全部保留本机' : '全部保留 Bangumi')}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="sync-list">
-              {sync.conflicts.map((c) => (
-                <div key={`${c.id}-${c.field}`} className="sync-item">
-                  <div>{t('《{name}》的{field}不一致：', { name: nameOf(c.id), field: conflictField(c) })}</div>
-                  <div className="bgm-acc">
-                    {(['local', 'remote'] as const).map((side) => (
-                      <button key={side} className="iconbtn" onClick={() => onResolve(c, side)}>
-                        {t(side === 'local' ? '保留本机：{v}' : '保留 Bangumi：{v}', { v: conflictValue(c, side) })}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {!account && (
-          <div className="set-sub">
-            {t('访问令牌的生成页面：')}{' '}
-            <a href="https://next.bgm.tv/demo/access-token" target="_blank" rel="noreferrer">
-              next.bgm.tv/demo/access-token
-            </a>
-            <br />
-            {t('令牌和收藏仅在本次运行中保留。重新打开应用需再次登录。')}
-            <br />
-            {t('进度和评分会写回 Bangumi。取消追番只在本次运行中隐藏记录。')}
-          </div>
-        )}
-
+        </nav>
+        <section className="prefs-page" key={section}>
+        <h2>{t(sections[section])}</h2>
+        {section === 'general' && <>
         <h3 className="set-h">{t('显示')}</h3>
         <div className="set-row">
           <span className="lbl">{t('主题')}</span>
@@ -229,6 +190,30 @@ export default function SettingsPanel({
           </span>
         </div>
 
+        <div className="set-row">
+          <span className="lbl">{t('默认视图')}</span>
+          <span className="seg small">
+            {(['day','week','month'] as const).map((view, i) =>
+              <button key={view} className={settings.defaultView === view ? 'on' : ''}
+                onClick={() => onChange({ defaultView: view })}>{t(['日','周','月'][i])}</button>)}
+          </span>
+        </div>
+        <h3 className="set-h">{t('数据')}</h3>
+        <div className="set-row">
+          <span className="lbl">{t('导出')}</span>
+          <button className="iconbtn" onClick={onExportIcs}>
+            {t('导出追番日历（.ics）')}
+          </button>
+        </div>
+
+        </>}
+        {section === 'timetable' && <>
+        <div className="set-row"><span className="lbl">{t('时区')}</span>
+          <span className="seg small">
+            <button className={settings.tzMode === 'local' ? 'on' : ''} onClick={() => onChange({ tzMode: 'local' })}>{t('本地时间')}</button>
+            <button className={settings.tzMode === 'jst' ? 'on' : ''} onClick={() => onChange({ tzMode: 'jst' })}>{t('日本时间')}</button>
+          </span>
+        </div>
         <div className="set-row">
           <span className="lbl">{t('每周起始日')}</span>
           <span className="seg small">
@@ -268,7 +253,9 @@ export default function SettingsPanel({
           )}
         </div>
 
-        <h3 className="set-h">{t('好友')}</h3>
+        </>}
+        {section === 'friends' && <>
+        {!account && <p className="set-note">{t('登录后添加的好友会保存在当前账号下。')}</p>}
         <div className="set-row">
           <span className="lbl">{t('用户名')}</span>
           <span className="friend-add">
@@ -294,14 +281,22 @@ export default function SettingsPanel({
           </div>
         ))}
 
-        <h3 className="set-h">{t('公开课表')}</h3>
+        </>}
+        {section === 'public' && <>
+        <Check label={t('启动、恢复联网和每 6 小时检查更新')} checked={settings.publicUpdates}
+          change={(publicUpdates) => onChange({ publicUpdates })} />
         <div className="set-row">
           <button className="iconbtn" onClick={() => void onRefreshPublic()} disabled={phase === 'checking'}>
             {phase === 'checking' ? t('正在检查更新…') : t('检查更新')}
           </button>
+          {desktop && <button className="iconbtn" onClick={() => void onRefreshPublic(true)} disabled={phase === 'checking'}>
+            {t('重新下载全部季度')}
+          </button>}
           <span role="status">{phase === 'updated' ? t('课表已更新') : phase === 'cached' ? t('已是最新版本') :
-            phase === 'offline' ? t('更新未完成，继续使用已有课表') : null}</span>
+            phase === 'local' ? t('已加载本机课表') : phase === 'offline' ? t('更新未完成，继续使用已有课表') : null}</span>
         </div>
+        {phase === 'updated' && !!changedFiles && <p className="set-sub">{t('已更新 {n} 个文件', { n: changedFiles })}</p>}
+        <div className="set-note">{t('通过 GitHub 核对文件摘要，仅下载变化的公开数据。校验通过后切换，更新失败仍可离线查看原课表。')}</div>
         {catalog && report && (
           <div className="set-note">
             {t('公开数据更新于 {s}', { s: new Date(catalog.generated).toLocaleString() })}<br />
@@ -309,14 +304,12 @@ export default function SettingsPanel({
             bangumi-data {report.bangumiData} · yuc.wiki {report.yuc} · <a target="_blank" rel="noreferrer" href="https://github.com/Kirigiri-Laina/BangumiTimetable/blob/main/public/data/catalog.json">{t('待核对 {n} 项', { n: report.conflicts.length + report.pending.length })}</a>
           </div>
         )}
-        <h3 className="set-h">{t('数据')}</h3>
-        <div className="set-row">
-          <span className="lbl">{t('导出')}</span>
-          <button className="iconbtn" onClick={onExportIcs}>
-            {t('导出追番日历（.ics）')}
-          </button>
+        </>}
+        {section === 'storage' && <StoragePanel settings={settings} onChange={onChange} />}
+        {section === 'about' && <>
+        <div className="profile-card"><div><b>Bangumi Timetable</b><small>v2.0.0 · MIT</small></div>
+          <a className="iconbtn" href="https://github.com/Kirigiri-Laina/BangumiTimetable" target="_blank" rel="noreferrer">GitHub</a>
         </div>
-
         <div className="set-row">
           <span className="lbl">{t('更多')}</span>
           <button className="iconbtn" onClick={onAbout}>
@@ -335,10 +328,116 @@ export default function SettingsPanel({
             番組維基 bgm.wiki
           </a>
           <br />
-          {t('个人统计仅使用 Bangumi 数据，关闭应用前请确认同步完成。')}
+          {t('个人统计基于 Bangumi 收藏、时间线和本机尚未上传的改动。')}
           <br />
           {t('好友进度来自对方在 Bangumi 公开的“在看”收藏，最多延迟 1 小时。')}
         </div>
+        </>}
+        {section === 'sync' && <>
+        {status}
+        {account && !onlineAccount && <button className="iconbtn" onClick={() => setSection('account')}>{t('登录后同步')}</button>}
+        {!!sync.pending?.length && <details className="queue-list">
+          <summary>{t('查看待上传条目')} · {sync.pending.length}</summary>
+          {sync.pending.map((id) => <div key={id}>{nameOf(id)} · #{id}</div>)}
+        </details>}
+        {account && sync.conflicts.length > 0 && (
+          <div className="sync-choose">
+            {sync.conflicts.length > 0 && (
+              <div className="bgm-acc sync-all">
+                <span>{t('{n} 项记录需要选择', { n: sync.conflicts.length })}</span>
+                {(['local', 'remote'] as const).map((side) => (
+                  <button key={side} disabled={locked} className="iconbtn" onClick={() => resolveAll(side)}>
+                    {t(side === 'local' ? '全部保留本机' : '全部保留 Bangumi')}
+                  </button>
+                ))}
+                <button className="iconbtn" onClick={onClose}>{t('稍后处理')}</button>
+              </div>
+            )}
+            <div className="sync-list">
+              {sync.conflicts.map((c) => (
+                <div key={`${c.id}-${c.field}`} className="sync-item">
+                  <div>{t('《{name}》的{field}不一致：', { name: nameOf(c.id), field: conflictField(c) })}</div>
+                  <div className="conflict-base">{t('上次一致值')} · {conflictValue(c, 'base')}</div>
+                  {c.field === 'type' && c.remote === 0 && <div className="err">{t('Bangumi 已删除此收藏。保留本机会重新创建收藏。')}</div>}
+                  <div className="bgm-acc">
+                    {(['local', 'remote'] as const).map((side) => (
+                      <button key={side} disabled={locked} className="iconbtn" onClick={() => onResolve(c, side)}>
+                        {t(side === 'local' ? '保留本机：{v}' : '保留 Bangumi：{v}', { v: conflictValue(c, side) })}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <h3 className="set-h">{t('自动同步')}</h3>
+        {([
+          ['syncStartup', '启动时同步'], ['syncEdits', '修改后自动上传'], ['syncFocus', '返回窗口时同步（至少间隔 5 分钟）'], ['syncOnline', '恢复联网时同步'],
+        ] as const).map(([key, label]) => <Check key={key} label={t(label)} checked={settings[key]} change={(v) => onChange({ [key]: v })} />)}
+        <label className="pref-check">{t('前台同步间隔')}
+          <select value={settings.syncInterval} onChange={(e) => onChange({ syncInterval: +e.target.value })}>
+            {[0, 5, 15, 30, 60].map((n) => <option key={n} value={n}>{n ? t('{n} 分钟', { n }) : t('关闭')}</option>)}
+          </select>
+        </label>
+        <label className="pref-check">{t('退出前同步')}
+          <select value={settings.exitSync} onChange={(e) => onChange({ exitSync: e.target.value as Settings['exitSync'] })}>
+            <option value="auto">{t('有待处理的改动时')}</option>
+            <option value="required">{t('每次退出时完整同步')}</option>
+            <option value="off">{t('仅保存到本机')}</option>
+          </select>
+        </label>
+        <p className="set-note">{t('同一字段在两端改成不同值时，由你决定保留哪一边。离线退出会保留队列和冲突。')}</p>
+        </>}
+        {section === 'account' && <>
+        {status}
+        {!onlineAccount && <>
+          {account && <p className="set-note">{t('可离线查看和修改本机记录。重新登录同一账号后才能同步。')}</p>}
+          <h3 className="set-h">Bangumi · {t('访问令牌')}</h3>
+          <div className="friend-add login-form">
+            <input type="password" autoComplete="off" spellCheck={false} autoCapitalize="none"
+              value={token} placeholder={t('访问令牌')} aria-label={t('访问令牌')}
+              onChange={(e) => setToken(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && doLogin()} />
+            <button className="iconbtn accent" disabled={verifying || !token.trim() || disk.unavailable} onClick={doLogin}>
+              {t(verifying ? '正在验证…' : '登录')}
+            </button>
+          </div>
+          <p className="set-sub">{t('访问令牌的生成页面：')}{' '}
+            <a href="https://next.bgm.tv/demo/access-token" target="_blank" rel="noreferrer">next.bgm.tv/demo/access-token</a>
+          </p>
+          {desktop && <Check label={t('记住登录')} checked={remember} change={setRemember} disabled={verifying} />}
+          {disk.locked && <p className="set-sub err">{t('系统凭据库不可用，请解锁后重试或重新登录。')}</p>}
+          {loginErr && <p role="alert" className="set-sub err">{loginErr}</p>}
+        </>}
+        {desktop && onlineAccount && <Check label={t('记住登录')} checked={!!account?.remember} disabled={locked || verifying || !!account?.verifyOnUse}
+          change={async (value) => {
+            setFailure(false)
+            setVerifying(true)
+            try { await onLogin(account!.token, value); setRemember(value) }
+            catch { setFailure(true) }
+            finally { setVerifying(false) }
+          }} />}
+        {desktop && <p className="set-note">{t('勾选后，访问令牌由 Windows 凭据管理器或 macOS 钥匙串保存。未勾选时，关闭应用会清除令牌，个人记录仍保留在本机。')}</p>}
+        <p className="set-note">{t('取消追番仅在本机隐藏记录，不会删除 Bangumi 收藏。')}</p>
+        {account && <>
+          <div className="set-row">
+            <button className="iconbtn" disabled={sync.switching || verifying} onClick={() => setConfirm('leave')}>{t('退出登录')}</button>
+            {desktop && <button className="iconbtn danger" disabled={locked || verifying || hasPending(sync)}
+              onClick={() => setConfirm('erase')}>{t('删除本机账号数据')}</button>}
+          </div>
+          {hasPending(sync) && <p className="set-sub">{t('有待处理的改动。完成同步并解决冲突后才能删除数据。')}</p>}
+          {confirm && <div className="confirm-action">
+            <p>{confirm === 'erase' ? t('永久删除当前账号在本机的记录和登录凭据？Bangumi 上的数据不受影响。') :
+              t('退出登录将清除登录凭据并隐藏个人记录。重新登录同一账号可恢复本机记录。')}</p>
+            <button className="iconbtn" onClick={() => setConfirm(null)}>{t('取消')}</button>
+            <button className="iconbtn danger" disabled={sync.switching} onClick={() => void leave(confirm === 'erase')}>
+              {t(confirm === 'erase' ? '确认删除' : '确认退出')}
+            </button>
+          </div>}
+        </>}
+        {failure && <p role="alert" className="set-sub err">{t('账号操作失败，请检查网络、系统凭据库和本地存储。')}</p>}
+        </>}
+        </section>
       </div>
     </div>
   )

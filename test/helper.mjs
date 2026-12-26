@@ -7,7 +7,7 @@ const vite = await createServer({
     name: 'simulate-session-storage',
     enforce: 'pre',
     transform(code, id) {
-      if (!id.endsWith('/src/lib/memory.ts')) return
+      if (globalThis.isTauri || !id.endsWith('/src/lib/memory.ts')) return
       return code.replace('export const memory = createMemory()', [
         'const fallback = createMemory()',
         'export const memory = {',
@@ -19,6 +19,7 @@ const vite = await createServer({
       ].join('\n'))
     }
   }],
+  optimizeDeps: { noDiscovery: true, include: [] },
   server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' })
 after(() => vite.close())
 

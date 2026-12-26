@@ -18,3 +18,11 @@ public/_headers
 /data/*.aligned.tmp
 scripts/slim_dist.mjs
 scripts/check_fresh.mjs
+
+# 桌面端本机记录与导出文件
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.ics
+offline/

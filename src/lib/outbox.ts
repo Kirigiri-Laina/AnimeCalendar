@@ -1,6 +1,6 @@
 import { memory } from './memory'
 /**
- * 写回队列:应用内的改动先落进 会话内存,再逐条写到 bgm,断网、刷新都不丢。
+ * 写回队列:桌面端先保存本地事务，再逐条核对并上传。
  *
  *  - 只有 bgm 明确拒绝(4xx)才算失败:记下原因、留在队列里,等用户再改、点立即同步,或一天后再试。
  *    断网、超时、5xx、限流都只是「还没送到」,不计次数。
@@ -9,9 +9,10 @@ import { memory } from './memory'
  *  - 每个账号一份队列。换号、断开以后,旧账号还在路上的发送到此为止(alive)。
  *  - 送到的改动记下时刻(acks):比它更早开始的拉取可能还是旧值,由 overlayAcks 补正,跨标签页同样有效。
  */
-import { applyPatch, confirmPushed, fetchEpisodes, lastPull, remoteType, type EpRow, type RemotePull } from './bgm'
-import { BgmAuthError, JSON_HDR, Rejected, V0Down, ensureOk, p1, v0, withP1Fallback } from './p1'
+import { applyPatch, confirmPushed, fetchEpisodes, remoteType, verifySubject, type RemotePull } from './bgm'
+import { BgmAuthError, JSON_HDR, Rejected, ensureOk, v0 } from './p1'
 import { FIELDS } from './reconcile'
+import { flushDisk } from './persistence'
 import { saveItem } from './storage'
 
 const LEGACY_KEY = 'btt:bgm:queue' // 旧版所有账号共用一份
@@ -64,50 +65,40 @@ export function adoptLegacyQueue(username: string) {
 export const SHORT_EPS = 'eps:'
 
 /** 状态、评分、标签、吐槽、可见性。进度不能走这里:v0 的 ep_status 只收书籍,带上就整条退回。 */
-async function pushFields(token: string, id: number, f: PushPatch) {
-  const body = JSON.stringify(f)
-  await withP1Fallback(
-    async () => ensureOk(await v0(token, `/v0/users/-/collections/${id}`, { method: 'POST', headers: JSON_HDR, body })),
-    async () => {
-      // p1 不收带空格的标签,按空白拆开
-      const tags = f.tags?.flatMap((t) => t.split(/\s+/)).filter(Boolean)
-      await ensureOk(await p1(token, `/collections/subjects/${id}`, { method: 'PUT', headers: JSON_HDR, body: tags ? JSON.stringify({ ...f, tags }) : body }))
-    },
-  )
+async function pushFields(token: string, id: number, f: PushPatch, create: boolean) {
+  // 写操作超时后，等下次重新核对再重试，避免向备用接口重复提交。
+  await ensureOk(await v0(token, `/v0/users/-/collections/${id}`, { method: create ? 'POST' : 'PATCH', headers: JSON_HDR, body: JSON.stringify(f) }))
 }
 
-/**
- * 进度 = bgm 上已标记的章节数。加:从头补标没看的本篇;减:从后往前取消。
- * 已经跳着标过的章节不动,总数对得上就行。返回写完以后 bgm 上实际是几集。
- * seen = 上次看到 bgm 上是几集;对不上说明那边也动过,这时取大的,不把那边新标的取消掉。
- */
-async function pushProgress(token: string, id: number, want: number, seen: number | undefined): Promise<number> {
-  return withP1Fallback(
-    async () => {
-      const path = `/v0/users/-/collections/${id}/episodes`
-      const rows = await fetchEpisodes(token, id)
-      const main = (r: EpRow) => r.episode.type === 0
-      const marked = rows.filter((r) => r.type !== 0)
-      const more = want - marked.length
-      if (more < 0 && seen !== undefined && marked.length !== seen) return marked.length
-      const picked =
-        more > 0
-          ? rows.filter((r) => main(r) && r.type === 0).sort((a, b) => a.episode.sort - b.episode.sort).slice(0, more)
-          : marked.sort((a, b) => Number(main(b)) - Number(main(a)) || b.episode.sort - a.episode.sort).slice(0, -more)
-      if (picked.length) {
-        const body = JSON.stringify({ episode_id: picked.map((r) => r.episode.id), type: more > 0 ? 2 : 0 })
-        const resp = await v0(token, path, { method: 'PATCH', headers: JSON_HDR, body })
-        // 直连不通时走的同源转发可能不收 PATCH:这一条改走 p1
-        if (resp.status === 405) throw new V0Down('HTTP 405')
-        await ensureOk(resp)
-      }
-      return marked.length + Math.sign(more) * picked.length
-    },
-    async () => {
-      await ensureOk(await p1(token, `/collections/subjects/${id}`, { method: 'PATCH', headers: JSON_HDR, body: JSON.stringify({ epStatus: want }) }))
-      return want
-    },
-  )
+export const INVALID_SUBJECT = 'invalid-subject'
+export const INVALID_EPISODES = 'invalid-episodes'
+
+/** Bangumi 进度包含所有已标记章节。只增减正片，保留特别篇和其他类型的标记。 */
+async function pushProgress(token: string, id: number, want: number, seen: number, alive: () => boolean) {
+  const rows = await fetchEpisodes(token, id)
+  if (!alive()) return
+  const ids = new Set<number>()
+  for (const { episode: e, type } of rows) {
+    if (!e || !Number.isSafeInteger(e.id) || e.id <= 0 || ids.has(e.id) ||
+        (e.subject_id != null && e.subject_id !== id) || !Number.isFinite(e.sort) ||
+        !Number.isInteger(e.type) || !Number.isInteger(type)) throw new Rejected(INVALID_EPISODES)
+    ids.add(e.id)
+  }
+  const main = rows.filter((r) => r.episode.type === 0)
+  const marked = rows.filter((r) => r.type !== 0)
+  if (seen !== marked.length) throw new Rejected(INVALID_EPISODES)
+  if (!Number.isSafeInteger(want) || want < 0) throw new Rejected(INVALID_EPISODES)
+  const more = want - marked.length
+  if (!more) return true
+  const available = main.filter((r) => r.type === 0)
+  if (more > available.length) throw new Rejected(`${SHORT_EPS}${marked.length + available.length}`)
+  const picked = more > 0
+    ? available.sort((a, b) => a.episode.sort - b.episode.sort).slice(0, more)
+    : main.filter((r) => r.type === 2).sort((a, b) => b.episode.sort - a.episode.sort).slice(0, -more)
+  if (picked.length !== Math.abs(more)) throw new Rejected(INVALID_EPISODES)
+  const body = JSON.stringify({ episode_id: picked.map((r) => r.episode.id), type: more > 0 ? 2 : 0 })
+  await ensureOk(await v0(token, `/v0/users/-/collections/${id}/episodes`, { method: 'PATCH', headers: JSON_HDR, body }))
+  return true
 }
 
 export class Outbox {
@@ -115,10 +106,11 @@ export class Outbox {
   private tail: Promise<unknown> = Promise.resolve()
   private unsaved: Box | null = null // 存储写不进去时退到内存,至少本次打开期间还能送出去
 
-  /** onConfirm:bgm 上已经是 state;sent 是为此发出去的(进度可能因为那边更多而不一样) */
+  /** 每条写回前都重新核对收藏，返回当前进度。 */
   constructor(
     private username: string,
     private onConfirm: (id: number, state: PushPatch, sent: PushPatch) => void = () => {},
+    private check?: (id: number) => Promise<number | null>,
   ) {
     this.key = `btt:bgm:box:${username}`
   }
@@ -182,6 +174,8 @@ export class Outbox {
     for (const a of this.load().acks) if (a.at >= r.at) applyPatch(r, a.id, a.sent)
   }
 
+  pending = (): number[] => Object.keys(this.load().items).map(Number)
+
   /** 等待写回的条目,不含被 bgm 拒绝的 */
   waiting = (): number[] => Object.entries(this.load().items).filter(([, it]) => it.error === undefined).map(([id]) => Number(id))
 
@@ -212,30 +206,25 @@ export class Outbox {
     this.onConfirm(id, state, sent)
   }
 
-  private async pushOne(token: string, id: number, it: QueueItem, alive: () => boolean) {
-    const { cur, error, errorAt, ep, ...fields } = it
-    // bgm 上的状态和本机不一样(或还不知道)时带上状态,免得改到一条不存在的收藏
-    if (fields.type === undefined && cur !== undefined && remoteType(this.username, id) !== cur) fields.type = cur
+  private async pushOne(token: string, id: number, it: QueueItem, alive: () => boolean, seen: number | null) {
+    const { ep } = it
+    const fields = Object.fromEntries(FIELDS.filter((f) => f !== 'ep' && it[f] !== undefined).map((f) => [f, it[f]])) as PushPatch
+    if (seen === null) {
+      if (fields.type === undefined || !await verifySubject(token, id)) throw new Rejected(INVALID_SUBJECT)
+      if (!alive() || !same(this.load().items[id], it)) return
+    }
     if (Object.keys(fields).length) {
-      await pushFields(token, id, fields)
+      await pushFields(token, id, fields, seen === null)
       if (!alive()) return
       this.confirm(id, fields)
     }
     if (ep === undefined) return
-    const seen = lastPull(this.username)?.rows[id]?.ep
-    let got: number
-    try {
-      got = await pushProgress(token, id, ep, seen)
-    } catch (e) {
-      // 收藏刚在 bgm 上被删掉:先建回来再写进度
-      if (!(e instanceof Rejected) || cur === undefined || !/add subject to your collection|not collected/.test(e.message)) throw e
-      await pushFields(token, id, { type: cur })
-      got = await pushProgress(token, id, ep, undefined)
-    }
+    await flushDisk()
     if (!alive()) return
-    if (got >= ep) return this.confirm(id, { ep: got }, { ep })
-    this.confirm(id, { ep: got }) // 能标的都标上了,差的那几集 bgm 没登记
-    throw new Rejected(`${SHORT_EPS}${got}`)
+    const current = () => alive() && this.load().items[id]?.ep === ep
+    if (!current()) return
+    const applied = await pushProgress(token, id, ep, seen ?? 0, current)
+    if (alive() && applied) this.confirm(id, { ep })
   }
 
   /**
@@ -260,9 +249,21 @@ export class Outbox {
           (it.error === undefined || (retryFailed && !tried.has(id)) || Date.now() - it.errorAt! > DAY_MS),
       )
       if (!next) break
-      const [key, it] = next
+      const [key] = next
+      let it = next[1]
       try {
-        await this.pushOne(token, Number(key), it, alive)
+        if (!this.check) throw Error('Missing Bangumi check')
+        await flushDisk()
+        if (!alive()) break
+        const seen = await this.check(Number(key))
+        if (!alive()) break
+        const checked = this.load().items[key]
+        if (!checked) continue
+        it = checked
+        await flushDisk()
+        if (!alive()) break
+        if (!same(this.load().items[key], it)) continue
+        await this.pushOne(token, Number(key), it, alive, seen)
         pushed++
         misses = 0
       } catch (e) {

@@ -99,6 +99,15 @@ export interface Settings {
   lateNightCutoff: number // 深夜表记:凌晨 N 点前归前一天(显示 24+ 小时);0 = 按实际日期
   weekStart: 1 | 7 // 周一或周日开头
   friends: string[] // bgm 用户名
+  defaultView: 'week' | 'day' | 'month'
+  publicUpdates: boolean
+  imageLimit: number
+  syncStartup: boolean
+  syncEdits: boolean
+  syncFocus: boolean
+  syncOnline: boolean
+  syncInterval: number
+  exitSync: 'off' | 'auto' | 'required'
   panelOpen: boolean // 宽屏右侧面板展开/收起
   panelWidth: number // 右侧面板拖动后固定的宽度;0 = 没拖动过,随窗口变化
 }
@@ -106,6 +115,9 @@ export interface Settings {
 /** Bangumi 账号(个人令牌或 OAuth)。仅在当前会话使用。 */
 export interface BgmAccount {
   token: string
+  id?: string
+  remember?: boolean
+  verifyOnUse?: boolean
   username: string
   nickname: string
   avatar?: string

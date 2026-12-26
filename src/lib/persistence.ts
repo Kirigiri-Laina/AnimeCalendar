@@ -1,0 +1,170 @@
+import { invoke } from '@tauri-apps/api/core'
+import { desktop } from './desktop'
+import type { BgmAccount } from '../types'
+import { memory } from './memory'
+import { DATA_KEY, DEFAULT_SETTINGS, sanitizePersisted } from './store'
+
+interface Profile { id: string; username: string; nickname: string; avatar?: string; remember: boolean }
+interface Local {
+  profile: Profile | null
+  prefs: string
+  parts: Record<string, string>
+  token?: string
+  locked: boolean
+}
+interface DiskState { saving: boolean; failed: boolean; locked: boolean; unavailable: boolean }
+let state: DiskState = { saving: false, failed: false, locked: false, unavailable: false }
+const subscribers = new Set<() => void>()
+export const getDisk = () => state
+export const subscribeDisk = (fn: () => void) => {
+  subscribers.add(fn)
+  return () => { subscribers.delete(fn) }
+}
+function set(patch: Partial<DiskState>) {
+  state = { ...state, ...patch }
+  for (const fn of subscribers) fn()
+}
+
+let profile: Profile | null = null
+let lastPrefs = ''
+let sections: Record<string, string> = {}
+let committed: Record<string, string> = {}
+let writes: Promise<void> | undefined
+let pending = false
+
+// 这些键是个人库的全部输入。登录对象 btt:bgm 不在映射内。
+export const profileKeys = (user: string) => ({
+  sync_base: 'btt:bgm:base:' + user,
+  outbox: 'btt:bgm:box:' + user,
+  conflicts: 'btt:bgm:conflicts:' + user,
+  sync_meta: 'btt:bgm:meta:' + user,
+  remote_pull: 'btt:cache:bgm:pull:' + user,
+  library: 'btt:cache:bgm:lib2:' + user,
+  timeline: 'btt:cache:bgm:tl:' + user,
+})
+
+function parse(text?: string) {
+  return text ? JSON.parse(text) : {}
+}
+
+export function splitLocal(raw: string | null, username?: string) {
+  const { settings, tracking, filters, overrides } = sanitizePersisted(parse(raw ?? undefined))
+  const { friends, ...prefs } = settings
+  const shared = JSON.stringify({ settings: prefs, filters, overrides })
+  if (!username || tracking.owner !== username) return { shared, parts: {} }
+  const { watched, owner, ...record } = tracking
+  return { shared, parts: { collections: JSON.stringify({ ...record, friends }), episodes: JSON.stringify(watched) } }
+}
+
+function prepare(key: string) {
+  if (key === DATA_KEY) {
+    const { shared, parts } = splitLocal(memory.getItem(key), profile?.username)
+    lastPrefs = shared
+    Object.assign(sections, parts)
+  } else {
+    if (!profile) return
+    const entry = Object.entries(profileKeys(profile.username)).find(([, k]) => k === key)
+    if (!entry) return
+    const raw = memory.getItem(key)
+    if (!raw) return
+    sections[entry[0]] = raw
+  }
+  schedule()
+}
+
+function schedule() {
+  pending = true
+  if (writes || !desktop) return
+  set({ saving: true })
+  // 同一个 JS 事件中修改的进度、基准、冲突及队列作为一批提交。
+  writes = Promise.resolve().then(async () => {
+    while (pending) {
+      pending = false
+      const prefs = lastPrefs !== committed.prefs ? lastPrefs : null
+      const parts = Object.fromEntries(Object.entries(sections).filter(([k, v]) => v !== committed[k]))
+      if (prefs === null && !Object.keys(parts).length) continue
+      await invoke('save_local', { owner: profile?.id ?? null, prefs, parts })
+      Object.assign(committed, parts, prefs !== null ? { prefs } : {})
+      set({ failed: false })
+    }
+  }).catch(() => {
+    pending = true
+    set({ failed: true })
+  }).finally(() => {
+    writes = undefined
+    set({ saving: false })
+    if (pending && !state.failed) schedule()
+  })
+}
+
+export async function flushDisk() {
+  if (!desktop) return
+  if (state.unavailable) throw Error('Database unavailable')
+  if (pending && !writes) schedule()
+  while (writes) await writes
+  if (state.failed) throw Error('Database write failed')
+}
+
+function hydrate(local: Local, token?: string) {
+  const prefs = parse(local.prefs)
+  const { parts, profile: account } = local
+  const collections = parse(parts.collections)
+  const saved = sanitizePersisted({
+    ...prefs,
+    settings: { ...prefs.settings, friends: account ? collections.friends ?? [] : [] },
+    tracking: account ? { ...collections, watched: parse(parts.episodes), owner: account.username } : {},
+  })
+  memory.listen()
+  memory.clear()
+  profile = account
+  sections = { ...parts }
+  lastPrefs = local.prefs
+  committed = { ...parts, prefs: lastPrefs }
+  pending = false
+  memory.setItem(DATA_KEY, JSON.stringify(saved))
+  if (account) {
+    for (const [section, key] of Object.entries(profileKeys(account.username))) {
+      if (parts[section]) memory.setItem(key, parts[section])
+    }
+    const acc: BgmAccount = { ...account, token: token ?? local.token ?? '', verifyOnUse: !token }
+    memory.setItem('btt:bgm', JSON.stringify(acc))
+  }
+  memory.listen(prepare)
+  set({ failed: false, locked: local.locked, unavailable: false })
+  return saved.settings
+}
+
+export async function initPersistence() {
+  if (!desktop) return
+  let limit = DEFAULT_SETTINGS.imageLimit
+  try {
+    const settings = hydrate(await invoke<Local>('load_local'))
+    limit = settings.imageLimit
+    document.documentElement.setAttribute('data-theme', settings.theme)
+  } catch {
+    // 不允许用空白状态覆盖暂时不可读的数据库。
+    set({ unavailable: true })
+  }
+  await setCoverPolicy(limit).catch(() => {})
+}
+
+export async function selectProfile(acc: BgmAccount) {
+  await flushDisk()
+  if (!desktop) return
+  if (!acc.id) throw Error('Missing account ID')
+  const profile: Profile = { id: acc.id, username: acc.username, nickname: acc.nickname, avatar: acc.avatar, remember: !!acc.remember }
+  const local = await invoke<Local>('select_profile', { profile, token: acc.remember ? acc.token : null })
+  hydrate(local, acc.token)
+}
+
+export async function leaveProfile(erase: boolean) {
+  await flushDisk()
+  if (!desktop || !profile) return
+  await invoke('leave_profile', { owner: profile.id, erase })
+  hydrate({ prefs: lastPrefs, parts: {}, profile: null, locked: false })
+}
+
+export interface DiskUsage { directory: string; personal: number; public: number; count: number; images: number }
+export const diskUsage = () => invoke<DiskUsage>('disk_usage')
+export const showDirectory = () => invoke('show_directory')
+export const setCoverPolicy = (limit: number, clear = false) => desktop ? invoke('cover_policy', { limit, clear }) : Promise.resolve()

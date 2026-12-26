@@ -1,4 +1,5 @@
 import { memory } from './memory'
+import { desktop } from './desktop'
 /**
  * 排期数据:精确放送时刻(begin + broadcast 周期)、完结时间、播放平台链接。
  *
@@ -158,7 +159,7 @@ async function fetchLive(): Promise<(BdBundle & { t: number }) | null> {
 export async function fetchBangumiData(): Promise<BdBundle> {
   const now = Date.now()
   const live = await fetchLive()
-  if (live && now - live.t < STALE) {
+  if (live && (desktop || now - live.t < STALE)) {
     dropOldCache()
     return live
   }

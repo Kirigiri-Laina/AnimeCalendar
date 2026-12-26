@@ -8,7 +8,7 @@
 const json = (body, status = 200, headers = {}) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
 
 const v0Row = (id, r) => ({
-  subject_id: id, type: r.type, rate: r.rate, tags: r.tags, comment: r.comment, private: r.private,
+  subject_id: id, subject_type: 2, type: r.type, rate: r.rate, tags: r.tags, comment: r.comment, private: r.private,
   ep_status: r.ep, updated_at: new Date(r.at).toISOString(), subject: { name: `n${id}`, name_cn: '' },
 })
 
@@ -47,7 +47,7 @@ export class MockBgm {
   gate = null // async (req) => void:在应答前拦住请求
 
   addUser(token, username) {
-    this.users.set(token, { username, items: new Map() })
+    this.users.set(token, { id: this.users.size + 1, username, items: new Map() })
     return this
   }
   addEpisodes(id, n) {
@@ -103,8 +103,9 @@ export class MockBgm {
     const user = this.users.get(req.token)
     const fail = (status, description) => json({ title: 'Bad Request', description }, status, tag)
     if (!user) return fail(401, 'token')
-    if (req.path === '/v0/me') return json({ username: user.username, nickname: user.username }, 200, tag)
+    if (req.path === '/v0/me') return json({ id: user.id, username: user.username, nickname: user.username }, 200, tag)
     let m
+    if ((m = /^\/v0\/subjects\/(\d+)$/.exec(req.path))) return json({ id: +m[1], type: 2 }, 200, tag)
     if ((m = /^\/v0\/users\/([^/]+)\/collections$/.exec(req.path))) {
       const [type, limit, offset] = ['type', 'limit', 'offset'].map((k) => Number(req.query.get(k)))
       const rows = [...user.items].filter(([, r]) => r.type === type).sort((a, b) => b[1].at - a[1].at)
@@ -117,7 +118,8 @@ export class MockBgm {
       const row = user.items.get(+m[2])
       return row ? json(v0Row(+m[2], row), 200, tag) : fail(404, 'subject is not collected by user')
     }
-    if ((m = /^\/v0\/users\/-\/collections\/(\d+)$/.exec(req.path)) && req.method === 'POST') {
+    if ((m = /^\/v0\/users\/-\/collections\/(\d+)$/.exec(req.path)) && ['POST', 'PATCH'].includes(req.method)) {
+      if (req.method === 'PATCH' && !user.items.has(+m[1])) return fail(404, 'not collected')
       const b = req.body
       if ('ep_status' in b) return fail(400, "can't set 'vol_status' or 'ep_status' on non-book subject")
       if (b.tags?.some((t) => [...t].length < 2)) return fail(400, 'tag 最短为两个字')
@@ -147,7 +149,7 @@ export class MockBgm {
   p1(req, tag) {
     const user = this.users.get(req.token)
     if (!user) return json({ message: 'token' }, 401, tag)
-    if (req.path === '/me') return json({ username: user.username, nickname: user.username }, 200, tag)
+    if (req.path === '/me') return json({ id: user.id, username: user.username, nickname: user.username }, 200, tag)
     if (req.path === '/collections/subjects') {
       const [type, limit, offset] = ['type', 'limit', 'offset'].map((k) => Number(req.query.get(k)))
       const rows = [...user.items].filter(([, r]) => r.type === type).sort((a, b) => b[1].at - a[1].at)

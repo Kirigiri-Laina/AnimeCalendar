@@ -3,19 +3,18 @@ import { desktop, nativeRequest } from './desktop'
 /**
  * Bangumi 收藏的读取与合并规则。流程(登录、续期、何时同步)在 sync.ts,写回在 outbox.ts。
  *
- * 令牌来自个人令牌(https://next.bgm.tv/demo/access-token)或一键登录(oauth.ts),
- * 存于独立的 会话内存 键,不进备份文件。
+ * 访问令牌仅在会话中使用。选择记住登录时，桌面端另存一份到系统凭据库。
  *
  * 同步语义:
  *  - 应用内改动 → 立即入队,防抖后逐条写回(bgm API 无删除收藏,本地取消追番不回写,只记下来不再加回)
- *  - bgm 侧改动 → 定期拉取,逐项和本机比较,保留较新的一方(reconcile.ts)
+ *  - bgm 侧改动 → 定期拉取,逐项和本机比较,逐字段合并(reconcile.ts)
  *  - bgm 的"搁置"课表不建模:按未追显示,本地进度保留
  */
 import type { BgmAccount, CollectMemo, WatchStatus } from '../types'
 import { clearCacheKey, readCache, updateCache, writeCache } from './api'
 import type { PushPatch } from './outbox'
 import { MAX_TAGS, STATUS_TO_TYPE, type RemoteRow, type Row } from './reconcile'
-import { ensureOk, isoDate, p1, v0, withP1Fallback } from './p1'
+import { BgmAuthError, ensureOk, isoDate, p1, v0, withP1Fallback } from './p1'
 import { saveItem } from './storage'
 import { unescapeHtml } from './text'
 
@@ -38,8 +37,12 @@ export function saveAccount(a: BgmAccount | null) {
 }
 
 
-type Identity = Pick<BgmAccount, 'username' | 'nickname' | 'avatar'>
-const toIdentity = (u: any): Identity => ({ username: u.username, nickname: u.nickname || u.username, avatar: u.avatar?.small })
+type Identity = Pick<BgmAccount, 'id' | 'username' | 'nickname' | 'avatar'>
+const toIdentity = (u: any): Identity => {
+  const id = String(u?.id ?? '')
+  if (!/^[1-9]\d{0,11}$/.test(id) || !/^[a-zA-Z0-9_-]{1,64}$/.test(u?.username ?? '')) throw Error('Invalid Bangumi identity')
+  return { id, username: u.username, nickname: u.nickname || u.username, avatar: u.avatar?.small }
+}
 
 /**
  * 校验令牌并取回身份:GET /v0/me;v0 不可用就问 p1 /me(同一套个人令牌)。
@@ -151,13 +154,21 @@ export async function pullCollections(acc: BgmAccount, how: 'cached' | 'fresh' |
   const check = () => {
     if (!alive()) throw new Error('stale session')
   }
-  const out = await withP1Fallback(
+  const { out, items } = await withP1Fallback(
     () => collectRemote((type, offset) => v0(acc.token, `/v0/users/${u}/collections?subject_type=2&type=${type}&limit=50&offset=${offset}`), 50, rowV0, prev, check),
     () => collectRemote((type, offset) => p1(acc.token, `/collections/subjects?subjectType=2&type=${type}&limit=100&offset=${offset}`), 100, rowP1, prev, check),
   )
   check()
   settle(out)
   writeCache(key, out)
+  // 同一次分页就能获得统计需要的作品资料。增量拉取保留旧条目的资料。
+  const lib = cachedLibrary(acc.username)
+  const metadata = new Map(lib?.items.map((it) => [it.id, it]))
+  for (const it of items) metadata.set(it.id, it)
+  writeCache(libKey(acc.username), {
+    items: [...metadata.values()].filter((it) => out.partial || out.rows[it.id]),
+    partial: out.partial, fetchedAt: out.at,
+  })
   return out
 }
 
@@ -188,12 +199,13 @@ const rowP1 = (s: any): Fetched => {
 type Pager = (type: number, offset: number) => Promise<Response>
 
 /** 两代接口都按更新时间从新到旧排;只改评分时新版站点不更新这个时间,所以仍要每天读一次全部 */
-async function collectRemote(page: Pager, size: number, row: (raw: any) => Fetched, prev: RemotePull | null, check: () => void): Promise<RemotePull> {
+async function collectRemote(page: Pager, size: number, row: (raw: any) => Fetched, prev: RemotePull | null, check: () => void) {
   const at = Date.now()
+  const items: LibItem[] = []
   const out: RemotePull = { rows: {}, at, fullAt: prev?.fullAt ?? at, partial: prev?.partial ?? false }
   for (const [id, r] of Object.entries(prev?.rows ?? {})) if (r.type === 2) out.rows[Number(id)] = r
   const since = prev ? prev.at - DAY_MS : 0 // 本机时钟可能不准,多读一天
-  for (const type of [2, 3, 1, 5, 4]) {
+  for (const type of [2, 3, 1, 5, 4] as const) {
     for (let offset = 0; ; offset += size) {
       if (offset >= MAX_ROWS) {
         out.partial = true
@@ -203,31 +215,60 @@ async function collectRemote(page: Pager, size: number, row: (raw: any) => Fetch
       const resp = await page(type, offset)
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
       const data = await resp.json()
-      const rows: Fetched[] = (data.data ?? []).map(row)
-      for (const { id, ...r } of rows) out.rows[id] = { ...r, type }
+      if (!Array.isArray(data.data)) throw Error('Invalid collection page')
+      const rows: Fetched[] = data.data.map(row)
+      for (const [i, { id, ...r }] of rows.entries()) {
+        if (!Number.isSafeInteger(id) || id <= 0) throw Error('Invalid collection ID')
+        out.rows[id] = { ...r, type }
+        items.push((row === rowV0 ? libV0 : libP1)(data.data[i], type))
+      }
       if (!rows.length || offset + size >= (data.total ?? 0)) break
       if (type === 2 && since && rows.every((r) => r.at && r.at < since)) break
     }
   }
-  return out
+  return { out, items }
 }
 
 /** 把单独问到的一条补进拉取缓存 */
-export const rememberRow = (username: string, id: number, row: RemoteRow) =>
-  updateCache<RemotePull>(pullKey(username), (r) => ({ ...r, rows: { ...r.rows, [id]: row } }))
+export function rememberRow(username: string, id: number, row: RemoteRow | null) {
+  const key = pullKey(username)
+  const last = lastPull(username)
+  const r: RemotePull = last ?? { rows: {}, at: 0, fullAt: 0, partial: true }
+  if (row) r.rows[id] = row
+  else delete r.rows[id]
+  if (last) updateCache<RemotePull>(key, () => r)
+  else writeCache(key, r)
+}
 
 /** 单独问一条收藏;不在收藏里返回 null。问不到(断网、v0 不通)抛错。 */
 export async function fetchRow(acc: BgmAccount, id: number): Promise<RemoteRow | null> {
   const resp = await v0(acc.token, `/v0/users/${encodeURIComponent(acc.username)}/collections/${id}`)
-  if (resp.status === 404) return null
+  if (resp.status === 404) {
+    // 404 也可能是账号改名或私密记录不可见，须核实当前身份。
+    if (acc.id) {
+      const who = await verifyToken(acc.token)
+      if (who.id !== acc.id || who.username !== acc.username) throw new BgmAuthError('Account changed')
+    }
+    return null
+  }
   await ensureOk(resp)
   const c = await resp.json()
+  if (c.subject_id !== id || c.subject_type !== 2 ||
+      (c.subject?.id != null && c.subject.id !== id) || ![1, 2, 3, 4, 5].includes(c.type))
+    throw Error('Unexpected Bangumi collection')
   const { id: _, ...row } = rowV0(c)
   return { ...row, type: c.type }
 }
 
+export async function verifySubject(token: string, id: number) {
+  const resp = await v0(token, '/v0/subjects/' + id)
+  await ensureOk(resp)
+  const subject = await resp.json()
+  return subject.id === id && subject.type === 2
+}
+
 export interface EpRow {
-  episode: { id: number; type: number; sort: number }
+  episode: { id: number; type: number; sort: number; subject_id?: number }
   type: number // 0 = 没标记
   updated_at?: number // 秒;0 = 没有记录
 }
@@ -238,12 +279,19 @@ export async function fetchEpisodes(token: string, id: number): Promise<EpRow[]>
     const resp = await v0(token, `/v0/users/-/collections/${id}/episodes?limit=1000&offset=${rows.length}`)
     await ensureOk(resp)
     const page = await resp.json()
-    rows.push(...(page.data ?? []))
-    if (!page.data?.length || rows.length >= (page.total ?? 0)) return rows
+    if (!Array.isArray(page.data) || !Number.isSafeInteger(page.total) || page.total < 0 || page.total > 20000)
+      throw Error('Invalid episode page')
+    rows.push(...page.data)
+    if (rows.length === page.total) return rows
+    if (!page.data.length || rows.length > page.total) throw Error('Incomplete episode page')
   }
 }
 
 /** 断开或换号:这个账号留在浏览器里的收藏、时间线缓存全部清掉(可能含私密条目);还在路上的也作废 */
+export function invalidateRequests(username: string) {
+  for (const k of [pullKey(username), libKey(username), timelineKey(username)]) inflight.delete(k)
+}
+
 export function clearAccountCaches(username: string) {
   for (const k of [pullKey(username), libKey(username), timelineKey(username)]) {
     inflight.delete(k)
@@ -300,6 +348,9 @@ const TAG_NOISE = new Set([
   '漫画改', '漫画改编', '轻改', '轻小说改', '轻小说改编', '小说改', '小说改编', '游戏改', '游戏改编',
   '续作', '第二季', '第三季', '第四季', '剧场版', '电影', '新番', '完结', '连载中',
 ])
+
+export const cachedLibrary = (username: string) => readCache<Library>(libKey(username), Infinity)
+export const cachedTimeline = (username: string) => readCache<CapsuleEvent[]>(timelineKey(username), Infinity)
 
 export async function pullLibrary(acc: BgmAccount, force = false): Promise<Library> {
   const key = libKey(acc.username)

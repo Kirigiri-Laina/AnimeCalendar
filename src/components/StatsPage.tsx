@@ -6,18 +6,24 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import type { BgmAccount } from '../types'
-import { fetchCapsule, pullLibrary, type CapsuleEvent, type LibItem, type Library } from '../lib/bgm'
+import type { BgmAccount, Tracking, Show } from '../types'
+import { cachedLibrary, cachedTimeline, fetchCapsule, type CapsuleEvent, type LibItem } from '../lib/bgm'
 import { computeStats, prevSeasonKey, TYPE_LABEL, TYPE_ORDER, TYPE_VAR, type Bucket, type CollType } from '../lib/stats'
 import { fmtSeason } from '../lib/seasons'
 import { JST, currentSeason, partsInZone } from '../lib/time'
 import { t } from '../lib/i18n'
 import { useEscape } from '../lib/keys'
+import { localLibrary } from '../lib/localStats'
 import { fetchAllTimeline } from '../lib/bgm'
 import { CatchupSection, CoverGrid, DeviationSection, DropsSection, FriendsSection, Histogram, ObscureSection, RhythmSection, StaffSection, TasteSection, XAxis } from './StatsExtra'
 
 interface Props {
   account: BgmAccount | null
+  tracking: Tracking
+  lookup: (id: number) => Show | undefined
+  onSync: () => Promise<void>
+  loading: boolean
+  syncError?: string
   onLogin: () => void
   seasonList: string[]
   friends: string[]
@@ -35,34 +41,22 @@ const fmtWhen = (ms: number) => {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-export default function StatsPage({ account, onLogin, seasonList, friends, onOpenSeason, onClose }: Props) {
-  const [lib, setLib] = useState<Library | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+export default function StatsPage({ account, tracking, lookup, onSync, loading, syncError, onLogin, seasonList, friends, onOpenSeason, onClose }: Props) {
+  const lib = useMemo(() => account && localLibrary(cachedLibrary(account.username), tracking, lookup),
+    [account, tracking, lookup, loading])
+  const error = syncError
   const [refreshN, setRefreshN] = useState(0)
-  const [tl, setTl] = useState<CapsuleEvent[] | null>(null) // 全量时间线(节奏图)
+  const [tl, setTl] = useState<CapsuleEvent[] | null>(() => account ? cachedTimeline(account.username) : null) // 全量时间线(节奏图)
   const [tlLoading, setTlLoading] = useState(false)
   const [tlFailed, setTlFailed] = useState<string | null>(null)
-  const live = !!account && !account.invalid
+  const live = !!account
+  const connected = !!account?.token && !account.invalid && !account.verifyOnUse
+  const refresh = () => { void onSync(); setRefreshN((n) => n + 1) }
 
   useEscape(onClose)
 
   useEffect(() => {
-    if (!live || !account) return
-    let alive = true
-    setLoading(true)
-    setError(null)
-    pullLibrary(account, refreshN > 0)
-      .then((l) => alive && setLib(l))
-      .catch((e) => alive && setError(String(e?.message ?? e)))
-      .finally(() => alive && setLoading(false))
-    return () => {
-      alive = false
-    }
-  }, [account, live, refreshN])
-
-  useEffect(() => {
-    if (!live || !account?.username) return
+    if (!connected || !account?.username) return
     let alive = true
     setTlLoading(true)
     setTlFailed(null)
@@ -73,7 +67,7 @@ export default function StatsPage({ account, onLogin, seasonList, friends, onOpe
     return () => {
       alive = false
     }
-  }, [account?.username, live, refreshN])
+  }, [account?.username, connected, refreshN])
 
   const items = useMemo(() => lib?.items ?? [], [lib])
   const unread = !lib
@@ -94,10 +88,10 @@ export default function StatsPage({ account, onLogin, seasonList, friends, onOpe
           <span className="sub">
             {live && account ? `@${account.nickname || account.username}${unread ? '' : ' · '}` : ''}
             {unread ? '' : t('共 {n} 部', { n: st.total })}
-            {live && lib ? ` · ${t('更新于 {t}', { t: fmtWhen(lib.fetchedAt) })}` : ''}
+            {live && lib?.fetchedAt ? ` · ${t('更新于 {t}', { t: fmtWhen(lib.fetchedAt) })}` : ''}
           </span>
           {live && (
-            <button className="iconbtn st-refresh" disabled={loading} onClick={() => setRefreshN((n) => n + 1)}>
+            <button className="iconbtn st-refresh" disabled={loading || tlLoading} onClick={refresh}>
               ↻ {t('刷新')}
             </button>
           )}
@@ -109,14 +103,19 @@ export default function StatsPage({ account, onLogin, seasonList, friends, onOpe
             <button className="iconbtn accent" onClick={onLogin}>{t('使用 Bangumi 登录')}</button>
           </div>
         )}
+        {live && !connected && <div className="set-note st-notice st-notice-row">
+          <span>{t('可离线查看和修改本机记录。重新登录同一账号后才能同步。')}</span>
+          <button className="iconbtn" onClick={onLogin}>{t('登录后同步')}</button>
+        </div>}
         {error && (
           <div className="set-note st-notice st-notice-row">
             <span>{t('无法加载收藏：{e}', { e: /HTTP \d+/.exec(error)?.[0] ?? t('无法连接 Bangumi') })}</span>
-            <button className="iconbtn" disabled={loading} onClick={() => setRefreshN((n) => n + 1)}>
+            <button className="iconbtn" disabled={loading} onClick={refresh}>
               {t('重试')}
             </button>
           </div>
         )}
+        {live && !loading && !lib && <div className="st-empty">{t('暂无数据')}</div>}
         {loading && !lib && <div className="st-empty">{t('正在加载全部收藏…')}</div>}
 
         {live && (
@@ -156,7 +155,7 @@ export default function StatsPage({ account, onLogin, seasonList, friends, onOpe
               {/* ── 时间胶囊 ── */}
               <div className="st-sec">
                 <div className="st-sec-t">{t('时间胶囊')}</div>
-                {account && <Capsule username={account.username} refresh={refreshN} />}
+                {tlLoading && !tl ? <div className="st-empty">{t('正在加载观看记录…')}</div> : <Capsule events={tl ?? []} />}
               </div>
 
               {/* ── 换季对比 ── */}
@@ -338,7 +337,7 @@ export default function StatsPage({ account, onLogin, seasonList, friends, onOpe
                 )}
 
                 <div className="st-note">
-                  {live ? t('数据来自你的 Bangumi 收藏') : null}
+                  {live ? t('个人统计基于 Bangumi 收藏、时间线和本机尚未上传的改动。') : null}
                   {lib?.partial ? ` · ${t('每种收藏状态最多统计 4000 部，其余未计入统计')}` : null}
                 </div>
               </>

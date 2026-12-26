@@ -1,6 +1,6 @@
 # 署名与数据使用
 
-桌面版源自 [Miint-Sunny / Bangumi_ClassTimeTable](https://github.com/Miint-Sunny/Bangumi_ClassTimeTable/tree/662a6661c041eda6dfd310a1004d36bc9b88e16b) 的代码及历史快照。Copyright © 2026 Miint-Sunny。软件按 [MIT](LICENSE) 发布。修改包括桌面窗口、会话内存、公开数据更新、排期校验和发布流程。原站与本发行版分别维护。
+桌面版源自 [Miint-Sunny / Bangumi_ClassTimeTable](https://github.com/Miint-Sunny/Bangumi_ClassTimeTable/tree/662a6661c041eda6dfd310a1004d36bc9b88e16b) 的代码及历史快照。Copyright © 2026 Miint-Sunny。软件按 [MIT](LICENSE) 发布。修改包括桌面窗口、离线存储、凭据管理、双向同步、公开数据更新、排期校验和发布流程。原站与本发行版分别维护。
 
 | 来源 | 使用范围与条件 |
 | --- | --- |

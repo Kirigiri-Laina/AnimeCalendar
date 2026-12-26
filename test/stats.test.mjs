@@ -76,13 +76,34 @@ test('观看习惯:读完一年多的时间线;接口一次最多给 20 条,多�
   assert.equal((await fetchAllTimeline('u')).length, 45)
 })
 
-test('未登录或令牌过期时只展示登录入口，不使用本机日志生成个人统计', async () => {
+test('未激活账号不显示私人数据；已激活账号离线时仍可统计，忽略旧日志', async () => {
   const ls = installBrowser()
   const { default: StatsPage } = await fresh('/src/components/StatsPage.tsx')
+  const { emptyTracking } = await load('/src/lib/store.ts')
+  const { writeCache } = await load('/src/lib/api.ts')
   ls.setItem('btt:log', JSON.stringify([{ subject: { id: 2, nameCn: '历史番' } }]))
-  for (const account of [null, { username: 'test', invalid: true }]) {
-    const html = renderToStaticMarkup(h(StatsPage, { account, seasonList: [], friends: [], onClose() {} }))
-    assert.match(html, /登录 Bangumi/)
-    assert.doesNotMatch(html, /历史番|演示数据|0 部/)
+  writeCache('bgm:lib2:test', { items: [item({ type: 3, rate: 6 })], fetchedAt: 123, partial: false })
+  const tracking = { ...emptyTracking(), owner: 'test', status: { 1: 'watching', 2: 'done' }, rates: { 1: 9 } }
+  const render = (account) => renderToStaticMarkup(h(StatsPage, {
+    account, tracking, seasonList: [], friends: [], lookup: () => undefined, onClose() {},
+  }))
+  assert.match(render(null), /登录 Bangumi/)
+  assert.doesNotMatch(render(null), /历史番|演示数据|共 2 部/)
+  for (const account of [{ username: 'test', invalid: true }, { username: 'test', token: '' }]) {
+    const html = render(account)
+    assert.match(html, /登录后同步/)
+    assert.match(html, /共 2 部/)
+    assert.doesNotMatch(html, /历史番|演示数据/)
   }
+})
+
+test('离线统计优先反映待提交状态、清空评分和新收藏，保留搁置的资料', async () => {
+  const { localLibrary } = await load('/src/lib/localStats.ts')
+  const { emptyTracking } = await load('/src/lib/store.ts')
+  const lib = { items: [item({ id: 1, type: 1, rate: 6 }), item({ id: 2, type: 4 })], fetchedAt: 123, partial: false }
+  const tracking = { ...emptyTracking(), status: { 1: 'watching', 3: 'done' }, watched: { 1: 5 }, rates: { 3: 10 } }
+  const out = localLibrary(lib, tracking, () => ({ nameCn: '离线新增' }))
+  assert.deepEqual(out.items.map(({ type, rate, ep }) => [type, rate, ep]), [[3, 0, 5], [4, 0, 0], [2, 10, 0]])
+  assert.equal(out.items[2].nameCn, '离线新增')
+  assert.equal(lib.items[0].rate, 6)
 })

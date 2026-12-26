@@ -98,7 +98,10 @@ class Calendar(unittest.TestCase):
             self.assertEqual(build_live.calendar_snapshot(self.old, now), ([{"id": 1}], "2026-12-20T22:20:00Z"))
             self.assertEqual(build_live.calendar_snapshot({"calendar": [{"id": 1}], "generated_at": "2026-12-23T22:20:00Z"}, now)[1], "2026-12-23T22:20:00Z", "以前的文件没有单独的时间")
         with mock.patch.object(build_live, "api_get", return_value=[]):
-            self.assertEqual(build_live.calendar_snapshot(self.old, now), ([], now))
+            self.assertEqual(build_live.calendar_snapshot(self.old, now), (self.old["calendar"], self.old["calendar_at"]))
+        rows = [{"weekday": {"id": 7}, "items": [{"id": i} for i in range(1, 61)]}]
+        with mock.patch.object(build_live, "api_get", return_value=rows):
+            self.assertEqual(build_live.calendar_snapshot(self.old, now), (build_live.trim_calendar(rows), now))
 
     def test_report_mentions_a_stale_snapshot(self):
         self.assertIsNone(watch.stale_days("2026-12-23T22:20:00Z", date(2026, 12, 24)))

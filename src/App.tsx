@@ -1,14 +1,14 @@
-import { memory } from './lib/memory'
+import ExitDialog from './components/ExitDialog'
+import SyncIndicator from './components/SyncIndicator'
 import { checkPublicData } from './lib/publicData'
-import { emptyTracking } from './lib/store'
-import { guardClose } from './lib/desktop'
+import { getDisk } from './lib/persistence'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import type { AirFix, FriendsMap, Settings, Show } from './types'
 import { fetchCalendar, fillSubjects, type CalItem, type SubjectInfo } from './lib/api'
-import { verifyToken } from './lib/bgm'
+import { cachedLibrary, verifyToken } from './lib/bgm'
 import { SyncEngine } from './lib/sync'
 import { FriendError, fetchFriendWatching } from './lib/friends'
-import { useKeys } from './lib/keys'
+import { useEscape, useKeys } from './lib/keys'
 import { useClickOutside } from './lib/useClickOutside'
 import { withViewTransition } from './lib/anim'
 import { displayName, setLang, t } from './lib/i18n'
@@ -138,7 +138,7 @@ export default function App() {
   const [seasonList, setSeasonList] = useState<string[]>([])
   const [packs, setPacks] = useState<Record<string, Show[]>>({})
   // 手机上七列课表只能看个大概,先给"今天"
-  const [view, setView] = useState<View>(() => (window.matchMedia(PHONE).matches ? 'day' : 'week'))
+  const [view, setView] = useState<View>(() => (window.matchMedia(PHONE).matches ? 'day' : settings.defaultView))
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false) // 手机上搜索框平时收起
@@ -150,7 +150,8 @@ export default function App() {
   const [weekCursor, setWeekCursor] = useState(0) // 相对本周
   const [selDay, setSelDay] = useState<number | null>(null) // 日课表看这周第几天,null = 今天
   const [monthCursor, setMonthCursor] = useState<MonthCursor | null>(null) // null = 默认月
-  const [showSettings, setShowSettings] = useState<boolean | 'account'>(false)
+  const [showSettings, setShowSettings] = useState<boolean | 'account' | 'sync' | 'storage'>(false)
+  const [jump, setJump] = useState<{ id: number; from: number; to: number; owner?: string } | null>(null)
   const [showAbout, setShowAbout] = useState(false)
   // 顶层页面:课表 / 统计(#stats),浏览器后退可回课表
   const [page, setPage] = useState<Page>(() => pageOfHash())
@@ -164,9 +165,6 @@ export default function App() {
   const [engine] = useState(() => new SyncEngine(local))
   const sync = useSyncExternalStore(engine.subscribe, engine.get)
   const account = sync.account
-  const hasPending = !!(sync.waiting || sync.failed.length || sync.conflicts.length)
-  useEffect(() => guardClose(hasPending), [hasPending])
-
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme)
     document.documentElement.lang = settings.lang
@@ -209,30 +207,18 @@ export default function App() {
   // ── Bangumi 账号:登录与同步都在 lib/sync.ts ─────────────────────
   useEffect(() => engine.start(), [engine])
 
-  const endSession = useCallback(() => {
-    const state = engine.get()
-    if ((state.waiting || state.failed.length || state.conflicts.length) &&
-        !window.confirm(t('尚有改动未同步，退出后将丢失。确认退出？'))) return false
-    engine.logout()
-    memory.clear()
-    local.update({ tracking: emptyTracking(), settings: { ...local.get().settings, friends: [] }, overrides: {} })
+  const endSession = useCallback(async (erase: boolean) => {
+    await engine.switchProfile(null, erase)
     setOpenId(null)
-    return true
+    setFriendsMap(new Map())
   }, [engine])
 
-  const bgmLogin = useCallback(
-    async (token: string) => {
-      const me = await verifyToken(token.trim()) // 失败抛错,由设置页展示
-      try {
-        const previous = engine.get().account
-        if (previous && previous.username !== me.username && !endSession()) return
-        void engine.login({ token: token.trim(), ...me })
-      } catch (e) {
-        engine.loginFailed(e)
-      }
-    },
-    [engine, endSession],
-  )
+  const bgmLogin = useCallback(async (token: string, remember: boolean) => {
+    const me = await verifyToken(token.trim())
+    const previous = engine.get().account
+    if (previous && previous.id !== me.id) throw Error('Account mismatch')
+    await engine.switchProfile({ token: token.trim(), ...me, remember })
+  }, [engine])
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000)
@@ -240,8 +226,8 @@ export default function App() {
   }, [])
 
   const wantPack = useRef(new Set<string>())
-  const refreshPublic = useCallback(async (manual = true) => {
-    const changed = await checkPublicData()
+  const refreshPublic = useCallback(async (manual = true, rebuild = false) => {
+    const changed = await checkPublicData(rebuild)
     if (changed) {
       wantPack.current = new Set()
       setPacks({})
@@ -253,6 +239,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (!settings.publicUpdates) return
     const check = () => void refreshPublic(false)
     check()
     const id = window.setInterval(check, 6 * 3600_000)
@@ -261,7 +248,7 @@ export default function App() {
       clearInterval(id)
       window.removeEventListener('online', check)
     }
-  }, [refreshPublic])
+  }, [refreshPublic, settings.publicUpdates])
 
   const season = currentSeason(now)
   // 先用随站点发布的放送表快照出图,实时的到了再换上:首屏不等 bgm,bgm 接口挂了课表也照常。
@@ -669,9 +656,13 @@ export default function App() {
       if (s) return withOverride(s, overrides[id])
     }
   }
+  const libraryNames = useMemo(() => {
+    const lib = showSettings && account ? cachedLibrary(account.username) : null
+    return new Map(lib?.items.map((item) => [item.id, item.nameCn || item.name]))
+  }, [showSettings, account, sync.at])
   const nameOf = (id: number) => {
     const s = findShow.current(id)
-    return s ? displayName(s) : `#${id}`
+    return s ? displayName(s) : libraryNames.get(id) || `#${id}`
   }
 
 
@@ -709,7 +700,7 @@ export default function App() {
 
   // 宽屏侧栏和窄屏弹窗里的详情共用的参数
   const requireAccount = <Args extends unknown[]>(action: (...args: Args) => void) => (...args: Args) => {
-    if (!account || account.invalid) return setShowSettings('account')
+    if (!account || engine.get().switching) return setShowSettings('account')
     action(...args)
   }
   const detailProps = {
@@ -719,7 +710,12 @@ export default function App() {
     seasonStart,
     friendsMap,
     onSetStatus: requireAccount(engine.setStatus),
-    onSetWatched: requireAccount(engine.setWatched),
+    onSetWatched: requireAccount((id: number, to: number) => {
+      if (!Number.isSafeInteger(to) || to < 0) return
+      const from = tracking.watched[id] ?? 0
+      if (to - from >= 12) return setJump({ id, from, to, owner: account?.username })
+      if (to !== from) engine.setWatched(id, to)
+    }),
     onSetRate: requireAccount(engine.setRate),
     onSetMemo: requireAccount(engine.setMemo),
     stored: local.saved,
@@ -773,6 +769,8 @@ export default function App() {
             <input type="search" className="search" placeholder={t('搜索标题或标签')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
         )}
+        <SyncIndicator sync={sync} onOpen={() => setShowSettings(getDisk().unavailable || getDisk().failed ? 'storage' :
+          account?.token && !account.invalid ? 'sync' : 'account')} />
         <button className="iconbtn" onClick={() => setShowSettings(true)}>
           <Icon name="gear" />
           {t('设置')}
@@ -956,7 +954,7 @@ export default function App() {
       {(failedCount > 0 || conflictCount > 0 || enhanceMissing || allHidden) && (
         <div className="notices">
           {(failedCount > 0 || conflictCount > 0) && (
-            <Notice err={failedCount > 0} action={t('查看')} onAction={() => setShowSettings('account')}>
+            <Notice err={failedCount > 0} action={t('查看')} onAction={() => setShowSettings('sync')}>
               {failedCount > 0 && conflictCount > 0
                 ? t('{n} 条更改未上传，{m} 项记录需要选择', { n: failedCount, m: conflictCount })
                 : failedCount > 0
@@ -997,8 +995,13 @@ export default function App() {
           <div className="view-area">
             {subPage(
               <StatsPage
-                key={account && !account.invalid ? account.username : ''}
+                key={account?.id ?? account?.username ?? ''}
                 account={account}
+                tracking={tracking}
+                lookup={findShow.current}
+                onSync={() => engine.sync(true)}
+                loading={sync.busy}
+                syncError={sync.error?.kind === 'sync' ? sync.error.detail || 'offline' : undefined}
                 onLogin={() => setShowSettings('account')}
                 seasonList={seasonList}
                 friends={settings.friends}
@@ -1086,15 +1089,24 @@ export default function App() {
         </ErrorBoundary>
       )}
 
+      {jump && <ProgressCheck name={nameOf(jump.id)} from={jump.from} to={jump.to}
+        cancel={() => setJump(null)}
+        apply={() => {
+          if (account && account.username === jump.owner && (tracking.watched[jump.id] ?? 0) === jump.from)
+            engine.setWatched(jump.id, jump.to)
+          setJump(null)
+        }}
+      />}
+      <ExitDialog engine={engine} local={local} />
       {showSettings && (
         <SettingsPanel
           settings={settings}
           friendErrors={friendErrors}
           account={account}
-          focusAccount={showSettings === 'account'}
+          initial={showSettings === true ? 'general' : showSettings}
           sync={sync}
           nameOf={nameOf}
-          onRefreshPublic={refreshPublic}
+          onRefreshPublic={(rebuild = false) => refreshPublic(true, rebuild)}
           onLogin={bgmLogin}
           onLogout={endSession}
           onSyncNow={() => void engine.sync(true)}
@@ -1111,4 +1123,20 @@ export default function App() {
       )}
     </div>
   )
+}
+
+function ProgressCheck({ name, from, to, cancel, apply }: {
+  name: string; from: number; to: number; cancel: () => void; apply: () => void
+}) {
+  useEscape(cancel)
+  return <div className="overlay prefs-overlay" role="alertdialog" aria-modal="true" aria-label={t('确认批量标记')}>
+    <div className="modal exit-modal">
+      <h2 className="modal-t">{t('确认批量标记')}</h2>
+      <p>{t('将《{name}》从 {a} 话改到 {b} 话？同步时会先核对 Bangumi 正片列表。', { name, a: from, b: to })}</p>
+      <div className="set-row">
+        <button className="iconbtn" autoFocus onClick={cancel}>{t('取消')}</button>
+        <button className="iconbtn accent" onClick={apply}>{t('全部标为已看')}</button>
+      </div>
+    </div>
+  </div>
 }

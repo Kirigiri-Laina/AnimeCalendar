@@ -63,15 +63,15 @@ for (const f of fields) {
   })
 
   if (f === 'private') continue // 只有两个值,两边都改过必然相同;没有基准时的分歧见下
-  test(`${f}:两边都改过且不同,bgm 晚于本机 → 用 bgm 的`, async () => {
+  test(`${f}:两边都改过且不同,bgm 时间更晚也需用户选择`, async () => {
     const { run } = await setup()
     const r = run({ local: { ...BASE, [f]: mine }, remote: { ...BASE, [f]: theirs }, edited: { [f]: NOW - 60 * MIN }, at: NOW, epAt: NOW })
-    assert.deepEqual([r.local[f], r.push, r.asks], [theirs, {}, []])
+    assert.deepEqual([r.local[f], r.push, r.asks], [mine, {}, [f]])
   })
 
-  test(`${f}:两边都改过且不同,证明不了 bgm 更新 → 合并或交给用户`, async () => {
+  test(`${f}:两边都改过且不同,时间不确定也需用户选择`, async () => {
     const { run } = await setup()
-    const want = { ep: [5, { ep: 5 }, []], tags: [['甲', '乙'], { tags: ['甲', '乙'] }, []] }[f] ?? [mine, {}, [f]]
+    const want = [mine, {}, [f]]
     const both = { local: { ...BASE, [f]: mine }, remote: { ...BASE, [f]: theirs } }
     for (const when of [
       { edited: { [f]: NOW }, at: NOW - 60 * MIN, epAt: NOW - 60 * MIN }, // bgm 更早
@@ -85,12 +85,12 @@ for (const f of fields) {
   })
 }
 
-test('private:没有基准、一边私密一边公开 → 取私密', async () => {
+test('private:没有基准，已有私密标记不能被静默公开', async () => {
   const { run } = await setup()
   const r = run({ base: null, local: { ...BASE, private: true }, remote: BASE })
   assert.deepEqual([r.local.private, r.push], [true, { private: true }])
   const q = run({ base: null, local: BASE, remote: { ...BASE, private: true }, edited: { private: NOW } })
-  assert.deepEqual([q.local.private, q.push], [true, {}])
+  assert.deepEqual([q.local.private, q.push, q.asks], [false, {}, ['private']])
 })
 
 test('清除评分、清空吐槽也是一次修改', async () => {

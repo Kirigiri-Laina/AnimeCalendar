@@ -28,7 +28,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from bake_season import BD_CACHE, OUT_DIR, UA, bgm_id_and_sites, corrected_begin, parse_bd_time, period_days
+from bake_season import BD_CACHE, JST, OUT_DIR, UA, bgm_id_and_sites, corrected_begin, parse_bd_time, period_days
 
 API = "https://api.bgm.tv"
 OUT = OUT_DIR / "live.json"
@@ -162,11 +162,26 @@ def trim_subject(raw: dict, today: str) -> dict:
 def calendar_snapshot(old: dict, now: str) -> tuple[list, str | None]:
     """每周放送表和它的拉取时间。接口出错时沿用上次的,时间也沿用,不写成现在"""
     try:
-        return trim_calendar(api_get("/calendar")), now
+        rows = trim_calendar(api_get("/calendar"))
+        ids = [row["id"] for row in rows]
+        if len(rows) < 50 or len(set(ids)) != len(ids) or any(type(i) is not int or i <= 0 for i in ids):
+            raise ValueError("放送表为空、规模异常或编号无效")
+        return rows, now
     except Exception as e:  # noqa: BLE001  bgm 偶发吐 HTML 错误页
         at = old.get("calendar_at") or old.get("generated_at")
         print(f"::warning::bgm /calendar 拉取失败,沿用 {at} 的快照:{type(e).__name__}: {e}", file=sys.stderr)
         return old.get("calendar") or [], at
+
+
+def subject_snapshot(sid: int, raw: dict, today: str) -> dict:
+    if raw.get("id") != sid or raw.get("type") != 2:
+        raise ValueError("Bangumi 条目编号或类型不符")
+    return trim_subject(raw, today)
+
+
+def local_season(now: datetime) -> str:
+    day = now.astimezone(JST)
+    return f"{day.year}{(day.month - 1) // 3 * 3 + 1:02d}"
 
 
 def main() -> None:
@@ -178,7 +193,7 @@ def main() -> None:
         sys.exit(1)
 
     now = datetime.now(timezone.utc)
-    today = now.date().isoformat()
+    today = now.astimezone(JST).date().isoformat()
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.is_file() else {}
 
     stamp = now.isoformat(timespec="seconds").replace("+00:00", "Z")
@@ -202,22 +217,25 @@ def main() -> None:
 
     # 补齐新番表独有的条目，统计只使用公开的条目资料。
     upcoming = enhance.get("upcoming") or {}
-    if upcoming.get("season", "") >= today[:4] + f"{(now.month - 1) // 3 * 3 + 1:02d}":
-        on_board.update(int(s["id"]) for s in upcoming.get("shows", []) if s.get("id"))
+    if upcoming.get("season", "") >= local_season(now):
+        extras = {int(s["id"]) for s in upcoming.get("shows", []) if s.get("id")}
+        on_board.update(extras)
+        if upcoming["season"] > local_season(now):
+            not_started.update(extras)
 
     # 已有条目信息一周内有效;没开播的看"想看人数",两天一更
     subjects = {k: v for k, v in (old.get("subjects") or {}).items() if int(k) in on_board}
 
     def age(sid: int) -> float:
         t = (subjects.get(str(sid)) or {}).get("t")
-        return 9999 if args.all or not t else (now.date() - datetime.fromisoformat(t).date()).days
+        return 9999 if args.all or not t else (now.astimezone(JST).date() - datetime.fromisoformat(t).date()).days
 
     todo = sorted((s for s in on_board if age(s) >= (2 if s in not_started else 7)), key=lambda s: (-age(s), s))
     batch = todo if args.all else todo[:MAX_FETCH]
     failed = 0
     for sid in batch:
         try:
-            subjects[str(sid)] = trim_subject(api_get(f"/v0/subjects/{sid}"), today)
+            subjects[str(sid)] = subject_snapshot(sid, api_get(f"/v0/subjects/{sid}"), today)
         except Exception as e:  # noqa: BLE001  单条失败留着旧值,明天再试
             failed += 1
             print(f"  ?? {sid}: {e}", file=sys.stderr)

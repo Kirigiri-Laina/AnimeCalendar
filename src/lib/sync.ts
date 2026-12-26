@@ -1,16 +1,13 @@
 /**
- * 账号与同步:登录、续期、拉取合并、写回,以及追番记录的所有改动入口。不依赖 React,界面只订阅 get()。
- *
- *  - 一次登录是一个会话(session)。断开、换号就换会话,旧会话还在路上的请求返回后一律作废,
- *    不再写本机记录、不再发请求、不会把账号写回来。
- *  - 本机记录记着属于哪个账号(tracking.owner)。连接另一个账号时,原来的记录收起来放着,
- *    不合并、不写回新账号;原账号再连接时取出来接着用。
- *  - 改动先进该账号的写回队列(outbox.ts)。同步 = 拉取 → 逐项比较谁新(reconcile.ts)→ 该写的写回去。
- *    修改后 5 分钟内直接写回;超过 5 分钟的(断网或退出登录期间修改)先拉取,比较后再决定。
- *  - 取消追番记录在 tracking.cancelled:bgm 上的内容不变就保持取消,在 bgm 上重新标记后恢复。
+ * 读取最新收藏后逐字段合并。发送队列依次核对每条远端记录，避免离线修改覆盖其他设备。
+ * 会话结束时，仍在途的响应不能写入另一个账号的本机记录。
  */
+import { saveItem } from './storage'
+import { memory } from './memory'
+import { desktop } from './desktop'
+import { flushDisk, leaveProfile, selectProfile } from './persistence'
 import type { BgmAccount, CollectMemo, Tracking, WatchStatus } from '../types'
-import { clearAccountCaches, fetchEpisodes, fetchRow, lastPull, legacyPull, loadAccount, patchMemo, pullCollections, rememberRow, saveAccount, type RemotePull } from './bgm'
+import { clearAccountCaches, invalidateRequests, verifyToken, fetchRow, lastPull, legacyPull, loadAccount, patchMemo, pullCollections, rememberRow, saveAccount, type RemotePull } from './bgm'
 import { refreshIfNeeded } from './oauth'
 import { Outbox, adoptLegacyQueue, type PushPatch, type PushSummary } from './outbox'
 import { BgmAuthError } from './p1'
@@ -20,6 +17,8 @@ import { swapTracking, type LocalStore } from './store'
 export interface SyncState extends PushSummary {
   account: BgmAccount | null
   busy: boolean
+  switching?: boolean
+  pending?: number[]
   at?: number // 上次同步完成的时刻
   pushed?: number // 上次同步写回了几条
   partial?: boolean // 收藏太多,没读全
@@ -30,9 +29,6 @@ export interface SyncState extends PushSummary {
 /** 原来的记录收不起来(浏览器存储满),不能换账号 */
 export class NoRoom extends Error {}
 
-const POLL = 30 * 60_000
-/** 修改后在此时间内直接写回,不先拉取:刚完成的修改可以视为最新 */
-const FRESH = 5 * 60_000
 /** 一次同步最多单独查询的条目数,避免短时间内向 bgm 发送过多请求 */
 const MAX_PROBES = 30
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -42,7 +38,9 @@ interface Session {
   box: Outbox
   syncing: Promise<void> | null
   refreshing: Promise<BgmAccount | null> | null
-  probe: Probe & { of: number } // of = 查询结果对应的拉取(RemotePull.at)
+  probe: Probe
+  writing: number
+  full: boolean
 }
 
 export class SyncEngine {
@@ -74,6 +72,12 @@ export class SyncEngine {
   }
   private set(patch: Partial<SyncState>) {
     this.state = { ...this.state, ...patch }
+    const { account, at, conflicts, partial } = this.state
+    if (this.session && account) {
+      if (patch.waiting !== undefined) this.state.pending = this.session.box.pending()
+      if (patch.conflicts) saveItem('btt:bgm:conflicts:' + account.username, JSON.stringify(conflicts))
+      if (patch.at) saveItem('btt:bgm:meta:' + account.username, JSON.stringify({ at, partial }))
+    }
     for (const fn of this.subs) fn()
   }
 
@@ -82,13 +86,18 @@ export class SyncEngine {
   private open(account: BgmAccount) {
     const { username } = account
     const s: Session = {
-      box: new Outbox(username, (id, state, sent) => this.session === s && this.confirmed(username, id, state, sent)),
+      box: new Outbox(username,
+        (id, state, sent) => this.session === s && this.confirmed(username, id, state, sent),
+        (id) => this.checkOne(s, id)),
+      writing: 0, full: false,
       syncing: null,
       refreshing: null,
-      probe: { ...NO_PROBE, of: 0 },
+      probe: NO_PROBE,
     }
     this.session = s
-    this.state = { account, busy: false, conflicts: [], ...s.box.summary() }
+    const conflicts = JSON.parse(memory.getItem('btt:bgm:conflicts:' + username) ?? '[]')
+    const meta = JSON.parse(memory.getItem('btt:bgm:meta:' + username) ?? '{}')
+    this.state = { account, busy: false, at: meta.at, partial: meta.partial, conflicts, pending: s.box.pending(), ...s.box.summary() }
     // 旧版本没有保存基准,以它最后一次拉取的内容代替
     const old = legacyPull(username)
     if (old) {
@@ -114,6 +123,11 @@ export class SyncEngine {
   logout() {
     const { account } = this.state
     if (account) clearAccountCaches(account.username)
+    if (account) {
+      new Ledger(account.username).stripValues()
+      memory.removeItem('btt:bgm:conflicts:' + account.username)
+      memory.removeItem('btt:bgm:meta:' + account.username)
+    }
     this.session?.box.clear()
     this.end()
     saveAccount(null)
@@ -121,7 +135,42 @@ export class SyncEngine {
   private end() {
     clearTimeout(this.timer)
     this.session = null
-    this.set({ account: null, busy: false, waiting: 0, failed: [], conflicts: [], at: undefined, pushed: undefined, partial: undefined, error: undefined })
+    this.set({ account: null, busy: false, switching: false, pending: [], waiting: 0, failed: [], conflicts: [], at: undefined, pushed: undefined, partial: undefined, error: undefined })
+  }
+
+  /** 先停旧会话，落盘后才切换。切换失败仍使用原账号。 */
+  async switchProfile(account: BgmAccount | null, erase = false) {
+    if (this.state.switching) return
+    if (erase && (this.state.busy || this.state.conflicts.length || this.session?.box.pending().length)) throw Error('Pending changes')
+    if (!desktop) {
+      if (account) void this.login(account)
+      else {
+        this.logout()
+        const prefs = this.local.get()
+        memory.clear()
+        this.local.reset()
+        this.local.update({ settings: { ...prefs.settings, friends: [] }, filters: prefs.filters, overrides: prefs.overrides })
+      }
+      return
+    }
+    const old = this.state.account
+    clearTimeout(this.timer)
+    this.session = null
+    if (old) invalidateRequests(old.username)
+    this.set({ switching: true })
+    try {
+      if (account) await selectProfile(account)
+      else await leaveProfile(erase)
+      this.local.reset()
+      if (!account) return this.end()
+      this.open(account)
+      this.set({})
+      void this.sync()
+    } catch (e) {
+      if (old) this.open(old)
+      this.set({ switching: false })
+      throw e
+    }
   }
 
   loginFailed(e: unknown) {
@@ -146,7 +195,7 @@ export class SyncEngine {
 
   private lost(kind: 'expired' | 'invalid') {
     const { account } = this.state
-    if (account) this.keep({ ...account, invalid: true, refreshToken: undefined }) // 续期令牌也被拒了,不用再拿它试
+    if (account) this.keep({ ...account, token: '', invalid: true, refreshToken: undefined }) // 续期令牌也被拒了,不用再拿它试
     this.set({ error: { kind } })
   }
 
@@ -158,7 +207,14 @@ export class SyncEngine {
         const mine = this.state.account
         const disk = loadAccount()
         const acc = disk && mine && disk.username === mine.username && (disk.expiresAt ?? 0) > (mine.expiresAt ?? 0) ? disk : mine
-        if (!acc || (acc.invalid && !acc.refreshToken)) return null
+        if (!acc || !acc.token || (acc.invalid && !acc.refreshToken)) return null
+        if (acc.verifyOnUse) {
+          const who = await verifyToken(acc.token)
+          if (this.session !== s) return null
+          if (!who.id || who.id !== acc.id || who.username !== acc.username) throw new BgmAuthError('Account changed')
+          this.keep({ ...acc, verifyOnUse: false })
+          return this.state.account
+        }
         const fresh = await refreshIfNeeded(acc)
         if (this.session !== s) return null
         if (!fresh) this.lost('expired')
@@ -179,8 +235,13 @@ export class SyncEngine {
   /** 拉取、比较、写回。force = 用户点的:重试被拒的、不用缓存。 */
   sync(force = false): Promise<void> {
     const s = this.session
-    if (!s) return Promise.resolve()
-    s.syncing ??= this.run(s, force).finally(() => {
+    if (!s || !this.state.account?.token) return Promise.resolve()
+    if (s.syncing) {
+      if (!force || s.full) return s.syncing
+      return s.syncing.then(() => this.session === s ? this.sync(true) : undefined)
+    }
+    s.full = force
+    s.syncing = this.run(s, force).finally(() => {
       s.syncing = null
     })
     return s.syncing
@@ -194,61 +255,64 @@ export class SyncEngine {
       const acc = await this.usable(s)
       if (!acc) return
       this.claim(acc.username) // 登录期间导入了别人的备份
-      const remote = await pullCollections(acc, force ? 'full' : this.stale(s) ? 'fresh' : 'cached', alive, (r) => s.box.overlayAcks(r))
+      const remote = await pullCollections(acc, force ? 'full' : 'fresh', alive, (r) => s.box.overlayAcks(r))
       await this.probe(s, acc, remote, alive)
       if (!alive()) return
+      s.box.overlayAcks(remote)
       this.apply(s, acc.username, remote)
+      await flushDisk()
+      if (!alive()) return
       const pushed = await s.box.drain(acc.token, alive, force)
       if (alive()) this.set({ at: Date.now(), pushed, partial: remote.partial, error: undefined })
     } catch (e) {
       if (alive()) this.failed(e)
     } finally {
-      if (alive()) this.set({ busy: false, ...s.box.summary() })
+      if (alive()) this.set({ busy: s.writing > 0, ...s.box.summary() })
     }
   }
 
-  /** 队列中是否有超过 5 分钟的修改;期间 bgm 上的内容可能也有变化 */
-  private stale(s: Session): boolean {
-    const { edited } = this.local.get().tracking
-    return s.box.waiting().some((id) => Math.min(Date.now(), ...Object.values(edited[id] ?? {})) < Date.now() - FRESH)
-  }
-
-  /** 对有分歧的条目单独查询单集标记时间,以及缺少的收藏是否已删除。查询失败时按未知处理。 */
+  /** 分页可能漏掉条目。只有单独查询确认不存在，才视为删除。 */
   private async probe(s: Session, acc: BgmAccount, remote: RemotePull, alive: () => boolean) {
-    if (s.probe.of !== remote.at) s.probe = { epAt: {}, gone: new Set(), of: remote.at }
-    const { needEpAt, needGone } = reconcile(this.local.get().tracking, remote, new Ledger(acc.username), s.probe, Date.now())
-    const ask = async (ids: number[], fn: (id: number) => Promise<void>) => {
-      for (const id of ids.slice(0, MAX_PROBES)) {
+    s.probe = { gone: new Set() }
+    const { needGone } = reconcile(this.local.get().tracking, remote, new Ledger(acc.username), s.probe, Date.now())
+    for (const id of needGone.slice(0, MAX_PROBES)) {
+      if (!alive()) return
+      try {
+        const row = await fetchRow(acc, id)
         if (!alive()) return
-        try {
-          await fn(id)
-        } catch (e) {
-          if (e instanceof BgmAuthError) throw e
-        }
-        await pause(120)
+        if (row) {
+          remote.rows[id] = row
+          rememberRow(acc.username, id, row)
+        } else s.probe.gone.add(id)
+      } catch (e) {
+        if (e instanceof BgmAuthError) throw e
       }
+      await pause(120)
     }
-    await ask(needEpAt, async (id) => {
-      s.probe.epAt[id] = 0
-      s.probe.epAt[id] = 1000 * Math.max(0, ...(await fetchEpisodes(acc.token, id)).map((r) => r.updated_at ?? 0))
-    })
-    await ask(needGone, async (id) => {
-      const row = await fetchRow(acc, id)
-      if (!row) return void s.probe.gone.add(id)
-      remote.rows[id] = row
-      if (alive()) rememberRow(acc.username, id, row)
-    })
   }
 
-  /** 逐项比较,结果写进本机记录和写回队列 */
-  private apply(s: Session, username: string, remote: RemotePull) {
+  private async checkOne(s: Session, id: number) {
+    const acc = this.state.account
+    if (!acc || this.session !== s || !Number.isSafeInteger(id) || id <= 0) throw Error('Invalid write target')
+    const row = await fetchRow(acc, id)
+    if (this.session !== s) throw Error('Inactive account')
+    rememberRow(acc.username, id, row)
+    const remote = { rows: row ? { [id]: row } : {}, partial: false }
+    this.apply(s, acc.username, remote, id, { gone: new Set(row ? [] : [id]) })
+    return row?.ep ?? null
+  }
+
+  /** 未查到且未确认删除的条目，保留其原有队列和冲突。 */
+  private apply(s: Session, username: string, remote: Pick<RemotePull, 'rows' | 'partial'>, only?: number, probe = s.probe) {
     this.local.pull()
     const ledger = new Ledger(username)
-    const { tracking, pushes, conflicts } = reconcile(this.local.get().tracking, remote, ledger, s.probe, Date.now())
+    const { tracking, pushes, conflicts } = reconcile(this.local.get().tracking, remote, ledger, probe, Date.now(), only)
+    const keep = (id: number) => only !== undefined ? id !== only : !remote.rows[id] && !probe.gone.has(id) && (remote.partial || ledger.has(id))
     ledger.save()
     this.local.update({ tracking: { ...tracking, owner: username } })
-    s.box.settle(pushes, (id) => !!tracking.cancelled[id]) // 取消追番前改的评分、标签照发
-    this.set({ conflicts, ...s.box.summary() })
+    s.box.settle(pushes, keep)
+    const retained = this.state.conflicts.filter((c) => keep(c.id))
+    this.set({ conflicts: [...retained, ...conflicts], ...s.box.summary() })
   }
 
   /** 一条写回成功后更新基准;期间本机没有再次修改的项,清除修改时间 */
@@ -263,12 +327,10 @@ export class SyncEngine {
     const same = (f: Field, v: unknown) => JSON.stringify(mine[f]) === JSON.stringify(v)
     const edited = { ...t.edited[id] }
     for (const f of FIELDS) if (sent[f] !== undefined && (same(f, sent[f]) || same(f, state[f]))) delete edited[f]
-    const more = state.ep !== undefined && state.ep !== sent.ep && same('ep', sent.ep) // bgm 上的进度更大,本机改为相同的值
     const was = t.cancelled[id] && ledger.whole(id)
     this.local.update({
       tracking: {
         ...t,
-        watched: more ? put(t.watched, id, state.ep) : t.watched,
         edited: put(t.edited, id, Object.keys(edited).length ? edited : undefined),
         cancelled: was ? put(t.cancelled, id, { ...t.cancelled[id], was }) : t.cancelled, // 本站写回造成的变化不视为在 bgm 上重新标记
       },
@@ -286,13 +348,19 @@ export class SyncEngine {
   private settle(list: Conflict[], side: 'local' | 'remote') {
     const s = this.session
     const username = this.state.account?.username
-    const remote = username && lastPull(username)
-    if (!s || !remote) return
+    if (!s || !username) return
     const ledger = new Ledger(username)
     const now = Date.now()
-    this.local.update({ tracking: list.reduce((t, c) => choose(t, c, side, remote, ledger, now), this.local.get().tracking) })
+    const valid = list.filter((c) => this.state.conflicts.includes(c))
+    this.local.update({ tracking: valid.reduce((t, c) => choose(t, c, side, ledger, now), this.local.get().tracking) })
     ledger.save()
-    this.apply(s, username, remote)
+    for (const c of valid) {
+      if (side === 'remote') continue
+      const r = localRow(this.local.get().tracking, c.id)
+      const cur = r.type || lastPull(username)?.rows[c.id]?.type
+      if (cur) s.box.enqueue(c.id, { [c.field]: r[c.field] }, cur)
+    }
+    this.set({ conflicts: this.state.conflicts.filter((c) => !valid.includes(c)), ...s.box.summary() })
     this.schedule()
   }
 
@@ -304,36 +372,50 @@ export class SyncEngine {
   /** 改动后攒 1.5 秒再写回 */
   private schedule() {
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => void this.flush(), this.debounce)
+    if (!this.local.get().settings.syncEdits || !this.state.account?.token) return
+    this.timer = setTimeout(() => {
+      if (this.local.get().settings.syncEdits) void this.flush()
+    }, this.debounce)
   }
   async flush() {
     const s = this.session
-    if (!s) return
+    if (!s || !this.state.account?.token || !s.box.waiting().length) return
+    s.writing++
+    this.set({ busy: true })
     try {
-      if (this.stale(s)) return await this.sync()
       const acc = await this.usable(s)
-      if (acc) await s.box.drain(acc.token, () => this.session === s)
+      if (acc) {
+        const pushed = await s.box.drain(acc.token, () => this.session === s)
+        if (this.session === s && pushed) this.set({ pushed, error: undefined })
+      }
     } catch (e) {
-      if (this.session === s && e instanceof BgmAuthError) this.lost('invalid') // 没连上的留在队列里,显示为待写回
+      if (this.session === s) this.failed(e)
+    } finally {
+      s.writing--
+      if (this.session === s) this.set({ busy: !!s.syncing || s.writing > 0, ...s.box.summary() })
     }
-    if (this.session === s) this.set(s.box.summary())
   }
 
-  /**
-   * 打开时同步一次;页面摆在前台时每半小时一次,放在后台不拉,切回来再补;断网恢复后立即补一次。
-   */
   start(): () => void {
-    void this.sync()
+    const settings = () => this.local.get().settings
+    const active = () => !document.hidden && navigator.onLine !== false
+    if (settings().syncStartup && navigator.onLine !== false) void this.sync()
     const poll = () => {
-      if (!document.hidden && Date.now() - this.triedAt >= POLL) void this.sync()
+      const minutes = settings().syncInterval
+      if (active() && minutes && Date.now() - this.triedAt >= minutes * 60_000) void this.sync()
     }
-    const online = () => void this.sync()
-    const id = setInterval(poll, 5 * 60_000)
-    document.addEventListener('visibilitychange', poll)
+    const focus = () => {
+      if (settings().syncFocus && active() && Date.now() - this.triedAt >= 5 * 60_000) void this.sync()
+    }
+    const online = () => { if (settings().syncOnline) void this.sync() }
+    const id = setInterval(poll, 60_000)
+    document.addEventListener('visibilitychange', focus)
+    window.addEventListener('focus', focus)
     window.addEventListener('online', online)
     return () => {
       clearInterval(id)
-      document.removeEventListener('visibilitychange', poll)
+      document.removeEventListener('visibilitychange', focus)
+      window.removeEventListener('focus', focus)
       window.removeEventListener('online', online)
     }
   }
@@ -353,18 +435,22 @@ export class SyncEngine {
 
   // ── 改动入口 ──────────────────────────────────────────────────
 
-  /** 修改本机记录,并记录各项的修改时间,供 reconcile 判断新旧。fields = 本次修改的项 */
+  /** 标记改过的字段。清空评分等操作也须保留修改记录。 */
   private edit(id: number, fields: Field[], fn: (t: Tracking) => Partial<Tracking>) {
+    if (this.state.switching) return
     const prev = this.local.get().tracking
     const now = Date.now()
     const edited = put(prev.edited, id, { ...prev.edited[id], ...Object.fromEntries(fields.map((f) => [f, now])) })
     this.local.update({ tracking: { ...prev, edited, ...fn({ ...prev, edited }) } })
     this.onEdit(prev, this.local.get().tracking)
   }
-  /** 进度、评分、标签都挂在收藏上:没收藏的只存本机,不替用户在 bgm 上新建一条。令牌已失效时也只存本机。 */
+  /** 进度、评分、标签都挂在收藏上:没收藏的只存本机,不替用户在 bgm 上新建一条。令牌失效时排队等待重新登录。 */
   private push(id: number, patch: PushPatch) {
     const cur = this.local.get().tracking.status[id]
-    if (!this.session || !cur || this.state.account?.invalid) return
+    if (!this.session || !cur) return
+    const conflicts = this.state.conflicts.map((c) => c.id === id && patch[c.field] !== undefined
+      ? { ...c, local: patch[c.field]! } : c)
+    if (conflicts.length) this.set({ conflicts })
     this.session.box.enqueue(id, patch, STATUS_TO_TYPE[cur])
     this.set(this.session.box.summary())
     this.schedule()

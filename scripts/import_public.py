@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import date, datetime
@@ -14,10 +15,14 @@ import watch
 def validate(data: dict) -> tuple[list[dict], list[str]]:
     matched, pending, seen = [], [], set()
     for show in data["shows"]:
-        sid = int((show.get("bangumi") or {}).get("id") or 0)
-        if sid <= 0:
+        match = show.get("bangumi") or {}
+        sid = str(match.get("id", ""))
+        if (not re.fullmatch(r"[1-9][0-9]{0,9}", sid)
+                or match.get("type", "tv") not in ("tv", "web")
+                or match.get("matched_by", "human") not in ("human", "exact_zh", "exact_ja")):
             pending.append(show["title"])
             continue
+        sid = int(sid)
         if sid in seen:
             raise ValueError(f"重复的 Bangumi 条目 {sid}，保留上次结果")
         seen.add(sid)
@@ -40,6 +45,8 @@ def update(season: str, today: date, offline: bool) -> None:
     # 不向第三方模型发送数据。只自动接受确切匹配和已核实的编号。
     result = watch.import_season(season, page, offline=True, use_ai=False)
     data = result["data"]
+    if str(data.get("season")) != season:
+        raise ValueError(f"季度表与请求的季度 {season} 不符")
     matched, pending = validate(data)
     if len(matched) < max(watch.MIN_SHOWS, len(previous.get("shows", [])) * 0.85):
         raise ValueError(f"{season} 匹配数量异常，保留上次结果")

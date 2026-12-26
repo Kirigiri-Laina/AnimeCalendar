@@ -6,11 +6,19 @@ const REPO = 'https://github.com/Kirigiri-Laina/BangumiTimetable'
 
 /** 更新历史:面向用户的里程碑(按 commit 提炼),每条自带四语言 */
 interface LogEntry {
-  d: string // YYYY-MM-DD
+  d: string
   x: Record<Lang, string>
 }
 
 const CHANGELOG: LogEntry[] = [{
+  d: '2.0.0',
+  x: {
+    'zh-Hans': '公开课表和个人记录可离线使用。登录凭据可交由系统保管。同步时逐字段核对，冲突由你选择。',
+    'zh-Hant': '公開課表和個人紀錄可離線使用。登入憑證可交由系統保管。同步時逐欄核對，衝突由你選擇。',
+    ja: '番組表と個人データはオフラインでも利用できます。ログインの保持に対応し、項目ごとの競合を選んで解決できます。',
+    en: 'Offline timetables and personal records, optional sign-in via system credentials and field-by-field conflict resolution.',
+  },
+}, {
   d: '1.0.0',
   x: {
     'zh-Hans': 'Windows 和 macOS 桌面版。公开课表独立更新，个人统计取自 Bangumi，账号仅在本次运行有效。',

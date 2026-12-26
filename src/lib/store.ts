@@ -46,7 +46,7 @@ export interface Persisted {
   filters: FilterPrefs
 }
 
-/** 首访默认主题:系统明确偏好浅色 → 白色,否则 Bangumi 深色;用户选过就存 会话内存 恒久生效 */
+/** 首访默认主题:系统明确偏好浅色 → 白色,否则 Bangumi 深色，已有选择时读取本机设置 */
 const defaultTheme = (): Settings['theme'] =>
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'bgm-dark'
 
@@ -59,6 +59,15 @@ export const DEFAULT_SETTINGS: Settings = {
   friends: [],
   panelOpen: true,
   panelWidth: 0,
+  defaultView: 'week',
+  publicUpdates: true,
+  imageLimit: 256,
+  syncStartup: true,
+  syncEdits: true,
+  syncFocus: true,
+  syncOnline: true,
+  syncInterval: 15,
+  exitSync: 'auto',
 }
 
 export const emptyTracking = (): Tracking => ({ status: {}, watched: {}, rates: {}, memos: {}, edited: {}, cancelled: {} })
@@ -130,6 +139,10 @@ const CHOICES: Partial<Record<keyof Settings, unknown[]>> = {
   tzMode: ['local', 'jst'],
   lateNightCutoff: [0, 1, 2, 3, 4, 5, 6],
   weekStart: [1, 7],
+  defaultView: ['day', 'week', 'month'],
+  syncInterval: [0, 5, 15, 30, 60],
+  exitSync: ['off', 'auto', 'required'],
+  imageLimit: [0, 64, 128, 256, 512, 1024],
 }
 function mapOf<V>(m: unknown, ok: (v: any) => boolean): Record<number, V> {
   const out: Record<number, V> = {}
@@ -162,6 +175,13 @@ export class LocalStore {
   private base = this.data // 上次和磁盘对齐时的内容
   private subs = new Set<() => void>()
   saved = true // 最近一次改动有没有真的存进去
+
+  reset() {
+    this.raw = readRaw()
+    this.data = this.base = loadPersisted()
+    this.saved = true
+    this.emit()
+  }
 
   get = () => this.data
   subscribe = (fn: () => void) => {

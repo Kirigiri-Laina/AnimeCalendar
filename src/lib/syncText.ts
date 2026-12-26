@@ -1,6 +1,6 @@
 /** 同步状态怎么说给用户听:只存事实,显示时再按界面语言成文 */
 import { t } from './i18n'
-import { SHORT_EPS } from './outbox'
+import { SHORT_EPS, INVALID_SUBJECT, INVALID_EPISODES } from './outbox'
 import type { Conflict } from './reconcile'
 import type { SyncState } from './sync'
 
@@ -8,6 +8,8 @@ const LISTED = 3
 
 /** bgm 拒绝写回时应答里的原因,能认出来的换成用户能理解的句子;其余原样放进“详细信息” */
 function reasonText(r: string): { text: string; detail?: string } {
+  if (r === INVALID_SUBJECT) return { text: t('Bangumi 条目编号或类型不符，已停止上传') }
+  if (r === INVALID_EPISODES) return { text: t('无法安全匹配正片，请在 Bangumi 检查章节标记') }
   if (r.startsWith(SHORT_EPS)) return { text: t('Bangumi 的章节列表只有 {n} 话', { n: r.slice(SHORT_EPS.length) }) }
   if (r.includes('最短为两个字')) return { text: t('标签至少需要两个字') }
   return { text: t('Bangumi 未接受此更改'), detail: r }
@@ -47,12 +49,15 @@ export function syncLines(s: SyncState, nameOf: (id: number) => string): SyncLin
 }
 
 const TYPE_NAME: Record<number, string> = { 0: '未收藏', 1: '想看', 2: '看过', 3: '在看', 4: '搁置', 5: '抛弃' }
-const FIELD_NAME: Record<Conflict['field'], string> = { type: '追番状态', rate: '评分', tags: '标签', comment: '吐槽' }
+const FIELD_NAME: Record<Conflict['field'], string> = { type: '追番状态', ep: '观看进度', private: '仅自己可见', rate: '评分', tags: '标签', comment: '吐槽' }
 export const conflictField = (c: Conflict) => t(FIELD_NAME[c.field])
-export function conflictValue(c: Conflict, side: 'local' | 'remote'): string {
+export function conflictValue(c: Conflict, side: 'base' | 'local' | 'remote'): string {
   const v = c[side]
+  if (v === undefined) return '—'
+  if (c.field === 'ep') return t('{n} 话', { n: v as number })
+  if (c.field === 'private') return t(v ? '仅自己可见' : '公开')
   if (c.field === 'type') return t(TYPE_NAME[v as number])
   if (c.field === 'rate') return v ? t('{n} 分', { n: v as number }) : t('未评分')
   const text = Array.isArray(v) ? v.join(' ') : String(v)
-  return !text ? t('（空）') : text.length > 24 ? `${text.slice(0, 24)}…` : text
+  return !text ? t('（空）') : text
 }

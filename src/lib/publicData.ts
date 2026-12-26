@@ -15,9 +15,11 @@ let current: Catalog | undefined
 let bundled: Catalog | undefined
 let data = new Map<string, any>()
 let updating: Promise<boolean> | undefined
+let changedFiles = 0
+let ready = false
 
-export type PublicState = { phase: 'checking' | 'updated' | 'cached' | 'offline'; catalog?: Catalog }
-let state: PublicState = { phase: 'checking' }
+export type PublicState = { changedFiles?: number; saved?: boolean; phase: 'local' | 'checking' | 'updated' | 'cached' | 'offline'; catalog?: Catalog }
+let state: PublicState = { phase: 'local' }
 const listeners = new Set<() => void>()
 export const getPublicState = () => state
 export function subscribePublic(fn: () => void) {
@@ -26,12 +28,11 @@ export function subscribePublic(fn: () => void) {
 }
 
 function publish(phase: PublicState['phase']) {
-  state = { phase, catalog: current }
+  state = { phase, catalog: current, changedFiles, saved: ready }
   listeners.forEach((fn) => fn())
 }
 
 async function download(name: string, hash?: string) {
-  if (desktop) return JSON.parse(await invoke<string>('public_data', { name, hash: hash ?? null }))
   const response = await fetch(base + name, {
     credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
     signal: AbortSignal.timeout?.(12000),
@@ -53,9 +54,37 @@ function valid(c: Catalog) {
     seasonKey.test(c.report?.season) && Array.isArray(c.report.conflicts) && Array.isArray(c.report.pending)
 }
 
-async function check() {
+interface Snapshot { catalog: Catalog; files: Record<string, any>; changed: number }
+
+function useLocal({ catalog, files, changed }: Snapshot) {
+  if (!valid(catalog) || core.some((name) => !files[name])) throw Error('Invalid snapshot')
+  const modified = !ready || changed > 0 || JSON.stringify(current?.files) !== JSON.stringify(catalog.files)
+  if (modified) data = new Map(Object.entries(files))
+  current = catalog
+  ready = true
+  changedFiles = changed
+  return modified
+}
+
+export async function preparePublic() {
+  if (!desktop) return
+  try {
+    useLocal(await invoke<Snapshot>('load_public'))
+    publish('local')
+  } catch {
+    // 本地副本不可读时仍可从安装包加载。
+    publish('offline')
+  }
+}
+
+async function check(force: boolean) {
   publish('checking')
   try {
+    if (desktop) {
+      const changed = useLocal(await invoke<Snapshot>('update_public', { force }))
+      publish(changed ? 'updated' : 'cached')
+      return changed
+    }
     if (!current) {
       const r = await fetch(import.meta.env.BASE_URL + 'data/catalog.json')
       if (r.ok) {
@@ -83,8 +112,8 @@ async function check() {
   }
 }
 
-export function checkPublicData() {
-  return updating ??= check().finally(() => { updating = undefined })
+export function checkPublicData(force = false) {
+  return updating ??= check(force).finally(() => { updating = undefined })
 }
 
 export async function publicFile(name: string): Promise<any | undefined> {
@@ -95,11 +124,11 @@ export async function publicFile(name: string): Promise<any | undefined> {
   const hash = snapshot?.files[name]
   if (!hash || hash === bundled?.files[name]) return
   try {
-    const pack = await download(name, hash)
+    const pack = desktop ? await invoke<any>('read_archive', { name, hash }) : await download(name, hash)
     if (pack.season !== name.slice(7, 13) || !pack.shows?.length) throw Error('Wrong season')
     if (snapshot === current) data.set(name, pack)
     return pack
   } catch {
-    if (!bundled?.files[name]) throw Error('Archive unavailable')
+    if (!desktop && !bundled?.files[name]) throw Error('Archive unavailable')
   }
 }

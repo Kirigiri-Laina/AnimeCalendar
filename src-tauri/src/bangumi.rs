@@ -31,7 +31,7 @@ fn endpoint(service: &str, path: &str, method: &Method) -> Result<Url, String> {
         }
         ("bgm", "GET", ["", "v0", "users", u, "collections"]) => user(u),
         ("bgm", "GET", ["", "v0", "users", u, "collections", n]) => user(u) && id(n),
-        ("bgm", "POST", ["", "v0", "users", "-", "collections", n]) => id(n),
+        ("bgm", "POST" | "PATCH", ["", "v0", "users", "-", "collections", n]) => id(n),
         ("bgm", "GET" | "PATCH", ["", "v0", "users", "-", "collections", n, "episodes"]) => id(n),
         ("p1", "GET", ["", "me"] | ["", "collections", "subjects"]) => true,
         (
@@ -40,7 +40,6 @@ fn endpoint(service: &str, path: &str, method: &Method) -> Result<Url, String> {
             ["", "users", u, "collections", "subjects"] | ["", "users", u, "timeline"],
         ) => user(u),
         ("p1", "GET", ["", "subjects", n] | ["", "subjects", n, "characters"]) => id(n),
-        ("p1", "PUT" | "PATCH", ["", "collections", "subjects", n]) => id(n),
         _ => false,
     };
     if !allowed || path.len() > 2048 || path.contains('#') {
@@ -101,6 +100,8 @@ mod tests {
         )
         .is_ok());
         assert!(endpoint("bgm", "/v0/users/other/collections/619074", &Method::POST).is_err());
+        assert!(endpoint("bgm", "/v0/users/-/collections/619074", &Method::PATCH).is_ok());
+        assert!(endpoint("p1", "/collections/subjects/619074", &Method::PATCH).is_err());
         assert!(endpoint("p1", "/users/a/timeline", &Method::PUT).is_err());
         assert!(endpoint("bgm", "https://example.org", &Method::GET).is_err());
     }
