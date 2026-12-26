@@ -1,8 +1,8 @@
 import { t } from '../lib/i18n'
 
-export type NavKey = 'timetable' | 'preview' | 'discuss' | 'stats'
+export type NavKey = 'mine' | 'broadcast' | 'stats'
 
-const LABEL: Record<NavKey, string> = { timetable: '课表', preview: '前瞻', discuss: '讨论会', stats: '统计' }
+const LABEL: Record<NavKey, string> = { mine: '我的课表', broadcast: '放送课表', stats: '统计' }
 
 /** 站内几个页面的入口,在页头里 */
 export default function PageNav({ items, current, onGo }: { items: NavKey[]; current: NavKey; onGo: (k: NavKey) => void }) {

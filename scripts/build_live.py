@@ -4,9 +4,7 @@
   python3 scripts/build_live.py            # 增量:只补缺失和过期的条目信息
   python3 scripts/build_live.py --all      # 全部重拉
 
-为什么要它:以前每个访客都要自己下载 bangumi-data 全集(传输 1.1 MB、解开 8 MB),
-再逐条向 bgm 官方 API 要封面。现在由 CI 每天替所有人要一次,裁成几十 KB 随站点发布;
-bgm 接口挂掉时,课表也能靠里面昨天的放送表照常打开。
+每日生成精简快照，桌面端可离线读取。逐集日期由 timeline.py 补充。
 
 内容:
   items     bangumi-data 裁剪(精确时刻 / 周期 / 播放平台),字段与 src/lib/bangumiData.ts 的 BdItem 一致
@@ -82,7 +80,7 @@ def drop_empty(d: dict) -> dict:
 
 
 def trim_items(raw: dict, now: datetime, keep_ids: set[int], fixes: dict | None = None) -> list[dict]:
-    """bangumi-data → BdItem。已完结两个月以上、又不在放送表里的不会再上课表,不带。"""
+    """bangumi-data → BdItem。在近期窗口保留已经结束的条目，历史资料由季度索引提供。"""
     site_meta = raw.get("siteMeta") or {}
     lo, hi = now - timedelta(days=400), now + timedelta(days=120)
     out = []
@@ -93,7 +91,7 @@ def trim_items(raw: dict, now: datetime, keep_ids: set[int], fixes: dict | None 
         if begin is None:
             continue
         bgm_id, sites = bgm_id_and_sites(it, site_meta)
-        if not bgm_id or (end and end < now - timedelta(days=60) and bgm_id not in keep_ids):
+        if not bgm_id or (end and end < now - timedelta(days=100) and bgm_id not in keep_ids):
             continue
         parts = (it.get("broadcast") or "").split("/")
         anchor = parse_bd_time(parts[1]) if len(parts) == 3 else None
@@ -241,16 +239,13 @@ def main() -> None:
             print(f"  ?? {sid}: {e}", file=sys.stderr)
         time.sleep(SLEEP)
 
-    # 一条一行:每日提交的 diff 小,仓库历史不膨胀
-    row = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))  # noqa: E731
-    subj = [f'{json.dumps(k)}:{row(subjects[k])}' for k in sorted(subjects, key=int)]
-    OUT.write_text(
-        f'{{"v":1,"generated_at":{json.dumps(stamp)},"calendar_at":{json.dumps(calendar_at)},\n'
-        f'"items":[\n{",\n".join(map(row, items))}\n],\n'
-        f'"calendar":[\n{",\n".join(map(row, calendar))}\n],\n'
-        f'"subjects":{{\n{",\n".join(subj)}\n}}}}\n',
-        encoding="utf-8", newline="\n",
-    )
+    # 保留已校验的逐集日期。timeline.py 只更新本轮成功读取的条目。
+    from timeline import write_live
+    write_live(OUT, {
+        "v": 1, "generated_at": stamp, "calendar_at": calendar_at, "items": items,
+        "calendar": calendar, "subjects": subjects, "episodes": old.get("episodes", {}),
+        "supplement": old.get("supplement", {}),
+    })
     no_cover = sum(1 for s in on_board if not (subjects.get(str(s)) or {}).get("i"))
     print(
         f"[live] items {len(items)} · calendar {len(calendar)} · subjects {len(subjects)}"

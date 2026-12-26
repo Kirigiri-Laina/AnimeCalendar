@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type Poi
 import type { AirFix, CollectMemo, FriendsMap, Settings, Show, Tracking, WatchStatus } from '../types'
 import type { SubjectInfo } from '../lib/api'
 import { airedEps, behindCount, continuity, isTracked } from '../lib/progress'
-import { nextEpisode } from '../lib/schedule'
+import { dateOnly, nextEpisode } from '../lib/schedule'
 import { MIN_VOTES, fmtVotes, weightedScore } from '../lib/score'
-import { DAY_MS, addDays, airDay, dayOrder, hhmm, relTime, slotFor } from '../lib/time'
+import { DAY_MS, addDays, airDay, dayOrder, hhmm, relTime } from '../lib/time'
+import type { Period } from '../lib/period'
 import { airings, clashes } from '../lib/airings'
 import { displayName, monthTitle, t, wdFull, wdShort } from '../lib/i18n'
 import { DetailBody } from './DetailModal'
@@ -20,17 +21,17 @@ interface Props {
   open?: boolean
   openShow: Show | null
   shows: Show[]
-  carried: Show[] // 前两季还没看完的,只进补番清单
   tracking: Tracking
   settings: Settings
   now: number
   seasonStart: number
-  archive: boolean
+  period: Period
+  personal: boolean
   friendsMap: FriendsMap
   hasLocalOverride: boolean
   width: number
   onResizeEnd: (w: number | null) => void // null = 收起
-  onTag: (tag: string) => void
+  onTag?: (tag: string) => void
   onOpen: (id: number) => void
   onSetStatus: (id: number, s: WatchStatus | null) => void
   onSetWatched: (id: number, n: number) => void
@@ -112,28 +113,17 @@ export default function SidePanel(props: Props) {
 // ── 追番速览(无选中时的默认内容) ────────────────────────────────
 
 function DashBody(props: Props) {
-  const { shows, tracking, now, archive, settings, onOpen, onSetWatched, friendsMap } = props
-  const preview = !!shows[0]?.upcoming // 下季前瞻
+  const { shows, tracking, now, settings, onOpen, onSetWatched, friendsMap } = props
+  const period = props.personal ? undefined : props.period
+  const preview = period && period.lo > now
+  const archive = period && period.hi < now
   const tracked = shows.filter((s) => {
     const st = tracking.status[s.id]
     return st === 'watching' || st === 'wish'
   })
 
-  // 撞档:当季看接下来两周实际会不会同时放出;下季还没开播,按常规档位预告
-  const conflicts = (() => {
-    if (archive) return []
-    if (!preview) return clashes(tracked, settings, now)
-    const map = new Map<string, { day: number; minutes: number; shows: Show[] }>()
-    for (const s of tracked) {
-      const slot = slotFor(s, settings, now)
-      if (!slot.known) continue
-      const k = `${slot.day}:${slot.minutes}`
-      const g = map.get(k) ?? { day: slot.day, minutes: slot.minutes, shows: [] }
-      g.shows.push(s)
-      map.set(k, g)
-    }
-    return [...map.values()].filter((g) => g.shows.length >= 2).sort((a, b) => a.day - b.day || a.minutes - b.minutes)
-  })()
+  // 选中的时段可能同时包含新番与长篇。按同一时间轴判断，休播周不报常规档冲突。
+  const conflicts = archive ? [] : clashes(tracked, settings, Math.max(now, period?.lo ?? now), period?.hi)
 
   // 共同追番:我在追 × 好友公开在看
   const mutual = (() => {
@@ -155,7 +145,7 @@ function DashBody(props: Props) {
   const [held, setHeld] = useState<number[] | null>(null)
   const release = useRef(0)
   useEffect(() => () => window.clearTimeout(release.current), [])
-  const behindList = [...shows, ...props.carried]
+  const behindList = shows
     .map((s) => ({ s, behind: behindCount(s, tracking, now) }))
     .filter((x) => x.behind > 0 || held?.includes(x.s.id))
     .sort((a, b) => (held ? held.indexOf(a.s.id) - held.indexOf(b.s.id) : b.behind - a.behind))
@@ -167,10 +157,20 @@ function DashBody(props: Props) {
     onSetWatched(id, ep)
   }
 
-  const upcoming = tracked
-    .map((s) => ({ s, nx: nextEpisode(s, now) }))
-    .filter((x): x is { s: Show; nx: NonNullable<ReturnType<typeof nextEpisode>> } => x.nx !== null)
-    .sort((a, b) => a.nx.t - b.nx.t)
+  const upcoming = (() => {
+    if (period) {
+      const seen = new Set<number>()
+      return airings(tracked, period.first, period.days, settings, now).flatMap(({ show, occ, aired }) => {
+        if (aired || seen.has(show.id)) return []
+        seen.add(show.id)
+        return [{ s: show, nx: occ }]
+      })
+    }
+    return tracked
+      .map((s) => ({ s, nx: nextEpisode(s, now) }))
+      .filter((x): x is { s: Show; nx: NonNullable<ReturnType<typeof nextEpisode>> } => x.nx !== null)
+      .sort((a, b) => a.nx.t - b.nx.t)
+  })()
 
   // 好友动态:公开收藏里最近有进度变化的本季番
   const friendFeed = (() => {
@@ -187,7 +187,8 @@ function DashBody(props: Props) {
   })()
 
   // "周四 22:56":比"1 天后"明确
-  const fmtWd = (at: number) => {
+  const fmtWd = (at: number, date?: string) => {
+    if (date) return date.slice(5).replace('-', '/') + ' ' + t('未定')
     const day = airDay(at, settings)
     return `${at - now > 7 * DAY_MS ? `${day.mo}/${day.d}` : wdFull(day.wd)} ${hhmm(day.minutes)}`
   }
@@ -204,7 +205,7 @@ function DashBody(props: Props) {
           <div className="dash-hint">
             {t('点击课表中的番剧可查看详情。')}
             <br />
-            {t('将番剧标为“在看”或“想看”后，此处显示未观看的话数和更新日程。')}
+            {period ? t('将番剧标为“在看”或“想看”后，此处显示未观看的话数和更新日程。') : t('暂无在看的动画')}
           </div>
           {preview ? (
             <MostWanted {...props} />
@@ -259,12 +260,13 @@ function DashBody(props: Props) {
               </div>
               <div className="sec-body">
                 {upcoming.map(({ s, nx }, i) => {
-                  const [day, hm] = fmtWd(nx.t).split(' ')
-                  const same = i > 0 && fmtWd(upcoming[i - 1].nx.t).split(' ')[0] === day
+                  const date = dateOnly(s, nx.ep, nx.broadcast)
+                  const [day, hm] = fmtWd(nx.t, date).split(' ')
+                  const same = i > 0 && fmtWd(upcoming[i - 1].nx.t, dateOnly(upcoming[i - 1].s, upcoming[i - 1].nx.ep, upcoming[i - 1].nx.broadcast)).split(' ')[0] === day
                   return (
                     <div key={s.id} className={`dash-row sched-row${same ? ' same' : ''}`}>
                       <span className="wd">{same ? '' : day}</span>
-                      <span className="when" title={relTime(nx.t, now)}>
+                      <span className="when" title={date ?? relTime(nx.t, now)}>
                         {hm}
                       </span>
                       <a href="#" className="nm" onClick={openLink(s.id)} title={displayName(s)}>
@@ -361,7 +363,7 @@ function TodayList({ shows, settings, now, onOpen }: Props) {
         const mark = epMark(s, o)
         return (
           <button key={`${s.id}-${o.ep}`} className={`today-row${aired ? ' past' : ''}`} onClick={() => onOpen(s.id)}>
-            <span className="when">{hhmm(day.minutes)}</span>
+            <span className="when">{day.minutes < 0 ? t('未定') : hhmm(day.minutes)}</span>
             <Cover show={s} />
             <span className="nm">{displayName(s)}</span>
             <span className={mark ? `mark ${mark}` : 'ep'}>{mark ? t(mark === 'final' ? '完结' : '首播') : epShort(s, o)}</span>
@@ -394,11 +396,12 @@ function MostWanted({ shows, onOpen }: Props) {
 }
 
 function TopRated(props: Props & { openLink: (id: number) => (e: MouseEvent) => void }) {
+  const archive = !props.personal && props.period.hi < props.now
   // 按评分人数加权排序(小样本向均值收缩),不足 10 人评分的暂不入榜
   // 当季只排本季新番:长寿番常年霸榜,放进来就看不出这季有什么好看的
   const top = [...props.shows]
     .filter((s) => s.score && (s.ratingTotal === undefined || s.ratingTotal >= MIN_VOTES))
-    .filter((s) => props.archive || (s.begin !== undefined && s.begin <= props.now && continuity(s, props.seasonStart) === 'new'))
+    .filter((s) => archive || (s.begin !== undefined && s.begin <= props.now && continuity(s, props.seasonStart) === 'new'))
     .map((s) => ({ s, w: weightedScore(s.score, s.ratingTotal)! }))
     .sort((a, b) => b.w - a.w)
     .slice(0, 6)
@@ -406,7 +409,7 @@ function TopRated(props: Props & { openLink: (id: number) => (e: MouseEvent) => 
   return (
     <div className="dm-sec">
       <div className="sec-t" title={t('按评分人数加权排序')}>
-        {t(props.archive ? '该季评分排行' : '本季新番评分排行')}
+        {t(archive ? '评分排行' : '本季新番评分排行')}
       </div>
       {top.map(({ s, w }) => (
         <div key={s.id} className="dash-row">
@@ -430,9 +433,9 @@ type MiniCalProps = Pick<Props, 'shows' | 'tracking' | 'settings' | 'now'> & {
 
 /** 迷你月历:追番的更新日打点,点日期进当天的日课表 */
 export function MiniCal({ shows, tracking, settings, now, selected, onJumpDay }: MiniCalProps) {
-  const p = airDay(now, settings) // "今天"与跳转偏移和日课表同一套日界
+  const p = addDays(airDay(now, settings), selected ?? 0)
   const daysInMonth = new Date(Date.UTC(p.y, p.mo, 0)).getUTCDate()
-  const firstOffset = -(p.d - 1) // 本月 1 号相对今天的偏移
+  const firstOffset = 1 - p.d
   const headWds = dayOrder(settings.weekStart)
   const first = addDays(p, firstOffset)
   const lead = (first.wd - headWds[0] + 7) % 7
@@ -457,7 +460,7 @@ export function MiniCal({ shows, tracking, settings, now, selected, onJumpDay }:
         ))}
         {cells.map((d, i) => {
           if (d === null) return <span key={`e${i}`} className="mc-cell empty" />
-          const offset = firstOffset + (d - 1)
+          const offset = (selected ?? 0) + firstOffset + (d - 1)
           return (
             <button
               key={d}

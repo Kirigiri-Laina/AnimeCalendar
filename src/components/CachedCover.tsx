@@ -38,6 +38,8 @@ export default function CachedCover({ url, sizes, className, onError }: {
     observer.observe(node)
     return () => { active = false; observer.disconnect() }
   }, [cached, src])
-  return <img ref={img} className={className} alt="" loading="lazy" onError={onError}
+  const [failed, setFailed] = useState<string>()
+  return <img ref={img} className={className} alt="" loading="lazy" hidden={failed === src}
+    onError={onError ?? (() => setFailed(src))}
     {...(cached ? { src: result?.src === src ? result.value : undefined } : source)} />
 }

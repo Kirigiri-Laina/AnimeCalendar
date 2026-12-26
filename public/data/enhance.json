@@ -1281,6 +1281,12 @@
   ]
  },
  "begin": {
+  "607929": {
+   "was": "2027-01-06T16:25:00Z",
+   "at": "2027-01-06T16:15:00Z",
+   "by": "verified",
+   "reason": "https://100nichi-o.com/ · フジテレビ 1/6 25:15 JST"
+  },
   "619074": {
    "was": "2026-01-07T16:23:00Z",
    "at": "2027-01-08T16:23:00Z",
@@ -1303,6 +1309,25 @@
  "season": "202701",
  "generated_at": "2026-12-25T19:20:15.708903Z",
  "entries": {
+  "411247": {
+   "air": {
+    "interruptions": [
+     {
+      "from": "2026-12-24T15:00:00Z",
+      "kind": "paused",
+      "source": "https://www.tv-tokyo.co.jp/anime/pocketmonster2023/news/index.html#243457"
+     }
+    ]
+   }
+  },
+  "607929": {
+   "air": {
+    "broadcast": {
+     "start": "2027-01-06T16:15:00Z",
+     "source": "https://100nichi-o.com/"
+    }
+   }
+  },
   "255209": {
    "tags": [
     "蒸汽朋克",
@@ -2429,14 +2454,22 @@
    "pv": "https://www.bilibili.com/video/BV1N5TQ6gE2y/",
    "sourceType": "游戏改编动画",
    "air": {
+    "verified": true,
     "epDates": {
      "1": "2026-10-03T11:00:00Z",
-     "2": "2026-10-10T11:00:00Z",
-     "3": "2026-10-17T11:00:00Z",
-     "4": "2026-10-24T11:00:00Z",
-     "5": "2026-10-31T11:00:00Z"
+     "13": "2027-01-05T14:30:00Z"
     },
-    "source": "https://bgm.wiki"
+    "anchorEp": 2,
+    "anchorAt": "2026-10-13T14:30:00Z",
+    "source": "https://suikoden-anime.com/onair/",
+    "interruptions": [
+     {
+      "from": "2026-12-27T15:00:00Z",
+      "resume": "2027-01-05T14:30:00Z",
+      "kind": "paused",
+      "source": "https://suikoden-anime.com/news/detail.html?d=20261223_3"
+     }
+    ]
    }
   },
   "542007": {

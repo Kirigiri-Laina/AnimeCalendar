@@ -9,6 +9,7 @@ from pathlib import Path
 from hashlib import sha256
 
 from bake_season import OUT_DIR, JST, season_start
+from airdates import MAX_EPISODES, airdate
 
 SEASON = re.compile(r"\d{4}(?:01|04|07|10)")
 
@@ -29,12 +30,60 @@ def premiere(ms: int) -> datetime:
         raise ValueError("首播日期超出范围") from exc
 
 
+def validate_timeline(index: dict, live: dict, enh: dict, packs: dict[str, set[int]]) -> None:
+    """拒绝无效日期、跨包悬空引用和无来源的停播校正。"""
+    def validate_days(days):
+        if (not isinstance(days, list) or not 0 < len(days) <= MAX_EPISODES or not any(days)
+                or any(x is not None and (not isinstance(x, str) or airdate(x) != x) for x in days)):
+            raise ValueError("正片日期无效")
+
+    timeline = index.get("timeline")
+    episodes = live.get("episodes")
+    for group in (timeline, episodes, live.get("supplement", {})):
+        if not isinstance(group, dict) or any(not re.fullmatch(r"[1-9][0-9]{0,9}", k) for k in group):
+            raise ValueError("缺少时间轴或条目编号无效")
+    if not timeline or not episodes:
+        raise ValueError("时间轴或近期正片日期为空")
+    for days in episodes.values():
+        validate_days(days)
+    for k, v in [*timeline.items(), *live.get("supplement", {}).items()]:
+        if not isinstance(v, dict):
+            raise ValueError(k)
+        if "pack" in v:
+            if int(k) not in packs.get(v["pack"], set()):
+                raise ValueError("无效的归档引用 " + k)
+        elif not v.get("nameJp") and not v.get("nameCn"):
+            raise ValueError("缺少作品名称 " + k)
+        if "dates" in v:
+            validate_days(v["dates"])
+        for field in ("begin", "end", "broadcastAt"):
+            if field in v:
+                premiere(v[field])
+        if "periodDays" in v and (type(v["periodDays"]) is not int or not 0 <= v["periodDays"] <= 365):
+            raise ValueError("放送周期无效")
+    for entry in enh["entries"].values():
+        air = entry.get("air", {})
+        for p in air.get("interruptions", []):
+            start = datetime.fromisoformat(p["from"])
+            if (not start.tzinfo or not p.get("source", "").startswith("https://") or
+                    p.get("kind") not in ("paused", "delayed") or
+                    (p.get("resume") and datetime.fromisoformat(p["resume"]) <= start)):
+                raise ValueError("停播或延期校正无效")
+        if run := air.get("broadcast"):
+            start = datetime.fromisoformat(run["start"])
+            if (not start.tzinfo or not run.get("source", "").startswith("https://") or
+                    (run.get("through") and datetime.fromisoformat(run["through"]) < start)):
+                raise ValueError("额外放送档期无效")
+
+
 def build(root: Path = OUT_DIR) -> dict:
     def load(name):
         return json.loads((root / name).read_bytes())
 
     live, enh = load("live.json"), load("enhance.json")
-    seasons = load("seasons.json")["seasons"]
+    index = load("seasons.json")
+    seasons = index["seasons"]
+    packs = {}
     if sorted(set(seasons), reverse=True) != seasons or not seasons:
         raise ValueError("季度清单缺失、重复或顺序异常")
     files = ["live.json", "enhance.json", "seasons.json"]
@@ -46,9 +95,13 @@ def build(root: Path = OUT_DIR) -> dict:
         if pack["season"] != season:
             raise ValueError(filename)
         validate_rows(pack["shows"], "id")
+        packs[season] = {s["id"] for s in pack["shows"]}
         files.append(filename)
     if len(files) - 3 != len(list(root.glob("season-*.json"))):
         raise ValueError("存在未列入索引的归档")
+    validate_timeline(index, live, enh, packs)
+    if any((root / f).stat().st_size > 5_000_000 for f in files):
+        raise ValueError("数据包超过客户端允许的单文件大小")
     validate_rows(live["items"], "bgmId")
     validate_rows(live["calendar"], "id")
     for group in (live["subjects"], enh["entries"]):
@@ -89,7 +142,7 @@ def build(root: Path = OUT_DIR) -> dict:
                   yucOnly=sorted(yuc - bd), bdOnly=sorted(bd - yuc), conflicts=conflicts, pending=pending)
     manifest = dict(version=1, generated=live["generated_at"], report=report,
                     files={f: sha256((root / f).read_bytes()).hexdigest() for f in files})
-    print(f"归档 {len(seasons)} 季。{season} 两个来源分别为 {len(bd)}、{len(yuc)} 部，合并为 {len(bd | yuc)} 部。")
+    print(f"归档 {len(seasons)} 季。{season} 新番候选的两个来源分别为 {len(bd)}、{len(yuc)} 部，合并为 {len(bd | yuc)} 部。")
     return manifest
 
 

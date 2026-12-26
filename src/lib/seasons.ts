@@ -38,7 +38,10 @@ export async function fetchSeasonList(): Promise<string[]> {
 }
 
 export async function fetchSeasonPack(yyyymm: string): Promise<Show[]> {
-  const data = await fetchDataFile('season-' + yyyymm + '.json')
+  return parseSeason(await fetchDataFile('season-' + yyyymm + '.json'))
+}
+
+export function parseSeason(data: any): Show[] {
   // 2026-12 起烘焙的包带产地,日本的不写;更早的包整份都没有,不能当成全是日本
   const hasRegion = (data.shows ?? []).some((s: any) => s.region)
   return (data.shows ?? []).map(

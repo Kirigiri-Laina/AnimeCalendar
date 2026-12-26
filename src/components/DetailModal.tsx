@@ -8,7 +8,11 @@ import { fetchSubject, type SubjectInfo } from '../lib/api'
 import { memoEdits } from '../lib/bgm'
 import { airedEps, behindCount } from '../lib/progress'
 import { MIN_VOTES, fmtVotes } from '../lib/score'
-import { epCountable, nextEpisode, totalEps } from '../lib/schedule'
+import { finishedWatching } from '../lib/roster'
+import type { Period } from '../lib/period'
+import { interruption } from '../lib/recorded'
+import { airText } from '../lib/airText'
+import { dateOnly, epCountable, nextEpisode, totalEps } from '../lib/schedule'
 import { displayTz, isoWeekday, pad, partsInZone, relTime, slotFor } from '../lib/time'
 import { continuity } from '../lib/progress'
 import { paren, displayName, everyWd, fmtMDW, subName, t } from '../lib/i18n'
@@ -27,6 +31,7 @@ interface Props {
   settings: Settings
   now: number
   seasonStart: number
+  period?: Period
   friendsMap: FriendsMap
   hasLocalOverride: boolean
   onSetStatus: (id: number, s: WatchStatus | null) => void
@@ -103,6 +108,10 @@ export function DetailBody(props: Props) {
   const slot = slotFor(show, settings, now)
   const tz = displayTz(settings)
   const nx = nextEpisode(show, now)
+  const date = nx && dateOnly(show, nx.ep, nx.broadcast)
+  const { lo, hi } = props.period ?? { lo: now, hi: now }
+  const pause = interruption(show, lo, hi) ?? (lo <= now && hi >= now
+    ? show.airFix?.interruptions?.find((p) => Date.parse(p.from) > now) : undefined)
 
   const friends = friendsMap.get(show.id)
 
@@ -134,7 +143,7 @@ export function DetailBody(props: Props) {
               {show.watchers ? <span>{t('{n} 人在看', { n: show.watchers })}</span> : null}
               {show.upcoming && show.wish ? <span>{t('{n} 人想看', { n: show.wish })}</span> : null}
               {show.sourceType ? <span>{show.sourceType}</span> : null}
-              {continuity(show, seasonStart) === 'carry' ? <span>{t('上季续播')}</span> : null}
+              {continuity(show, seasonStart) === 'carry' ? <span>{t('跨季续播')}</span> : null}
               {continuity(show, seasonStart) === 'long' ? <span>{aired ? t('长期放送（已播出 {n} 话）', { n: aired }) : t('长期放送')}</span> : null}
             </div>
             {show.tags && show.tags.length > 0 && (
@@ -174,6 +183,12 @@ export function DetailBody(props: Props) {
         {(status === 'watching' || status === 'hold' || watched > 0) && (
           <div className="dm-sec">
             <div className="sec-t">{t('观看进度')}</div>
+            {finishedWatching(show, tracking) && (
+              <div className="finish-prompt">
+                {t('已看完全部正片，仍标记为在看。')}
+                <button className="iconbtn accent" onClick={() => onSetStatus(show.id, 'done')}>{t('改为看过')}</button>
+              </div>
+            )}
             <div className="ep-stepper">
               <button className="step" onClick={() => onSetWatched(show.id, Math.max(0, watched - 1))}>
                 <Icon name="minus" />
@@ -268,8 +283,9 @@ export function DetailBody(props: Props) {
               <>
                 <br />
                 {t('下次更新')}{' '}
-                {epCountable(show, nx.t) ? `${nx.epEnd > nx.ep ? t('第 {a}～{b} 话', { a: nx.ep, b: nx.epEnd }) : t('第 {n} 话', { n: nx.ep })} · ` : ''}
-                <b>{fmtNext(nx.t)}</b>{paren(relTime(nx.t, now))}
+                {!nx.broadcast && epCountable(show, nx.t) ? `${nx.epEnd > nx.ep ? t('第 {a}～{b} 话', { a: nx.ep, b: nx.epEnd }) : t('第 {n} 话', { n: nx.ep })} · ` : ''}
+                <b>{date ? fmtIsoDate(date) : fmtNext(nx.t)}</b>{!date && paren(relTime(nx.t, now))}
+                <br /><span className="soft">{airText(show, nx.ep, false, nx.broadcast)}</span>
               </>
             )}
             {aired !== undefined && (
@@ -280,6 +296,24 @@ export function DetailBody(props: Props) {
               </>
             )}
           </div>
+          {pause && (
+            <div className="fix-note">
+              {t(pause.kind === 'paused' ? '暂停放送' : '延期')} · {fmtNext(Date.parse(pause.from))}
+              {pause.resume && <span> → {fmtNext(Date.parse(pause.resume))}</span>}{' '}
+              <a href={pause.source} target="_blank" rel="noreferrer">{t('查看来源')}</a>
+            </div>
+          )}
+          {show.dates?.some(Boolean) && (
+            <a className="episode-source" href={`https://bgm.tv/subject/${show.id}/ep`} target="_blank" rel="noreferrer">
+              {t('Bangumi 正片日期')}
+            </a>
+          )}
+          {show.airFix?.broadcast && (
+            <a className="episode-source" href={show.airFix.broadcast.source} target="_blank" rel="noreferrer">{t('电视放送')}</a>
+          )}
+          {!show.airFix?.note && show.airFix?.source && (
+            <a className="episode-source" href={show.airFix.source} target="_blank" rel="noreferrer">{t('放送时刻来源')}</a>
+          )}
           {show.airFix?.note && (
             <div className="fix-note">
               📌 {show.airFix.note}
@@ -348,7 +382,7 @@ export function DetailBody(props: Props) {
         <div className="dm-sec">
           <div className="sec-t">
             {t('放送信息校正')}
-            {hasLocalOverride ? t('（仅本次运行）') : show.airFix ? t('（使用公开课表）') : ''}
+            {hasLocalOverride ? t('（本机校正）') : show.airFix ? t('（使用公开课表）') : ''}
           </div>
           {editingFix ? (
             <FixEditor
@@ -588,7 +622,7 @@ function FixEditor({
       </div>
       <div className="fix-row">
         <button className="iconbtn" disabled={preview === null} onClick={() => preview && onSave(preview)}>
-          {t('本次运行中应用')}
+          {t('应用本机校正')}
         </button>
         {hasLocal && (
           <button className="iconbtn" onClick={onClear}>
@@ -603,7 +637,7 @@ function FixEditor({
         <>
           <div className="fix-hint">
             {t(
-              '校正仅在当前窗口中生效，关闭后清除。',
+              '校正仅保存在本机，不会同步到 Bangumi。',
             )}
           </div>
           <code className="fix-json">{JSON.stringify({ [show.id]: { air: preview } }, null, 1)}</code>

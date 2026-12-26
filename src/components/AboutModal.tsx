@@ -11,6 +11,14 @@ interface LogEntry {
 }
 
 const CHANGELOG: LogEntry[] = [{
+  d: '2.1.0',
+  x: {
+    'zh-Hans': '我的课表汇集全部在看，放送课表按日期筛选。日、周、月可跨季翻阅，季视图按星期展示常规档位。两张课表可分别选择默认视图。',
+    'zh-Hant': '我的課表集中顯示全部在看，放送課表依日期篩選。日、週、月可跨季瀏覽，季檢視依星期顯示常規時段。兩張課表可分別設定預設檢視。',
+    ja: 'マイ時間割には視聴中の全作品を、放送表には指定期間の放送を表示します。日・週・月で季節をまたいで移動でき、季では通常の放送枠を確認できます。初期表示は個別に選べます。',
+    en: 'My schedule includes every show you’re watching. Browse broadcasts across seasons by day, week or month, or see regular time slots by season. Choose a default view for each schedule.',
+  },
+}, {
   d: '2.0.1',
   x: {
     'zh-Hans': '补上「搁置」。详情、课表筛选和统计按 Bangumi 的顺序显示五种收藏状态。搁置保留观看进度，不再提醒追更。',

@@ -1,9 +1,10 @@
+import { airText } from '../lib/airText'
 import { statusLabel } from '../lib/collection'
 import { useMemo, useState } from 'react'
 import type { FriendsMap, Settings, Show, Tracking } from '../types'
-import { addDays, airDay, dayNumber, dayOrder } from '../lib/time'
+import { hhmm, addDays, airDay, dayNumber, dayOrder } from '../lib/time'
 import { airings, firstAirDay } from '../lib/airings'
-import { epCountable, epLabel, hasTime, type Occurrence } from '../lib/schedule'
+import { epCountable, epLabel, evidence, hasTime, type Occurrence } from '../lib/schedule'
 import { isTracked } from '../lib/progress'
 import { displayName, t, wdFull } from '../lib/i18n'
 import { MiniCard, epMark, epShort, moodOf } from './ShowCard'
@@ -21,7 +22,7 @@ interface Props {
   seasonStart: number
   archive?: boolean // 历史季度:不做已播灰显
   cursor: MonthCursor // 由 App 持有,工具条和键盘都能翻页
-  onJumpDay?: (offset: number) => void // 点日期进日课表;归档季和前瞻没有日课表
+  onJumpDay?: (offset: number) => void // 点日期进入当日课表
   phone: boolean
   friendsMap: FriendsMap
   onOpen: (id: number) => void
@@ -85,8 +86,16 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
   /** 月课表按每一话算:这一话播了没看是深色,看过的变浅 */
   const monthMood = (e: Entry) => {
     const m = moodOf(e.show, tracking, now, e.aired)
-    if (tracking.status[e.show.id] !== 'watching') return m
+    if (tracking.status[e.show.id] !== 'watching' || e.occ.broadcast) return m
     return !e.aired ? 'next' : (tracking.watched[e.show.id] ?? 0) >= e.occ.epEnd ? 'seen' : 'todo'
+  }
+
+  const episode = ({ show, occ }: Entry) => {
+    if (occ.broadcast) return occ.ep === 1 ? 'TV' : '≈TV'
+    const mark = epMark(show, occ)
+    const label = mark ? t(mark === 'final' ? '完结' : '首播') : epCountable(show, occ.t) ? epLabel(occ) : ''
+    const kind = evidence(show, occ.ep)
+    return (kind === 'estimated' ? '≈' : kind === 'review' ? '?' : '') + label
   }
 
   /** 每部一行片名,在追的有底色;写不下的按在看人数留下前几部,仍按时刻排 */
@@ -102,13 +111,14 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
       <>
         {shown.map((e) => (
           <button
-            key={`${e.show.id}-${e.occ.ep}`}
+            key={`${e.show.id}-${e.occ.broadcast ? 'tv-' : ''}${e.occ.ep}`}
             className={`mg-entry${e.aired ? ' aired' : ''} m-${monthMood(e)}`}
-            title={[displayName(e.show), epShort(e.show, e.occ), tracking.status[e.show.id] && t(statusLabel(tracking.status[e.show.id]))].filter(Boolean).join(' · ')}
+            data-id={e.show.id}
+            title={[displayName(e.show), epShort(e.show, e.occ), e.minutes >= 0 && hhmm(e.minutes), airText(e.show, e.occ.ep, false, e.occ.broadcast), tracking.status[e.show.id] && t(statusLabel(tracking.status[e.show.id]))].filter(Boolean).join(' · ')}
             onClick={() => onOpen(e.show.id)}
           >
             <span className="nm">{displayName(e.show)}</span>
-            <span className="ep">{epMark(e.show, e.occ) ? t(epMark(e.show, e.occ) === 'final' ? '完结' : '首播') : epCountable(e.show, e.occ.t) ? epLabel(e.occ) : ''}</span>
+            <span className="ep">{episode(e)}</span>
           </button>
         ))}
         {rest > 0 && (
@@ -138,10 +148,10 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
         <div className="mini-wall">
           {shown.map((e) => (
             <MiniCard
-              key={`${e.show.id}-${e.occ.ep}`}
+              key={`${e.show.id}-${e.occ.broadcast ? 'tv-' : ''}${e.occ.ep}`}
               show={e.show}
               tracking={tracking}
-              hint={epShort(e.show, e.occ)}
+              hint={[epShort(e.show, e.occ), airText(e.show, e.occ.ep, false, e.occ.broadcast)].join(' · ')}
               mark={epMark(e.show, e.occ)}
               dim={e.aired}
               onOpen={onOpen}

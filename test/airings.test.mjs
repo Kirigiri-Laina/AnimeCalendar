@@ -221,3 +221,15 @@ test('详情按 Bangumi 顺序提供五种状态。搁置保留进度，退出�
   assert.equal(isTracked(active, id), true)
   assert.match(buildIcs([show], active, NOW), /BEGIN:VEVENT/)
 })
+
+test('历史日期的详情显示当期的休播公告和出处，查看其他历史日期不会误报', async () => {
+  const { render, find } = await setup()
+  const pause = { kind: 'paused', from: '2026-10-11T12:00:00Z', resume: '2026-10-18T12:00:00Z', source: 'https://example.org/notice' }
+  const show = { ...find(393010), airFix: { interruptions: [pause] } }
+  const day = (iso) => ({ lo: at(iso), hi: at(iso) + 86400000 - 1 })
+  const stopped = await render('DetailModal', { show, period: day('2026-10-12') })
+  assert.match(stopped, /暂停放送/)
+  assert.ok(stopped.includes(pause.source))
+  assert.doesNotMatch(await render('DetailModal', { show, period: day('2026-10-19') }), /暂停放送/)
+  assert.doesNotMatch(await render('DetailModal', { show }), /暂停放送/)
+})

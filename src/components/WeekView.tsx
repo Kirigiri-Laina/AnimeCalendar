@@ -1,7 +1,8 @@
+import { airText } from '../lib/airText'
 import { statusLabel } from '../lib/collection'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { FriendsMap, Settings, Show, Tracking } from '../types'
-import { hhmm } from '../lib/time'
+import { airDay, dayNumber, hhmm } from '../lib/time'
 import { firstAirDay } from '../lib/airings'
 import { epCountable, totalEps } from '../lib/schedule'
 import { behindCount, isTracked } from '../lib/progress'
@@ -13,6 +14,7 @@ interface Props {
   layout: 'day' | 'week' // day = 七天标签加当天的表
   selDay: number | null // 日课表选中的是这周第几天,null = 今天
   onSelDay: (i: number) => void
+  onJumpDay: (offset: number) => void
   shows: Show[]
   tracking: Tracking
   settings: Settings
@@ -30,6 +32,7 @@ export default function WeekView({
   layout,
   selDay,
   onSelDay,
+  onJumpDay,
   shows,
   tracking,
   settings,
@@ -178,7 +181,7 @@ export default function WeekView({
           const behind = behindCount(s, tracking, now)
           const mine = isTracked(tracking, s.id)
           const prog = progressOf(s, tracking, now)
-          const ep = c.occ && epCountable(s, c.occ.t) ? (c.occ.epEnd > c.occ.ep ? t('第 {a}～{b} 话', { a: c.occ.ep, b: c.occ.epEnd }) : t('第 {n} 话', { n: c.occ.ep })) : ''
+          const ep = c.occ && !c.occ.broadcast && epCountable(s, c.occ.t) ? (c.occ.epEnd > c.occ.ep ? t('第 {a}～{b} 话', { a: c.occ.ep, b: c.occ.epEnd }) : t('第 {n} 话', { n: c.occ.ep })) : ''
           const end = mk ? t(mk === 'final' ? '完结' : '首播') : ''
           const status = tracking.status[s.id]
           const my = behind > 0 ? <em>{t('未观看 {n} 话', { n: behind })}</em>
@@ -188,7 +191,9 @@ export default function WeekView({
             <Fragment key={keyOf(c)}>
               {i === nowAt && nowLine}
               <button data-m={c.minutes < 0 ? UNKNOWN : c.minutes} data-id={s.id} className={`dt-row${c.aired && behind === 0 ? ' aired' : ''}${mine ? ' mine' : ''}${s.id === openId ? ' sel' : ''} m-${moodOf(s, tracking, now, c.aired)}`} style={prog?.style} title={prog?.tip} onClick={() => onOpen(s.id)}>
-                <span className="dt-t">{c.minutes >= 0 ? hhmm(c.minutes) : t('未定')}</span>
+                <span className="dt-t">{c.minutes >= 0 ? hhmm(c.minutes) : t('未定')}
+                  {c.occ && <small className="air-proof" title={airText(s, c.occ.ep, false, c.occ.broadcast)}>{airText(s, c.occ.ep, true, c.occ.broadcast)}</small>}
+                </span>
                 <span className="dt-n">
                   <Cover show={s} />
                   <span>
@@ -223,7 +228,7 @@ export default function WeekView({
         {dayHeads.map((h) => {
           const isToday = showToday && h.wd === todayWd
           return (
-            <div key={h.wd} className={`wg-dayhead${isToday ? ' today' : ''}`}>
+            <button key={h.wd} title={t('查看当天')} onClick={() => onJumpDay(h.n - dayNumber(airDay(now, settings)))} className={`wg-dayhead${isToday ? ' today' : ''}`}>
               <div className="d1">{wdFull(h.wd)}</div>
               {live && (
                 <div className="d2">
@@ -231,7 +236,7 @@ export default function WeekView({
                   {isToday && <span className="today-mark"> · {t('今天')}</span>}
                 </div>
               )}
-            </div>
+            </button>
           )
         })}
 

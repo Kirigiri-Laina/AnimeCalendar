@@ -13,7 +13,16 @@ export interface SiteLink {
  *   1~3 先行,第 4 集起周更       → { advanceEps:3, advanceAt:'...', anchorEp:4, anchorAt:'...' }
  * 已播集数 = 各规则推得的最大值。
  */
+export interface Interruption {
+  from: string
+  resume?: string
+  kind: 'paused' | 'delayed'
+  source: string
+}
+
 export interface AirFix {
+  interruptions?: Interruption[]
+  broadcast?: { start: string; source: string; through?: string } // 已核实的独立电视档，可能晚于网络版
   epDates?: Record<string, string> // 指定集数的精确播出时刻 ISO(最高优先;可表达休播/提档/先行)
   advanceEps?: number // 前 N 集已整批放出
   advanceAt?: string // 放出时刻 ISO(缺省 = 开播时刻)
@@ -51,6 +60,11 @@ export interface Show {
   tags?: string[]
   pvUrl?: string
   sourceType?: string
+  dates?: (string | null)[] // Bangumi 正片放送日，索引 0 对应本条目的第 1 话
+  projectionEnd?: number // 无可靠完结信息时，仅在近期窗口推算
+  lineupSeason?: string // 已纳入该季阵容，具体放送日可能尚未公布
+  libraryOnly?: boolean
+  legacy?: boolean // 早于完整季度归档，仅有简要资料
   airFix?: AirFix // 放送校正(enhance.json 默认,本机 overrides 优先)
   // 前瞻页(下季新番:yuc 新番表骨架 + bgm 条目富化)
   upcoming?: boolean
@@ -93,6 +107,9 @@ export interface Tracking {
   cancelled: Record<number, Cancelled> // 取消追番的记录:bgm 不能删收藏,同步时靠它不把取消的又加回来
 }
 
+export type View = 'day' | 'week' | 'month' | 'season'
+export type Scope = 'mine' | 'broadcast'
+
 export interface Settings {
   theme: 'bgm-dark' | 'dark' | 'contrast' | 'light'
   lang: 'zh-Hans' | 'zh-Hant' | 'ja' | 'en' // 界面语言,首访跟随浏览器
@@ -100,7 +117,11 @@ export interface Settings {
   lateNightCutoff: number // 深夜表记:凌晨 N 点前归前一天(显示 24+ 小时);0 = 按实际日期
   weekStart: 1 | 7 // 周一或周日开头
   friends: string[] // bgm 用户名
-  defaultView: 'week' | 'day' | 'month'
+  startPage: Scope | 'last'
+  lastPage: Scope
+  personalView: View
+  broadcastView: View
+  rememberFilters: boolean
   publicUpdates: boolean
   imageLimit: number
   syncStartup: boolean

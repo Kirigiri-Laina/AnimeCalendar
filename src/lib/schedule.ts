@@ -1,16 +1,11 @@
 /**
  * 放送日程:「第 N 集什么时候播」只在这里回答。周 / 日 / 月视图、详情、欠集、撞档、导出的日历都用它。
  *
- * 一集的时刻按顺序取:
- *   1. 逐集记录(airFix.epDates,bgm.wiki 每日同步或人工校正)
- *   2. 推算:整批先行 / 锚点周更 / 首播 + 每周一集
- *   3. 推算再按「当前规律」修正(见 ruleOf)
- *
- * 逐集记录只收与「首播 + 每周一集」相差 30 分钟以上的集,相符的不写。所以没有记录有两种可能:
- * 与推算相符,或来源漏记。夹在记录中间的缺口按相符算;最后一条记录以后多半是来源不再更新
- * (2026-12 的数据里,仍在播而记录中断的番几乎都是这样),跟随中断前多数一致的规律。
+ * 有明确时刻的校正优先。Bangumi 只提供日期，搭配常规档位使用，
+ * 无法对齐的来源差异单独标记。周期推算不能覆盖改期、暂停或完结边界。
  */
 
+import { interruption, recordedTimes } from './recorded'
 import type { Show } from '../types'
 import { DAY_MS } from './time'
 
@@ -19,6 +14,7 @@ export interface Occurrence {
   ep: number
   epEnd: number
   t: number
+  broadcast?: true // 独立电视档，集序与早先的网络版未必一致
 }
 
 /** 规律按最近几话的多数定;相差这么多以内算同一时刻 */
@@ -49,6 +45,9 @@ class Plan {
    */
   readonly period: number
   readonly exact = new Map<number, number>()
+  readonly untimed = new Set<number>()
+  readonly conflicts = new Set<number>()
+  private readonly pauses: { from: number; resume: number }[]
   readonly recorded: number[] // 有记录的集号,升序
   readonly total: number | undefined
   /** 分段推算:从 from 集起,第 from 集在 at,此后每周期一集 */
@@ -60,9 +59,26 @@ class Plan {
   constructor(private readonly s: Show) {
     const f = s.airFix
     this.period = Math.max(0, s.periodDays) * DAY_MS
+    this.pauses = (f?.interruptions ?? []).map((p) => ({
+      from: Date.parse(p.from), resume: p.resume ? Date.parse(p.resume) : Infinity,
+    })).sort((a, b) => a.from - b.from)
     for (const [k, iso] of Object.entries(f?.epDates ?? {})) {
       const t = parseAt(iso)
       if (Number(k) > 0 && t !== null) this.exact.set(Number(k), t)
+    }
+    if (s.dates?.length) {
+      const { times, timed } = recordedTimes(s)
+      for (const [ep, time] of times) {
+        const precise = this.exact.get(ep)
+        if (precise !== undefined) {
+          // 配信和电视有时相隔数天，保留可核实的精确时刻，同时注明来源冲突。
+          if (Math.abs(time - precise) > DAY_MS) this.conflicts.add(ep)
+          continue
+        }
+        if ((ep <= (f?.advanceEps ?? 0) && (f?.advanceAt || s.begin)) || (f?.anchorEp === ep && f.anchorAt)) continue
+        this.exact.set(ep, time)
+        if (!timed) this.untimed.add(ep)
+      }
     }
     this.recorded = [...this.exact.keys()].sort((a, b) => a - b)
 
@@ -76,7 +92,7 @@ class Plan {
     if (s.begin) this.segs.push({ from: 1, at: s.begin })
     const anchor = parseAt(f?.anchorAt)
     if (f?.anchorEp != null && anchor !== null) this.segs.push({ from: f.anchorEp, at: anchor })
-    if (!this.segs.length) this.fromRecords()
+    if (!this.segs.length && !this.untimed.size) this.fromRecords()
 
     let off = 0
     for (const [ep, t] of this.exact) off = Math.max(off, Math.abs(t - (this.guess(ep) ?? t)))
@@ -115,18 +131,61 @@ class Plan {
 
   /** ep 之前最近一条有记录的集,没有返回 0 */
   private before(ep: number): number {
-    let prev = 0
-    for (const x of this.recorded) if (x < ep) prev = x
-    return prev
+    let lo = 0
+    let hi = this.recorded.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (this.recorded[mid] < ep) lo = mid + 1
+      else hi = mid
+    }
+    return lo ? this.recorded[lo - 1] : 0
   }
 
   time(ep: number): number | null {
+    let result = this.project(ep)
+    if (result === null || this.exact.has(ep)) return result
+    const fix = this.s.airFix
+    if (fix?.anchorEp === ep && fix.anchorAt || this.advance && ep <= this.advance.eps) return result
+    if (this.s.projectionEnd !== undefined && result > this.s.projectionEnd) return null
+    if (!this.pauses.length) return result
+    if (!this.period) return interruption(this.s, result) ? null : result
+
+    // 从最近一条实播记录或校正锚点之后开始推算。复播时接着播被推迟的那一话。
+    const first = Math.max(this.before(ep) + 1, (this.advance?.eps ?? 0) + 1,
+      fix?.anchorEp && fix.anchorEp < ep ? fix.anchorEp + 1 : 1)
+    let base = result - (ep - first) * this.period
+    for (const { from, resume } of this.pauses) {
+      if (result < from || base >= resume) continue
+      const skipped = base + Math.max(0, Math.ceil((from - base) / this.period)) * this.period
+      if (skipped >= resume || skipped > result) continue
+      if (!Number.isFinite(resume)) return null
+      result += resume - skipped
+      base += resume - skipped
+    }
+    const next = this.recorded.find((n) => n > ep)
+    return next && result >= this.exact.get(next)! ? null : result
+  }
+
+  private project(ep: number): number | null {
     const known = this.exact.get(ep)
     if (known !== undefined) return known
     const g = this.guess(ep)
     if (g === null || !this.period || (this.advance && ep <= this.advance.eps)) return g
     const prev = this.before(ep)
-    const shift = ep > (this.recorded.at(-1) ?? 0) ? this.shift : 0
+    const anchor = this.s.airFix?.anchorEp
+    if (anchor && anchor > prev && ep >= anchor && this.s.airFix?.anchorAt) return g
+    const last = this.recorded.at(-1) ?? 0
+    if (this.s.dates?.length && prev) {
+      // 只从相邻的真实话数外推。停播前后各有记录时不在空档里补出一集。
+      const at = this.exact.get(prev)! + (ep - prev) * this.period
+      if (ep < last) {
+        const next = this.recorded.find((n) => n > ep)!
+        return Math.abs(this.exact.get(next)! - at - (next - ep) * this.period) <= SAME_MS ? at : null
+      }
+      if (!this.total && this.s.end && at > this.s.end + this.period / 2) return null
+      return at
+    }
+    const shift = ep > last ? this.shift : 0
     return g + shift + (prev ? this.push(prev, this.exact.get(prev)!, shift) : 0)
   }
 
@@ -162,7 +221,8 @@ class Plan {
     if (g === null || !this.period) return g
     const last = this.total ? this.time(this.total) : this.s.end
     const near = last && last < now ? last : Math.max(now, this.time(1) ?? now)
-    const at = g + this.shift
+    // 季视图保留常规档，临时变动只进入有日期的视图。
+    const at = g + (this.s.dates?.length ? 0 : this.shift)
     return at + Math.round((near - at) / this.period) * this.period
   }
 
@@ -172,6 +232,7 @@ class Plan {
   has(ep: number): boolean {
     if (this.total && ep > this.total) return false
     if (this.exact.has(ep) || !this.s.end || !this.period) return true
+    if (this.s.airFix?.anchorEp === ep && this.s.airFix.anchorAt) return true
     const limit = this.s.end + this.period / 2
     const last = this.recorded.at(-1) ?? 0
     // 逐集记录排到了完结日以后:完结日不可信,听总集数的;总集数也没有,就只认记录,不无限往后推
@@ -198,6 +259,25 @@ function planOf(s: Show): Plan {
   return p
 }
 
+export type Evidence = 'exact' | 'dated' | 'estimated' | 'unknown' | 'review'
+
+/** 未给时刻的记录只在原放送日展示。 */
+export function dateOnly(s: Show, ep: number, broadcast?: boolean): string | undefined {
+  if (broadcast) return
+  return planOf(s).untimed.has(ep) ? s.dates?.[ep - 1] ?? undefined : undefined
+}
+
+export function evidence(s: Show, ep: number): Evidence {
+  const p = planOf(s)
+  if (p.conflicts.has(ep)) return 'review'
+  if (p.untimed.has(ep)) return 'unknown'
+  const f = s.airFix
+  if (f?.epDates?.[ep] || (f?.advanceEps && ep <= f.advanceEps) || f?.anchorEp === ep) return 'exact'
+  if (s.dates?.[ep - 1]) return 'dated'
+  if (ep === 1 && s.begin) return 'exact'
+  return 'estimated'
+}
+
 /** 总集数(校正优先);不知道返回 undefined。只放一次又不知道集数的按 1 集。 */
 export const totalEps = (s: Show): number | undefined => planOf(s).total
 
@@ -205,7 +285,11 @@ export const totalEps = (s: Show): number | undefined => planOf(s).total
 export const epTime = (s: Show, ep: number): number | null => planOf(s).time(ep)
 
 /** 常规档位所在的时刻,只有「周几几点」有意义;不知道返回 null */
-export const regularTime = (s: Show, now: number): number | null => planOf(s).regular(now)
+export const regularTime = (s: Show, now: number): number | null => {
+  const run = s.airFix?.broadcast
+  if (run && now >= Date.parse(run.start) - 45 * DAY_MS) return Date.parse(run.start)
+  return planOf(s).regular(now)
+}
 
 /** 有没有任何一集知道时刻 */
 export const hasTime = (s: Show): boolean => planOf(s).hasTime()
@@ -240,13 +324,27 @@ export function nextEpisode(s: Show, now: number): Occurrence | null {
     if (t !== null && t > now && p.has(ep) && (!best || t < best.t)) best = { ep, epEnd: ep, t }
   }
   while (best && p.has(best.epEnd + 1) && p.time(best.epEnd + 1) === best.t) best.epEnd++
-  return best
+  const broadcast = broadcasts(s, now + 1, Infinity)[0]
+  return broadcast && (!best || broadcast.t < best.t) ? broadcast : best
+}
+
+/** 只对有官方独立放送依据的条目生成第二个档期。后续最多外推一季，不据此增加已播话数。 */
+function broadcasts(s: Show, lo: number, hi: number): Occurrence[] {
+  const run = s.airFix?.broadcast
+  if (!run || s.begin !== undefined || !s.periodDays) return []
+  const start = Date.parse(run.start)
+  const last = run.through ? Date.parse(run.through) : start + 90 * DAY_MS
+  const out: Occurrence[] = []
+  for (let t = start, ep = 1; t <= Math.min(hi, last); t += s.periodDays * DAY_MS, ep++) {
+    if (t >= lo && !interruption(s, t)) out.push({ t, ep, epEnd: ep, broadcast: true })
+  }
+  return out
 }
 
 /** [lo, hi] 时间窗内的所有放出,按时刻排序;同刻连续集合并为单条 */
 export function occurrencesBetween(s: Show, lo: number, hi: number): Occurrence[] {
   const p = planOf(s)
-  const raw: Occurrence[] = []
+  const raw = broadcasts(s, lo, hi)
   const [from, to] = p.range(lo, hi)
   for (let ep = from; ep <= to; ep++) {
     const t = p.time(ep)
@@ -256,7 +354,7 @@ export function occurrencesBetween(s: Show, lo: number, hi: number): Occurrence[
   const out: Occurrence[] = []
   for (const r of raw) {
     const last = out.at(-1)
-    if (last && last.t === r.t && r.ep === last.epEnd + 1) last.epEnd = r.ep
+    if (last && !last.broadcast && !r.broadcast && last.t === r.t && r.ep === last.epEnd + 1) last.epEnd = r.ep
     else out.push(r)
   }
   return out
@@ -265,6 +363,7 @@ export function occurrencesBetween(s: Show, lo: number, hi: number): Occurrence[
 /** 已完结:最后一集已播。不知道总集数的看完结日;都没有的不算完结。 */
 export function hasEnded(s: Show, now: number): boolean {
   const p = planOf(s)
+  if (s.airFix?.broadcast && broadcasts(s, now, Infinity).length) return false
   if (p.total) {
     let ep = p.total
     while (ep > 1 && !p.has(ep)) ep-- // 完结日比总集数先到

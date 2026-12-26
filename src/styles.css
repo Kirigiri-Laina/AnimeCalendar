@@ -2112,21 +2112,21 @@ button.m-title:hover, button.m-title[aria-expanded='true'] { background: var(--h
    粉色代表在看，橙色代表想看，灰色代表看过，紫色代表搁置。抛弃的番剧使用黑白封面和浅色文字。
    深粉只有一个含义:已播出、未观看。在看的底块代表已播出的全部话数,未观看的部分在右侧按比例加深;
    周、日、月课表同一套含义,集数算不准的长寿番整块一色。每种状态另有文字,不只靠颜色分辨 */
-:is(.wg-cell, .week-extra) .show-card.m-todo {
+:is(.wg-cell, .week-extra, .season-cards, .watch-group) .show-card.m-todo {
   --x0: calc(var(--cw) + var(--cg));
   background: linear-gradient(90deg, var(--p-on) calc(var(--x, var(--x0)) + var(--seen, 1) * (100% - var(--x, var(--x0)))), var(--p-due) 0);
 }
 .mg-entry.m-todo { background: var(--p-due); }
 .dt-row.m-todo { background: color-mix(in srgb, var(--p-on) 58%, var(--card)); }
-:is(.wg-cell, .week-extra) .show-card.m-next, .mg-entry.m-next { background: var(--p-on); }
+:is(.wg-cell, .week-extra, .season-cards, .watch-group) .show-card.m-next, .mg-entry.m-next { background: var(--p-on); }
 .dt-row.m-next { background: color-mix(in srgb, var(--p-on) 60%, var(--card)); }
-:is(.wg-cell, .week-extra) .show-card.m-seen, .mg-entry.m-seen { background: var(--p-on); }
+:is(.wg-cell, .week-extra, .season-cards, .watch-group) .show-card.m-seen, .mg-entry.m-seen { background: var(--p-on); }
 .dt-row.m-seen { background: var(--card); }
-:is(.wg-cell, .week-extra) .show-card.m-wish, .mg-entry.m-wish { background: var(--t-wish); }
+:is(.wg-cell, .week-extra, .season-cards, .watch-group) .show-card.m-wish, .mg-entry.m-wish { background: var(--t-wish); }
 .dt-row.m-wish { background: color-mix(in srgb, var(--t-wish) 60%, var(--card)); }
-:is(.wg-cell, .week-extra) .show-card.m-done, .mg-entry.m-done { background: var(--t-done); }
+:is(.wg-cell, .week-extra, .season-cards, .watch-group) .show-card.m-done, .mg-entry.m-done { background: var(--t-done); }
 .dt-row.m-done { background: var(--card); }
-:is(.wg-cell, .week-extra) .show-card.m-hold, .mg-entry.m-hold, .dt-row.m-hold {
+:is(.wg-cell, .week-extra, .season-cards, .watch-group) .show-card.m-hold, .mg-entry.m-hold, .dt-row.m-hold {
   background: color-mix(in srgb, var(--st-hold) 19%, var(--card));
 }
 .show-card.m-hold .info, .dt-row.m-hold > span { color: var(--text); }
@@ -2319,3 +2319,90 @@ button.m-title:hover, button.m-title[aria-expanded='true'] { background: var(--h
   .prefs-page .set-row .lbl { width: 100%; }
   .disk-usage { grid-template-columns: 1fr; }
 }
+
+/* 季视图使用独立的七列，列内的卡片按常规档位排列。 */
+.season-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: stretch;
+  border: 1px solid var(--edge);
+  border-radius: var(--frame);
+  background: var(--card);
+}
+.season-column { min-width: 0; }
+.season-column + .season-column { border-left: 1px solid var(--edge); }
+.season-grid h2 {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--card);
+  border-bottom: 1px solid var(--edge);
+}
+.season-grid h2 small, .watch-group summary span {
+  color: var(--text-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.season-cards { display: grid; gap: 5px; padding: 5px; }
+.season-cards .show-card, .watch-group .show-card { min-width: 0; padding: var(--cp); gap: var(--cg); opacity: 1; }
+.season-cards .cover, .watch-group .cover { width: var(--cw); height: var(--ch); border-radius: var(--cr); }
+.season-cards .title { font-size: var(--fs); line-height: var(--lh); -webkit-line-clamp: 3; max-height: calc(3 * var(--lh)); }
+.slot-time { display: block; font-size: 12px; color: var(--text-soft); line-height: 16px; font-variant-numeric: tabular-nums; }
+.season-unknown { grid-column: 1 / -1; border-top: 1px solid var(--edge); }
+.season-unknown .season-cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.season-unknown h2 { justify-content: flex-start; padding-left: 12px; }
+.watch-summary { display: flex; gap: 14px; color: var(--text); font-variant-numeric: tabular-nums; font-size: 14px; }
+.watch-summary span { color: var(--text-soft); }
+.watch-group { background: var(--card); margin: 14px 0; border: 1px solid var(--edge); border-radius: var(--frame); }
+.watch-group summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 12px 14px; }
+.watch-group summary span { margin-left: 6px; }
+.watch-group summary:hover, button.wg-dayhead:hover { color: var(--pink-strong); }
+.empty-range { padding: 28px 12px; text-align: center; font-size: 14px; color: var(--text-soft); }
+button.wg-dayhead { border-top: 0; border-right: 0; font-family: inherit; color: var(--text); }
+.nav-in .m-title, .nav-in .reset-slot, .site-header h1, .page-nav button { white-space: nowrap; }
+@container view (max-width: 945px) {
+  .season-cards { padding: 3px; }
+  .season-cards .show-card { gap: 4px; padding: 4px; }
+  .season-cards .cover { width: 26px; height: 37px; }
+  .season-cards .info, .season-cards .slot-time { font-size: 11px; line-height: 15px; }
+  .season-cards .title { font-size: 12px; line-height: 17px; }
+}
+@container view (max-width: 760px) {
+  .season-column .cover { display: none; }
+  .season-grid h2 { font-size: 12px; gap: 3px; flex-wrap: wrap; }
+}
+@container view (max-width: 600px) {
+  .season-column .info { display: none; }
+  .season-column .cover { display: block; width: 100%; height: auto; aspect-ratio: 5 / 7; }
+  .season-column .show-card { flex-direction: column; gap: 2px; padding: 2px; }
+  .season-column .body { width: 100%; text-align: center; }
+  .season-column .title { font-size: 11px; line-height: 14px; -webkit-line-clamp: 2; }
+  .season-column h2 { overflow-wrap: anywhere; }
+}
+@media (min-width: 721px) and (max-width: 1140px) {
+  .site-header .page-nav { margin-left: 0; }
+  .site-header .page-nav button { padding-inline: 7px; }
+  .site-header .searchbox { min-width: 68px; flex-shrink: 2; }
+  .site-header .search { min-width: 0; width: 100%; }
+  .site-header .season-sel { margin-left: 2px; padding-inline: 4px; }
+  .site-header { gap: 4px; }
+  .toolbar { gap: 4px; }
+  .toolbar .nav-in { margin-left: 0; }
+}
+@media (max-width: 720px) {
+  .watch-summary { gap: 8px; font-size: 12px; flex-wrap: wrap; }
+  .toolbar .seg button { padding-inline: 8px; }
+}
+
+.dt-t .air-proof { display: block; font-size: 11px; font-weight: 400; color: var(--text-soft); white-space: normal; }
+.episode-source { display: inline-block; margin: 6px 10px 0 0; font-size: 12px; }
+.finish-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; padding: 0 0 10px; color: var(--text-soft); }

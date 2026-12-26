@@ -221,6 +221,8 @@ def main() -> None:
 
         entry = entries.setdefault(key, {})
         air = entry.setdefault("air", {})
+        if air.get("verified"):
+            continue  # 已按官网指定频道核实，避免其他配信时段覆盖。
         old = air.get("epDates") or {}
         # 每集取历史与本窗的最早时刻(窗外先行记录不因窗内重播被顶掉),整链再洗一遍
         # —— 已写盘的旧脏数据也会在这里被清掉

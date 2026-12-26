@@ -12,6 +12,7 @@ export type RegionClass = 'jp' | 'cn' | 'other' | 'unknown'
 
 /** 筛选面板的选择,跨会话记住(筛选按钮的角标 + 清除筛选保证可发现/可撤销) */
 export interface FilterPrefs {
+  status: 'all' | WatchStatus
   cont: Continuity[]
   reg: RegionClass[]
   repMin: number
@@ -22,7 +23,7 @@ export interface FilterPrefs {
 const CONT_ALL: Continuity[] = ['new', 'carry', 'long']
 const REG_ALL: RegionClass[] = ['jp', 'cn', 'other', 'unknown']
 
-export const DEFAULT_FILTERS: FilterPrefs = { cont: CONT_ALL, reg: REG_ALL, repMin: 0, src: null, tag: null }
+export const DEFAULT_FILTERS: FilterPrefs = { status: 'all', cont: CONT_ALL, reg: REG_ALL, repMin: 0, src: null, tag: null }
 
 /** 载入校验:枚举值过滤 + 空选集回落全选,坏数据只会回到默认而不是白屏 */
 function sanitizeFilters(f: unknown): FilterPrefs {
@@ -32,6 +33,7 @@ function sanitizeFilters(f: unknown): FilterPrefs {
     return a.length ? a : [...all]
   }
   return {
+    status: isWatchStatus(o.status) ? o.status : 'all',
     cont: pick(o.cont, CONT_ALL),
     reg: pick(o.reg, REG_ALL),
     repMin: typeof o.repMin === 'number' && o.repMin > 0 ? o.repMin : 0,
@@ -60,7 +62,11 @@ export const DEFAULT_SETTINGS: Settings = {
   friends: [],
   panelOpen: true,
   panelWidth: 0,
-  defaultView: 'week',
+  startPage: 'mine',
+  lastPage: 'broadcast',
+  personalView: 'week',
+  broadcastView: 'season',
+  rememberFilters: true,
   publicUpdates: true,
   imageLimit: 256,
   syncStartup: true,
@@ -105,6 +111,8 @@ export function sanitizePersisted(p: any): Persisted {
   if ('lateNight' in old && !('lateNightCutoff' in old)) old.lateNightCutoff = old.lateNight ? 2 : 0
   // 380 是以前写进每个人设置里的默认宽度,不代表拖动过
   if (old.panelWidth === 380) old.panelWidth = 0
+  // 2.0 的默认视图只对原来的公共课表生效，保留原来的视图选择。
+  if (!('broadcastView' in old) && ['day', 'week', 'month'].includes(old.defaultView)) old.broadcastView = old.defaultView
   const settings: any = { ...DEFAULT_SETTINGS }
   for (const [k, dflt] of Object.entries(DEFAULT_SETTINGS)) {
     const v = old[k]
@@ -125,7 +133,7 @@ export function sanitizePersisted(p: any): Persisted {
       owner: typeof tr.owner === 'string' && tr.owner ? tr.owner : undefined,
     },
     overrides: mapOf<AirFix>(p?.overrides, (v) => typeof v === 'object' && v !== null),
-    filters: sanitizeFilters(p?.filters),
+    filters: settings.rememberFilters ? sanitizeFilters(p?.filters) : { ...DEFAULT_FILTERS },
   }
 }
 export const THEMES: [Settings['theme'], string][] = [
@@ -140,7 +148,10 @@ const CHOICES: Partial<Record<keyof Settings, unknown[]>> = {
   tzMode: ['local', 'jst'],
   lateNightCutoff: [0, 1, 2, 3, 4, 5, 6],
   weekStart: [1, 7],
-  defaultView: ['day', 'week', 'month'],
+  startPage: ['mine', 'broadcast', 'last'],
+  lastPage: ['mine', 'broadcast'],
+  personalView: ['day', 'week', 'month', 'season'],
+  broadcastView: ['day', 'week', 'month', 'season'],
   syncInterval: [0, 5, 15, 30, 60],
   exitSync: ['off', 'auto', 'required'],
   imageLimit: [0, 64, 128, 256, 512, 1024],

@@ -4,7 +4,7 @@ import SyncIndicator from './components/SyncIndicator'
 import { checkPublicData } from './lib/publicData'
 import { getDisk } from './lib/persistence'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
-import type { AirFix, FriendsMap, Settings, Show } from './types'
+import type { AirFix, FriendsMap, Scope, Settings, Show, View } from './types'
 import { fetchCalendar, fillSubjects, type CalItem, type SubjectInfo } from './lib/api'
 import { cachedLibrary, verifyToken } from './lib/bgm'
 import { SyncEngine } from './lib/sync'
@@ -19,19 +19,22 @@ import Icon from './components/Icon'
 import Notice from './components/Notice'
 import PageNav, { type NavKey } from './components/PageNav'
 import { fetchBangumiData } from './lib/bangumiData'
-import { airDateJst, buildShows, buildUpcoming, fetchEnhance, NO_ENHANCE, withOverride, type Upcoming } from './lib/merge'
-import { daysToNext, seasonLineup, type SeasonSource } from './lib/discuss'
+import { buildShows, buildUpcoming, fetchEnhance, NO_ENHANCE, withOverride, type Upcoming } from './lib/merge'
+import type { SeasonSource } from './lib/discuss'
+import { buildTimeline, readHistory, watchingShows, type HistoryData } from './lib/timeline'
+import { moveDay, periodFor, quarter, quarterCursor, scopeView, startScope, type Day } from './lib/period'
+import { candidates, quarterIndex, roster, statusCounts } from './lib/roster'
 import { continuity, isTracked, type Continuity } from './lib/progress'
-import { epTime, hasEnded } from './lib/schedule'
 import { weightedScore } from './lib/score'
-import { airDay, currentSeason, seasonStartInstant } from './lib/time'
-import { fetchSeasonList, fetchSeasonPack, fmtSeason, fmtSeasonShort, seasonMonthOf, seasonStartOf } from './lib/seasons'
+import { addDays, airDay, currentSeason, dayNumber } from './lib/time'
+import { fmtSeason, fmtSeasonShort, seasonStartOf } from './lib/seasons'
 import { buildIcs, downloadIcs } from './lib/ics'
 import { DEFAULT_FILTERS, LocalStore, type FilterPrefs, type RegionClass } from './lib/store'
 import WeekView from './components/WeekView'
-import WeekNav from './components/WeekNav'
-import MonthNav from './components/MonthNav'
-import MonthView, { type MonthCursor } from './components/MonthView'
+import PeriodNav from './components/PeriodNav'
+import SeasonView from './components/SeasonView'
+import WatchingGroups from './components/WatchingGroups'
+import MonthView from './components/MonthView'
 import DetailModal from './components/DetailModal'
 import SidePanel, { MiniCal } from './components/SidePanel'
 import KeepPlace from './components/KeepPlace'
@@ -61,19 +64,17 @@ function useMedia(query: string): boolean {
 
 const NO_SHOWS: Show[] = []
 
-type View = 'day' | 'week' | 'month'
-type Filter = 'all' | 'mine' | WatchStatus
+type Filter = 'all' | WatchStatus
 
 const FILTERS: { k: Filter; label: string }[] = [
   { k: 'all', label: '全部' },
-  { k: 'mine', label: '我的课表' },
   ...COLLECTION_STATES,
 ]
 
 const CONT_OPTS: { k: Continuity; label: string; title: string }[] = [
   { k: 'new', label: '本季新番', title: '本季开播' },
-  { k: 'carry', label: '上季续播', title: '上季开播，本季继续播出，本季开始前已播出不超过 20 话' },
-  { k: 'long', label: '长期放送', title: '本季开始前已播出超过 20 话' },
+  { k: 'carry', label: '跨季续播', title: '此前开播，本季继续放送或恢复放送' },
+  { k: 'long', label: '长期放送', title: '连续放送进入第三季或更久' },
 ]
 
 /** Show.region → 筛选类:实锤日本 / 中国 / 其他海外 / 拿不准 */
@@ -134,37 +135,48 @@ export default function App() {
   const [dataTry, setDataTry] = useState(0) // 加一 = 重新读取课表数据
   const [reloading, setReloading] = useState(false)
   const packed = useRef(new Set<number>()) // 每日数据包里收过的条目:它没写的封面、集数,bgm 上当天也没有
-  const [seasonSel, setSeasonSel] = useState<string>('live') // 'live' 或归档季 YYYYMM
   const [seasonList, setSeasonList] = useState<string[]>([])
-  const [packs, setPacks] = useState<Record<string, Show[]>>({})
-  // 手机上七列课表只能看个大概,先给"今天"
-  const [view, setView] = useState<View>(() => (window.matchMedia(PHONE).matches ? 'day' : settings.defaultView))
-  const [filter, setFilter] = useState<Filter>('all')
+  const [historyData, setHistoryData] = useState<HistoryData | null>(null)
+  const [engine] = useState(() => new SyncEngine(local))
+  const sync = useSyncExternalStore(engine.subscribe, engine.get)
+  const account = sync.account
+  const [scope, setScope] = useState<Scope>(() => startScope(settings, !!account))
+  const [view, setView] = useState<View>(() => scopeView(scope, settings))
+  const personal = scope === 'mine' && !!account
+  const filter = filters.status
+  const setFilter = (status: Filter) => patchFilters({ status })
+  const [cursor, setCursor] = useState<Day | null>(null) // 空值跟随今天；手动翻页后固定到所选日期。
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false) // 手机上搜索框平时收起
   // 筛选面板(搜索框左侧):范围多选 / 产地 / 口碑加权分下限 / 来源 / 题材,选择持久化
   const [advOpen, setAdvOpen] = useState(false)
   const { cont: contSel, reg: regSel, repMin, src: srcSel, tag: tagSel } = filters
   const [openId, setOpenId] = useState<number | null>(null)
-  // 翻页位置提升到 App:工具条、月历、月课表和键盘都要改它
-  const [weekCursor, setWeekCursor] = useState(0) // 相对本周
-  const [selDay, setSelDay] = useState<number | null>(null) // 日课表看这周第几天,null = 今天
-  const [monthCursor, setMonthCursor] = useState<MonthCursor | null>(null) // null = 默认月
   const [showSettings, setShowSettings] = useState<boolean | 'account' | 'sync' | 'storage'>(false)
   const [jump, setJump] = useState<{ id: number; from: number; to: number; owner?: string } | null>(null)
   const [showAbout, setShowAbout] = useState(false)
   // 顶层页面:课表 / 统计(#stats),浏览器后退可回课表
   const [page, setPage] = useState<Page>(() => pageOfHash())
-  // 下季新番(收录够多才有,见 merge.ts buildUpcoming):作为季度选择里的"下季"一项走周表
+  // 下季首播资料只用于补齐时间轴，浏览范围始终由日期决定。
   const [nextUp, setNextUp] = useState<Upcoming | null>(null)
-  const [seasonSrc, setSeasonSrc] = useState<SeasonSource | null>(null) // 讨论会自己选季度(lib/discuss.ts)
+  const [seasonSrc, setSeasonSrc] = useState<SeasonSource | null>(null)
   const pageRef = useRef(page)
   const [friendsMap, setFriendsMap] = useState<FriendsMap>(new Map())
   const [friendErrors, setFriendErrors] = useState<Record<string, FriendError['kind']>>({})
   const [now, setNow] = useState(() => Date.now())
-  const [engine] = useState(() => new SyncEngine(local))
-  const sync = useSyncExternalStore(engine.subscribe, engine.get)
-  const account = sync.account
+  const previousUser = useRef(account?.username)
+  const loginToMine = useRef(false)
+  useEffect(() => {
+    if (previousUser.current === account?.username) return
+    previousUser.current = account?.username
+    const next = account && loginToMine.current ? 'mine' : startScope(settings, !!account)
+    loginToMine.current = false
+    setOpenId(null)
+    setScope(next)
+    setView(scopeView(next, settings))
+    setQuery('')
+    setAdvOpen(false)
+  }, [account?.username, settings])
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme)
     document.documentElement.lang = settings.lang
@@ -186,7 +198,7 @@ export default function App() {
     }
   }, [settings.theme])
 
-  // ── 页面切换(#stats / #preview):进入子页 pushState,浏览器后退回课表 ──
+  // ── 页面切换(#stats):进入子页 pushState,浏览器后退回课表 ──
   const gotoPage = useCallback((p: Page) => {
     if (p === pageRef.current) return
     pageRef.current = p
@@ -225,13 +237,8 @@ export default function App() {
     return () => clearInterval(id)
   }, [])
 
-  const wantPack = useRef(new Set<string>())
   const refreshPublic = useCallback(async (manual = true, rebuild = false) => {
     const changed = await checkPublicData(rebuild)
-    if (changed) {
-      wantPack.current = new Set()
-      setPacks({})
-    }
     if (changed || manual) {
       setErrors({})
       setDataTry((n) => n + 1)
@@ -250,7 +257,7 @@ export default function App() {
     }
   }, [refreshPublic, settings.publicUpdates])
 
-  const season = currentSeason(now)
+  const sourceSeason = currentSeason(now).yyyymm
   // 先用随站点发布的放送表快照出图,实时的到了再换上:首屏不等 bgm,bgm 接口挂了课表也照常。
   useEffect(() => {
     let alive = true
@@ -292,31 +299,19 @@ export default function App() {
         }
       }
     })()
-    fetchSeasonList().then((list) => alive && setSeasonList(list))
+    readHistory().then((data) => {
+      if (!alive) return
+      setHistoryData(data)
+      setSeasonList(data.seasons)
+    }).catch((err) => {
+      if (!alive) return
+      setErrors((x) => ({ ...x, history: err }))
+      setHistoryData({ packs: {}, seasons: [], timeline: {}, failed: ['index'] })
+    })
     return () => {
       alive = false
     }
-  }, [dataTry, season.yyyymm])
-
-  // ── 归档季数据包(静态文件,按需加载) ────────────────────────────
-  const loadPack = useCallback((season: string) => {
-    if (wantPack.current.has(season)) return
-    const requests = wantPack.current
-    requests.add(season)
-    setErrors(({ [season]: _, ...rest }) => rest)
-    fetchSeasonPack(season)
-      .then((list) => {
-        if (requests === wantPack.current) setPacks((p) => ({ ...p, [season]: list }))
-      })
-      .catch((e) => {
-        if (requests !== wantPack.current) return
-        requests.delete(season)
-        setErrors((x) => ({ ...x, [season]: e }))
-      })
-  }, [])
-  useEffect(() => {
-    if (seasonSel !== 'live' && seasonSel !== nextUp?.season) loadPack(seasonSel)
-  }, [seasonSel, nextUp?.season, loadPack, dataTry])
+  }, [dataTry, sourceSeason])
 
   // ── 背景补全:每日数据包里没收的(当天刚上放送表、数据包缺失),懒拉 bgm 条目 ──
   // 收了但缺集数的不问:打包时刚问过,bgm 上也没有。集数只替在追的问。
@@ -355,10 +350,6 @@ export default function App() {
     setNextUp((prev) => {
       const shows = prev && fill(prev.shows)
       return shows && shows !== prev.shows ? { ...prev, shows } : prev
-    })
-    setPacks((prev) => {
-      const next = Object.entries(prev).map(([k, list]) => [k, fill(list)] as const)
-      return next.some(([k, list]) => list !== prev[k]) ? Object.fromEntries(next) : prev
     })
   }, [])
 
@@ -400,65 +391,40 @@ export default function App() {
     }
   }, [settings.friends])
 
-  // ── 当季实时 / 归档数据包二选一,再叠加本机放送校正 ─────────────
-  // 页面开着跨过季度线:下季变成当季,前瞻收起,停在那一季的切回当季
-  const upcoming = nextUp && nextUp.season > season.yyyymm ? nextUp : null
-  const previewShows = upcoming?.shows ?? NO_SHOWS
-  const alreadyAired = previewShows.filter((s) => {
-    const at = epTime(s, 1) ?? s.begin
-    return at ? at <= now : !!s.firstAirDate && s.firstAirDate < airDateJst(now)
-  }).length
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (seasonSel === season.yyyymm) setSeasonSel('live')
-  }, [seasonSel, season.yyyymm])
-  // 下季前瞻:选中的是下季 → 数据来自 upcoming,不是归档包也不是实时 calendar
-  const upcomingSel = !!upcoming && seasonSel === upcoming.season
-  const archive = seasonSel !== 'live' && !upcomingSel
-  const seasonStart = seasonSel !== 'live' ? seasonStartOf(seasonSel) : seasonStartInstant(now)
-  // 和讨论会用同一份名单:按正式放送日期算,两处的天数一致
-  const premiereIn = useMemo(
-    () => (upcomingSel && seasonSrc ? daysToNext(seasonLineup(seasonSrc, seasonSel)?.shows ?? [], settings, now) : null),
-    [upcomingSel, seasonSrc, seasonSel, settings, now],
-  )
-  const baseShows = upcomingSel ? previewShows : archive ? (packs[seasonSel] ?? null) : shows
-
-  // 下季新番里每日数据包还没带上封面 / 想看人数的,进到那一季才逐条懒拉(7 天缓存)
-  const enrichedUp = useRef(new Set<number>())
-  useEffect(() => {
-    if (!upcomingSel) return
-    const targets = previewShows.filter((s) => (!s.image || s.wish === undefined) && !packed.current.has(s.id) && !enrichedUp.current.has(s.id))
-    if (targets.length === 0) return
-    let alive = true
-    fillSubjects(targets, () => alive, applySubjectInfo, enrichedUp.current)
-    return () => {
-      alive = false
+  const today = airDay(now, settings)
+  const anchor = cursor ?? today
+  const period = useMemo(() => periodFor(anchor, view, settings), [anchor.y, anchor.mo, anchor.d, view, settings])
+  const current = periodFor(today, view, settings)
+  const seasonSel = period.season
+  const seasonStart = seasonStartOf(seasonSel)
+  const archive = seasonSel < current.season
+  const nextKey = quarter(moveDay(today, 'season', 1))
+  const todayIdx = (today.wd - settings.weekStart + 7) % 7
+  const selDay = dayNumber(period.day) - dayNumber(period.week)
+  const weekCursor = (dayNumber(period.week) - dayNumber(today) + todayIdx) / 7
+  const allShows = useMemo(() => {
+    if (!historyData || !shows || !seasonSrc) return null
+    const map = buildTimeline(historyData, shows, nextUp, seasonSrc.bd, seasonSrc.enh, Date.now())
+    for (const [key, fix] of Object.entries(overrides)) {
+      const show = map.get(+key)
+      if (show) map.set(+key, withOverride(show, fix))
     }
-  }, [upcomingSel, previewShows.length, applySubjectInfo])
-
-  const effShows = useMemo(
-    () => (baseShows ? baseShows.map((s) => withOverride(s, overrides[s.id])) : null),
-    [baseShows, overrides],
-  )
-
-  // 换季后上两季没看完的,从归档包补进补番清单:不然季度一翻,欠的集就看不见了
-  const owedElsewhere = useMemo(() => {
-    if (!shows) return false
-    const here = new Set(shows.map((s) => s.id))
-    return Object.keys(tracking.status).some((id) => tracking.status[Number(id)] === 'watching' && !here.has(Number(id)))
-  }, [shows, tracking.status])
-  const recent = useMemo(() => seasonList.filter((s) => s < season.yyyymm).sort().slice(-2).reverse(), [seasonList, season.yyyymm])
-  useEffect(() => {
-    if (seasonSel === 'live' && owedElsewhere) recent.forEach(loadPack)
-  }, [seasonSel, owedElsewhere, recent, loadPack])
-  const carried = useMemo(() => {
-    if (seasonSel !== 'live' || !shows) return NO_SHOWS
-    const seen = new Set(shows.map((s) => s.id))
-    return recent
-      .flatMap((k) => packs[k] ?? [])
-      .filter((s) => tracking.status[s.id] === 'watching' && !seen.has(s.id) && seen.add(s.id))
-      .map((s) => withOverride(s, overrides[s.id]))
-  }, [seasonSel, shows, recent, packs, tracking.status, overrides])
+    return map
+  }, [shows, historyData, nextUp, seasonSrc, overrides])
+  const index = useMemo(() => allShows && quarterIndex(allShows.values()), [allShows])
+  const menuSeasons = useMemo(() => [...new Set([
+    ...seasonList, current.season, nextKey, seasonSel, ...[...(index?.keys() ?? [])].filter((key) => key < '201401'),
+  ])].sort().reverse(), [seasonList, seasonSel, current.season, nextKey, index])
+  const otherSeasons = menuSeasons.filter((key) => key !== current.season && key !== nextKey)
+  const library = useMemo(() => account ? cachedLibrary(account.username)?.items ?? [] : [],
+    [account?.username, sync.at, tracking.owner])
+  const watching = useMemo(() => account && allShows ? watchingShows(allShows, tracking, library, overrides) : NO_SHOWS,
+    [account?.username, allShows, tracking.status, library, overrides])
+  const selected = useMemo(() => {
+    if (!index) return null
+    return roster(personal ? watching : candidates(index, period), period, settings, now, personal)
+  }, [index, personal, watching, period, settings, now])
+  const effShows = selected ? (personal ? watching : selected.main) : null
 
   const setOverride = useCallback((id: number, fix: AirFix | null) => {
     const overrides = { ...local.get().overrides }
@@ -472,28 +438,40 @@ export default function App() {
   const hasRegions = useMemo(() => !!effShows?.some((s) => s.region !== 'unknown'), [effShows])
 
   // ── 过滤 ───────────────────────────────────────────────────────
-  const visibleShows = useMemo(() => {
+  const matches = useMemo(() => {
     if (!effShows) return []
     const q = query.trim().toLowerCase()
     return effShows.filter((s) => {
-      const st = tracking.status[s.id]
-      if (filter === 'mine' && !isTracked(tracking, s.id)) return false
-      if (filter !== 'mine' && filter !== 'all' && st !== filter) return false
-      if (!contSel.includes(continuity(s, seasonStart))) return false
-      if (hasRegions && !regSel.includes(regionClass(s.region))) return false
-      if (repMin > 0) {
-        const w = weightedScore(s.score, s.ratingTotal)
-        if (w === undefined || w < repMin) return false
+      if (!personal) {
+        if (filter !== 'all' && tracking.status[s.id] !== filter) return false
+        if (!contSel.includes(continuity(s, seasonStart))) return false
+        if (hasRegions && !regSel.includes(regionClass(s.region))) return false
+        if (repMin > 0) {
+          const w = weightedScore(s.score, s.ratingTotal)
+          if (w === undefined || w < repMin) return false
+        }
+        if (srcSel && s.sourceType !== srcSel) return false
+        if (tagSel && !(s.tags ?? []).includes(tagSel)) return false
       }
-      if (srcSel && s.sourceType !== srcSel) return false
-      if (tagSel && !(s.tags ?? []).includes(tagSel)) return false
       if (q) {
         const hay = `${s.nameCn} ${s.nameJp} ${s.nameHant ?? ''} ${s.nameEn ?? ''} ${(s.tags ?? []).join(' ')}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
     })
-  }, [effShows, hasRegions, filter, query, tracking.status, seasonStart, contSel, regSel, repMin, srcSel, tagSel])
+  }, [effShows, personal, hasRegions, filter, query, tracking.status, seasonStart, contSel, regSel, repMin, srcSel, tagSel])
+
+  const filtered = useMemo(() => {
+    if (!personal || !selected) return { main: matches, groups: undefined }
+    if (!query.trim()) return selected
+    const ids = new Set(matches.map((s) => s.id))
+    const keep = (s: Show) => ids.has(s.id)
+    const { off, ended, future, unknown } = selected.groups
+    return { main: selected.main.filter(keep), groups: {
+      off: off.filter(keep), ended: ended.filter(keep), future: future.filter(keep), unknown: unknown.filter(keep),
+    } }
+  }, [matches, personal, selected, query])
+  const visibleShows = filtered.main
 
   // 筛选面板的 facet 统计(基于未过滤全集,数量不随选择跳动)
   const facets = useMemo(() => {
@@ -524,35 +502,23 @@ export default function App() {
   // 点击面板外关闭
   useClickOutside(advOpen, (el) => !!el.closest('.adv-wrap'), () => setAdvOpen(false))
 
-  const stats = useMemo(() => {
-    if (!effShows) return null
-    // 只统计当前所选季度。账号同步到的其他季度收藏不计入筛选数量。
-    const counts: Record<WatchStatus, number> = { wish: 0, done: 0, watching: 0, hold: 0, dropped: 0 }
-    for (const show of effShows) {
-      const st = tracking.status[show.id]
-      if (st) counts[st]++
-    }
-    // "本季在播"不算还没开播的(排期数据提前一百天就收录下季)和已经播完的
-    const airing = (s: Show) => (!s.begin || s.begin <= now) && !hasEnded(s, now)
-    const total = archive || upcomingSel ? effShows.length : effShows.filter(airing).length
-    return { all: total, mine: counts.wish + counts.watching, ...counts }
-  }, [effShows, tracking, now, archive, upcomingSel])
-
-  // 导出的是「我在追的」,和正在看哪一季无关:当季加下季
+  const stats = useMemo(() => statusCounts(selected?.main ?? [], tracking), [selected, tracking.status])
+  const tracked = useMemo(() => [...(allShows?.values() ?? [])].filter((s) => isTracked(tracking, s.id)),
+    [allShows, tracking.status])
   const exportIcs = useCallback(() => {
-    const ids = new Set<number>()
-    const mine = [...(shows ?? []), ...previewShows].filter((s) => isTracked(tracking, s.id) && !ids.has(s.id) && ids.add(s.id))
-    const ics = buildIcs(mine.map((s) => withOverride(s, overrides[s.id])), tracking, Date.now())
+    const ics = buildIcs(tracked, tracking, Date.now())
     if (ics.includes('BEGIN:VEVENT')) downloadIcs(ics)
     else window.alert(t('暂无可导出的放送。日历仅包含在看和想看番剧的后续更新。'))
-  }, [shows, previewShows, overrides, tracking])
+  }, [tracked, tracking])
 
   const wide = useMedia(WIDE)
   const phone = useMedia(PHONE)
   const compactFilters = useMedia(settings.lang === 'en' ? '(max-width: 1439px)' : '(max-width: 1199px)')
-  const openShow = openId !== null ? ([...(effShows ?? []), ...carried].find((s) => s.id === openId) ?? null) : null
-  const effView: View = view === 'day' && (archive || upcomingSel) ? 'week' : view // 归档季和前瞻没有日课表
-  const tableView = effView === 'month' ? 'month' : 'week' // 日、周是同一张课表的两种排法,互换时保留滚动区
+  const openShow = openId === null ? null : personal ?
+    watching.find((show) => show.id === openId) ?? null : allShows?.get(openId) ?? null
+  useEffect(() => {
+    if (personal && openId !== null && tracking.status[openId] !== 'watching') setOpenId(null)
+  }, [personal, tracking.status, openId])
 
   // 点卡片打开详情;侧栏收起时自动展开
   const openDetail = useCallback(
@@ -563,25 +529,21 @@ export default function App() {
     },
     [wide, settings.panelOpen],
   )
-  const todayWd = airDay(now, settings).wd
-  const todayIdx = settings.weekStart === 1 ? todayWd - 1 : todayWd % 7
-  const jumpToDay = useCallback(
-    (offset: number) =>
-      withViewTransition(() => {
-        const i = todayIdx + offset
-        setWeekCursor(Math.floor(i / 7))
-        setSelDay(((i % 7) + 7) % 7)
-        setView('day')
-        requestAnimationFrame(() => document.querySelector('.view-area')?.scrollTo(0, 0))
-      }),
-    [todayIdx],
-  )
-
-  // 视图/翻页/换季一律走交叉淡化(不支持时瞬时切换)
-  const changeView = useCallback((v: View) => withViewTransition(() => setView(v)), [])
+  const jumpToDay = (offset: number) => withViewTransition(() => {
+    setCursor(offset ? addDays(today, offset) : null)
+    setView('day')
+  })
+  const selectQuarter = (key: string) => withViewTransition(() => {
+    setCursor(quarterCursor(key, current.season))
+    setOpenId(null)
+  })
+  const changeView = (next: View) => withViewTransition(() => setView(next))
   const changeFilter = (f: Filter) => f !== filter && withViewTransition(() => setFilter(f), 'table')
-  const pageWeek = useCallback((o: number) => withViewTransition(() => setWeekCursor(o)), [])
-  const pageMonthTo = useCallback((c: MonthCursor | null) => withViewTransition(() => setMonthCursor(c)), [])
+  const turn = (delta: number) => withViewTransition(() => {
+    setCursor((old) => moveDay(old ?? today, view, delta))
+    setOpenId(null)
+  })
+  const resetPeriod = () => withViewTransition(() => { setCursor(null); setOpenId(null) })
 
   // 点详情页的题材标签 → 落到筛选面板的题材项(精确匹配,筛选按钮亮起计数)
   const searchTag = useCallback(
@@ -592,57 +554,21 @@ export default function App() {
     [wide],
   )
 
-  // 滚动区是各页共用的,换页/换视图/换季从头看起(本周课表随后自己滚到"现在")
   useLayoutEffect(() => {
     document.querySelector('.view-area')?.scrollTo(0, 0)
-  }, [page, tableView, seasonSel])
+  }, [page, scope, view, period.lo])
 
-  // 换季时游标复位
-  useEffect(() => {
-    setWeekCursor(0)
-    setMonthCursor(null)
-  }, [seasonSel])
-
-  const defaultMonth: MonthCursor = useMemo(() => {
-    if (archive || upcomingSel) return seasonMonthOf(seasonSel)
-    const { y, mo } = airDay(now, settings) // 1 日凌晨还算上个月最后一天,和月课表标的"今天"一致
-    return { y, mo }
-  }, [archive, upcomingSel, seasonSel, now, settings])
-  const effMonthCursor = monthCursor ?? defaultMonth
-
-  // 键盘快捷键:←/→ 翻页,Home 回到今天/本周/本月,D/W/M 切视图
   useKeys((e) => {
     if (page !== 'timetable') return
-    const pageMonth = (d: number) => {
-      const idx = effMonthCursor.y * 12 + (effMonthCursor.mo - 1) + d
-      pageMonthTo({ y: Math.floor(idx / 12), mo: (idx % 12) + 1 })
-    }
-    switch (e.key) {
-      case 'ArrowLeft':
-      case 'ArrowRight': {
-        const d = e.key === 'ArrowLeft' ? -1 : 1
-        if (effView === 'month') pageMonth(d)
-        else withViewTransition(() => setWeekCursor((c) => c + d))
-        break
-      }
-      case 'Home':
-        if (effView === 'month') pageMonthTo(null)
-        else pageWeek(0)
-        break
-      case 'd':
-      case 'D':
-        if (!archive && !upcomingSel) changeView('day')
-        break
-      case 'w':
-      case 'W':
-        changeView('week')
-        break
-      case 'm':
-      case 'M':
-        changeView('month')
-        break
-      default:
-        return
+    switch (e.key.toLowerCase()) {
+      case 'arrowleft': turn(-1); break
+      case 'arrowright': turn(1); break
+      case 'home': resetPeriod(); break
+      case 'd': changeView('day'); break
+      case 'w': changeView('week'); break
+      case 'm': changeView('month'); break
+      case 's': changeView('season'); break
+      default: return
     }
     e.preventDefault()
     return true
@@ -650,19 +576,10 @@ export default function App() {
 
   // 侧栏收起时点开番剧,临时展开;关闭详情后收回
   const panelOn = wide && (settings.panelOpen || openShow !== null)
-  const viewProps = { tracking, settings, now, seasonStart, archive, friendsMap, onOpen: openDetail }
-
-  const loadError = errors[seasonSel]
-  findShow.current = (id) => {
-    for (const list of [shows, nextUp?.shows, ...Object.values(packs)]) {
-      const s = list?.find((x) => x.id === id)
-      if (s) return withOverride(s, overrides[id])
-    }
-  }
-  const libraryNames = useMemo(() => {
-    const lib = showSettings && account ? cachedLibrary(account.username) : null
-    return new Map(lib?.items.map((item) => [item.id, item.nameCn || item.name]))
-  }, [showSettings, account, sync.at])
+  const viewProps = { tracking, settings, now, seasonStart, friendsMap, onOpen: openDetail, openId: wide ? openId : null }
+  const loadError = errors.live
+  findShow.current = (id) => allShows?.get(id) ?? watching.find((s) => s.id === id)
+  const libraryNames = useMemo(() => new Map(library.map((item) => [item.id, item.nameCn || item.name])), [library])
   const nameOf = (id: number) => {
     const s = findShow.current(id)
     return s ? displayName(s) : libraryNames.get(id) || `#${id}`
@@ -678,16 +595,29 @@ export default function App() {
   // 课表上方的提示
   const failedCount = account && !account.invalid ? sync.failed.length : 0
   const conflictCount = account ? sync.conflicts.length : 0
-  const enhanceMissing = page === 'timetable' && noEnhance && !archive
-  const allHidden = page === 'timetable' && !!effShows?.length && visibleShows.length === 0
+  const enhanceMissing = page === 'timetable' && (noEnhance || !!historyData?.failed.length)
+  const partial = page === 'timetable' && (seasonSel < '201401' || seasonSel > nextKey)
+  const allHidden = page === 'timetable' && !!effShows?.length && matches.length === 0
 
-  const navItems: NavKey[] = ['timetable', ...(upcoming ? (['preview'] as const) : []), 'stats']
-  const navCurrent: NavKey = page === 'timetable' ? (upcomingSel ? 'preview' : 'timetable') : page
+  const navItems: NavKey[] = ['mine', 'broadcast', 'stats']
+  const navCurrent: NavKey = page === 'timetable' ? scope : 'stats'
   const goNav = (k: NavKey) => {
     if (k === 'stats') return gotoPage(k)
+    if (k === 'mine' && !account) {
+      loginToMine.current = true
+      setShowSettings('account')
+      return
+    }
     gotoPage('timetable')
-    if (k === 'preview' && upcoming) withViewTransition(() => setSeasonSel(upcoming.season))
-    else if (upcomingSel) withViewTransition(() => setSeasonSel('live'))
+    if (scope === k) return
+    withViewTransition(() => {
+      setScope(k)
+      setView(scopeView(k, settings))
+      setQuery('')
+      setOpenId(null)
+      setAdvOpen(false)
+      patchSettings({ lastPage: k })
+    })
   }
 
   const tzSeg = (
@@ -707,6 +637,7 @@ export default function App() {
     action(...args)
   }
   const detailProps = {
+    period,
     tracking,
     settings,
     now,
@@ -724,7 +655,7 @@ export default function App() {
     stored: local.saved,
     onSetOverride: setOverride,
     onSubjectInfo: applySubjectInfo,
-    onTag: searchTag,
+    onTag: personal ? undefined : searchTag,
   }
 
   return (
@@ -737,17 +668,17 @@ export default function App() {
             title={t('切换季度')}
             inline
             value={seasonSel}
-            onChange={(v) => withViewTransition(() => setSeasonSel(v))}
+            reselect
+            onChange={(key) => { gotoPage('timetable'); selectQuarter(key) }}
             groups={[
               {
                 options: [
-                  { value: 'live', label: `${season.label}${t('（当季）')}` },
-                  ...(upcoming ? [{ value: upcoming.season, label: `${fmtSeason(upcoming.season)}${t('（下季）')}` }] : []),
+                  { value: current.season, label: `${fmtSeason(current.season)}${t('（当季）')}` },
+                  { value: nextKey, label: `${fmtSeason(nextKey)}${t('（下季）')}` },
                 ],
               },
               ...Object.entries(
-                seasonList
-                  .filter((s) => s !== season.yyyymm)
+                otherSeasons
                   .reduce<Record<string, string[]>>((acc, s) => {
                     ;(acc[s.slice(0, 4)] ??= []).push(s)
                     return acc
@@ -763,9 +694,6 @@ export default function App() {
         </h1>
         <PageNav items={navItems} current={navCurrent} onGo={goNav} />
         <span className="spacer" />
-        {upcomingSel && page === 'timetable' && alreadyAired > 0 && (
-          <span className="desktop-count">{t('已开播 {a} 部 · 尚未开播 {b} 部', { a: alreadyAired, b: previewShows.length - alreadyAired })}</span>
-        )}
         {!phone && page === 'timetable' && (
           <label className="searchbox">
             <Icon name="search" />
@@ -788,13 +716,13 @@ export default function App() {
               ['day', '日'],
               ['week', '周'],
               ['month', '月'],
+              ['season', '季'],
             ] as [View, string][]
           ).map(([k, label]) => (
             <button
               key={k}
-              className={effView === k ? 'on' : ''}
-              disabled={(archive || upcomingSel) && k === 'day'}
-              title={(archive || upcomingSel) && k === 'day' ? t('日视图仅支持当季') : undefined}
+              className={view === k ? 'on' : ''}
+              aria-pressed={view === k}
               onClick={() => changeView(k)}
             >
               {t(label)}
@@ -803,32 +731,27 @@ export default function App() {
         </span>
 
         <span className="period-nav">
-          {!effShows ? null : effView === 'month' ? (
-            <MonthNav cursor={effMonthCursor} resetTo={defaultMonth} archive={archive || upcomingSel} onCursor={pageMonthTo} />
-          ) : archive || upcomingSel ? null : (
-            <WeekNav
-              settings={settings}
-              now={now}
-              weekOffset={weekCursor}
-              onWeekOffset={pageWeek}
-              calendar={(close) => (
-                <MiniCal
-                  shows={effShows}
-                  tracking={tracking}
-                  settings={settings}
-                  now={now}
-                  selected={effView === 'day' ? weekCursor * 7 + (selDay ?? todayIdx) - todayIdx : undefined}
-                  onJumpDay={(o) => {
-                    close()
-                    jumpToDay(o)
-                  }}
-                />
-              )}
-            />
-          )}
+          <PeriodNav key={view} period={period} current={current} onPage={turn} onToday={resetPeriod}
+            calendar={(close) => (
+              <MiniCal
+                shows={personal ? watching : tracked}
+                tracking={tracking}
+                settings={settings}
+                now={now}
+                selected={dayNumber(anchor) - dayNumber(today)}
+                onJumpDay={(offset) => { close(); jumpToDay(offset) }}
+              />
+            )}
+          />
         </span>
-        {premiereIn ? <span className="to-go">{t('距开播 {n} 天', { n: premiereIn })}</span> : null}
         <span className="spacer" style={{ flex: 1 }} />
+        {personal ? (
+          <span className="watch-summary">
+            {t('在看 {n} 部', { n: watching.length })}
+            <span>{t('有放送 {n} 部', { n: visibleShows.length })}</span>
+            {query.trim() && <span>{t('匹配 {n} 部', { n: matches.length })}</span>}
+          </span>
+        ) : <>
         {compactFilters ? (
           <Dropdown
             align="right"
@@ -836,13 +759,13 @@ export default function App() {
             title={t('显示范围')}
             value={filter}
             onChange={(v) => changeFilter(v as Filter)}
-            groups={[{ options: FILTERS.map((f) => ({ value: f.k, label: stats && !phone ? `${t(f.label)} · ${stats[f.k]}` : t(f.label) })) }]}
+            groups={[{ options: FILTERS.map((f) => ({ value: f.k, label: stats ? `${t(f.label)} · ${stats[f.k]}` : t(f.label) })) }]}
           />
         ) : (
           <span className="seg who">
             {FILTERS.map((f) => (
               <button key={f.k} className={filter === f.k ? (f.k === 'all' ? 'on' : 'on sel') : ''} onClick={() => changeFilter(f.k)}>
-                {f.k !== 'all' && f.k !== 'mine' ? <b className={`sw ${f.k}`} /> : null}
+                {f.k !== 'all' ? <b className={`sw ${f.k}`} /> : null}
                 {t(f.label)}
                 {stats ? <i>{stats[f.k]}</i> : null}
               </button>
@@ -922,6 +845,7 @@ export default function App() {
           )}
         </span>
 
+        </>}
         {phone && (
           <button className={`chip${searchOpen || query ? ' on' : ''}`} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
             {t('搜索')}
@@ -955,7 +879,7 @@ export default function App() {
 
       )}
 
-      {(failedCount > 0 || conflictCount > 0 || enhanceMissing || allHidden) && (
+      {(failedCount > 0 || conflictCount > 0 || enhanceMissing || allHidden || partial) && (
         <div className="notices">
           {(failedCount > 0 || conflictCount > 0) && (
             <Notice err={failedCount > 0} action={t('查看')} onAction={() => setShowSettings('sync')}>
@@ -966,6 +890,9 @@ export default function App() {
                   : t('{n} 项记录需要选择', { n: conflictCount })}
             </Notice>
           )}
+          {partial && <div className="notice">
+            {t(seasonSel < '201401' ? '早期资料不完整，部分作品仅有放送日期。' : '远期放送安排尚不完整。')}
+          </div>}
           {enhanceMissing && (
             <Notice
               err
@@ -983,8 +910,7 @@ export default function App() {
             <Notice
               action={t('清除筛选')}
               onAction={() => {
-                patchFilters(DEFAULT_FILTERS)
-                setFilter('all')
+                if (!personal) patchFilters(DEFAULT_FILTERS)
                 setQuery('')
               }}
             >
@@ -1007,11 +933,12 @@ export default function App() {
                 loading={sync.busy}
                 syncError={sync.error?.kind === 'sync' ? sync.error.detail || 'offline' : undefined}
                 onLogin={() => setShowSettings('account')}
-                seasonList={seasonList}
+                seasonList={menuSeasons}
                 friends={settings.friends}
                 onOpenSeason={(s) => {
                   gotoPage('timetable')
-                  withViewTransition(() => setSeasonSel(s))
+                  if (personal) goNav('broadcast')
+                  selectQuarter(s)
                 }}
                 onClose={() => gotoPage('timetable')}
               />,
@@ -1022,7 +949,7 @@ export default function App() {
         <div className="error-box">
           {t('无法加载课表数据。请检查网络连接后重试。')}
           <div className="error-actions">
-            <button className="iconbtn accent" onClick={() => (seasonSel === 'live' ? setDataTry((n) => n + 1) : loadPack(seasonSel))}>
+            <button className="iconbtn accent" onClick={() => setDataTry((n) => n + 1)}>
               {t('重试')}
             </button>
           </div>
@@ -1034,30 +961,36 @@ export default function App() {
         </div>
       ) : (
         <div className="content-row">
-          <KeepPlace key={`${seasonSel} ${tableView}`} on={[visibleShows, panelOn]} anchor={openId}>
-            {effView !== 'month' && (
-              <WeekView
-                key={seasonSel}
-                layout={effView}
-                selDay={selDay}
-                onSelDay={setSelDay}
-                shows={visibleShows}
-                openId={wide ? openId : null}
-                weekOffset={weekCursor}
-                upcoming={upcomingSel}
-                {...viewProps}
-              />
-            )}
-            {effView === 'month' && (
-              <MonthView
-                key={seasonSel}
-                shows={visibleShows}
-                cursor={effMonthCursor}
-                onJumpDay={archive || upcomingSel ? undefined : jumpToDay}
-                phone={phone}
-                {...viewProps}
-              />
-            )}
+          <KeepPlace key={`${scope} ${view} ${period.lo}`} on={[visibleShows, panelOn]} anchor={openId}>
+            {personal && !watching.length ? (
+              <div className="empty-range">{t(sync.busy ? '正在同步…' : '暂无在看的动画')}</div>
+            ) : <>
+              {view === 'season' && <SeasonView shows={visibleShows} {...viewProps} />}
+              {(view === 'day' || view === 'week') && (
+                <WeekView
+                  layout={view}
+                  selDay={selDay}
+                  onSelDay={(i) => jumpToDay(weekCursor * 7 + i - todayIdx)}
+                  onJumpDay={jumpToDay}
+                  shows={visibleShows}
+                  weekOffset={weekCursor}
+                  {...viewProps}
+                />
+              )}
+              {view === 'month' && (
+                <MonthView
+                  shows={visibleShows}
+                  cursor={period.day}
+                  onJumpDay={jumpToDay}
+                  phone={phone}
+                  {...viewProps}
+                />
+              )}
+              {!visibleShows.length && !allHidden && view !== 'day' && (
+                <div className="empty-range">{t('所选时段暂无放送记录')}</div>
+              )}
+              {personal && filtered.groups && <WatchingGroups period={period} groups={filtered.groups} {...viewProps} />}
+            </>}
           </KeepPlace>
           {wide && (
             <SidePanel
@@ -1065,8 +998,7 @@ export default function App() {
               open={panelOn}
               openShow={openShow}
               shows={effShows}
-              carried={carried}
-              archive={archive}
+              personal={personal}
               hasLocalOverride={openShow ? openShow.id in overrides : false}
               width={settings.panelWidth}
               onResizeEnd={(w) =>
@@ -1122,7 +1054,7 @@ export default function App() {
             setShowSettings(false)
             setShowAbout(true)
           }}
-          onClose={() => setShowSettings(false)}
+          onClose={() => { loginToMine.current = false; setShowSettings(false) }}
         />
       )}
     </div>

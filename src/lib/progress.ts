@@ -1,6 +1,6 @@
 import type { Show, Tracking } from '../types'
 import { airedCount } from './schedule'
-import { DAY_MS, isCarryOver } from './time'
+import { DAY_MS } from './time'
 
 /** 已播到第几集(0 = 还没开播);无法推导返回 undefined。规则见 schedule.ts */
 export function airedEps(show: Show, now: number): number | undefined {
@@ -9,22 +9,25 @@ export function airedEps(show: Show, now: number): number | undefined {
 
 export type Continuity = 'new' | 'carry' | 'long'
 
-/**
- * 跨季分级:
- *   new   本季新番
- *   carry 上季续播 —— 半年番进下半等,季度开始前已播 ≤ 20 集
- *   long  长期放送 —— 年番/多年番(柯南、光美…),季度开始前已播 > 20 集,
- *          或总集数明确超过两季量(> 32)
- * ">20 集"这个判据能把"半年番第二季度"(此时 12~14 集)和真·长期番分开。
- */
+// 季前最多两周的先行首播并入正季。长期放送要求本次连续放送进入第三季。
 export function continuity(show: Show, seasonStart: number): Continuity {
-  if (!isCarryOver(show, seasonStart)) return 'new'
-  const airedBefore = airedEps(show, seasonStart) ?? 0
-  // 任一即长期:季初已播 >20 集 / 总集数超两季量 /
-  // 开播距季初超 200 天(柯南等超长篇的 airedCount 因不可靠返回 undefined,用"年龄"兜底)
-  if (airedBefore > 20 || (show.epsTotal ?? 0) > 32) return 'long'
-  if (show.begin && seasonStart - show.begin > 200 * DAY_MS) return 'long'
-  return 'carry'
+  const dates = show.dates ?? []
+  const date = dates[0] || show.firstAirDate
+  const begin = date ? Date.parse(date + 'T00:00:00+09:00') : show.begin
+  if (begin === undefined || begin >= seasonStart - 14 * DAY_MS) return 'new'
+  const current = new Date(seasonStart + 9 * 3600_000)
+  const earlier = (months: number) =>
+    Date.UTC(current.getUTCFullYear(), current.getUTCMonth() - months, 1) - 9 * 3600_000
+  if (begin >= earlier(3) - 14 * DAY_MS) return 'carry'
+  if (dates.length) {
+    const inQuarter = (lo: number, hi: number) => {
+      const key = (n: number) => new Date(n + 9 * 3600_000).toISOString().slice(0, 10)
+      const a = key(lo), b = key(hi)
+      return dates.some((d) => d && d >= a && d < b)
+    }
+    if (!inQuarter(earlier(3), seasonStart) || !inQuarter(earlier(6), earlier(3))) return 'carry'
+  }
+  return 'long'
 }
 
 /** 在追 = 在看或想看:课表里始终是大卡片,月历里写出片名 */

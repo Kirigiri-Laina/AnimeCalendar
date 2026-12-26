@@ -62,6 +62,9 @@ jobs:
       - name: 生成首屏数据包(排期裁剪 + 放送表快照 + 封面/集数)
         run: python3 scripts/build_live.py
 
+      - name: 从 Bangumi 公开接口更新正片日期
+        run: python3 scripts/timeline.py --refresh
+
       - name: 校验并提交公开数据
         run: |
           python3 scripts/catalog.py

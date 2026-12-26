@@ -1,3 +1,4 @@
+import type { Show } from '../types'
 import { memory } from './memory'
 import { desktop } from './desktop'
 /**
@@ -41,6 +42,7 @@ export interface BdItem {
 
 /** 课表条目的补充信息(scripts/build_live.py 每日从 bgm 官方 API 取) */
 export interface SubjectLite {
+  d?: string // Bangumi 标注的首播日
   e?: number // 总集数(长寿番不给,见 build_live.py MAX_REAL_EPS)
   i?: string // 封面
   w?: number // 想看人数
@@ -53,6 +55,9 @@ export interface SubjectLite {
 export interface BdBundle {
   byId: Map<number, BdItem>
   subjects: Record<string, SubjectLite>
+  episodes?: Record<string, (string | null)[]>
+  supplement?: Record<string, Partial<Show>>
+  t?: number
   calendar?: CalItem[] // 放送表快照:先拿它出图,实时的到了再换
 }
 
@@ -150,7 +155,7 @@ async function fetchLive(): Promise<(BdBundle & { t: number }) | null> {
   try {
     const d = await fetchDataFile('live.json')
     const calendar = d.calendar?.map((c: CalItem) => ({ ...c, name: unescapeHtml(c.name), nameCn: unescapeHtml(c.nameCn) }))
-    return { ...bundle(d.items), subjects: d.subjects ?? {}, calendar, t: Date.parse(d.generated_at) }
+    return { ...bundle(d.items), subjects: d.subjects ?? {}, calendar, episodes: d.episodes, supplement: d.supplement, t: Date.parse(d.generated_at) }
   } catch {
     return null
   }
@@ -175,7 +180,7 @@ export async function fetchBangumiData(): Promise<BdBundle> {
       item.begin += shift
     }
   }
-  return fresh ? { ...bundle(fresh), subjects: live?.subjects ?? {}, calendar: live?.calendar } : (live ?? bundle([]))
+  return fresh ? { ...bundle(fresh), subjects: live?.subjects ?? {}, calendar: live?.calendar, episodes: live?.episodes, supplement: live?.supplement, t: live?.t } : (live ?? bundle([]))
 }
 
 /** 改读数据包以后,浏览器里那份 200 KB 的全集裁剪和换键前的条目缓存都不会再被读到 */

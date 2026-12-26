@@ -112,7 +112,7 @@ export function buildUpcoming(bd: BdBundle, enhData: EnhanceData, now: number): 
 }
 
 /** yuc 新番表的一条 + 每日补充信息 → Show;没有时刻,只有日期和星期 */
-function fromYuc(u: YucShow, bd: BdBundle, enhData: EnhanceData): Show {
+export function fromYuc(u: YucShow, bd: BdBundle, enhData: EnhanceData): Show {
   const e = enhData.entries[String(u.id)]
   const lite = bd.subjects[String(u.id)]
   return {
@@ -139,7 +139,7 @@ function fromYuc(u: YucShow, bd: BdBundle, enhData: EnhanceData): Show {
 }
 
 /** bangumi-data 条目 + 每日补充信息 → Show */
-function fromBd(b: BdItem, bd: BdBundle, enhData: EnhanceData): Show {
+export function fromBd(b: BdItem, bd: BdBundle, enhData: EnhanceData): Show {
   const e = enhData.entries[String(b.bgmId)]
   const lite = bd.subjects[String(b.bgmId)]
   return {
@@ -250,11 +250,22 @@ export function withOverride(show: Show, own: AirFix | undefined): Show {
   if (!own) return show
   const site = show.airFix
   const epDates = { ...site?.epDates, ...own.epDates }
+  const dates = show.dates?.slice()
   const same = (a?: string, b?: string) => a === b || (!!a && !!b && Date.parse(a) === Date.parse(b))
   const drop = (hit: (ep: number) => boolean) => {
+    dates?.forEach((_, i) => { if (hit(i + 1)) dates[i] = null })
     for (const k of Object.keys(site?.epDates ?? {})) if (hit(Number(k)) && !own.epDates?.[k]) delete epDates[k]
   }
-  if (own.anchorEp != null && (own.anchorEp !== site?.anchorEp || !same(own.anchorAt, site?.anchorAt))) drop((ep) => ep >= own.anchorEp!)
+  const changed = own.anchorEp != null && (own.anchorEp !== site?.anchorEp || !same(own.anchorAt, site?.anchorAt))
+  if (changed) drop((ep) => ep >= own.anchorEp!)
   if (own.advanceEps && (own.advanceEps !== site?.advanceEps || !same(own.advanceAt, site?.advanceAt))) drop((ep) => ep <= own.advanceEps!)
-  return { ...show, airFix: { ...own, epDates: Object.keys(epDates).length ? epDates : undefined } }
+  const anchor = changed && own.anchorAt ? Date.parse(own.anchorAt) : undefined
+  const total = own.eps ?? (changed && show.epsTotal && show.epsTotal < own.anchorEp! ? undefined : show.epsTotal)
+  const end = anchor !== undefined && total ? anchor + (total - own.anchorEp!) * show.periodDays * DAY_MS : undefined
+  // 用户后移常规档期时，旧完结日不能把校正后的话数裁掉。未知集数的推算仍设上限。
+  return { ...show, dates, end: anchor === undefined ? show.end : end, epsTotal: total,
+    projectionEnd: anchor === undefined ? show.projectionEnd : total ? undefined : anchor + 13 * show.periodDays * DAY_MS - 1,
+    airFix: {
+    ...(!changed && { interruptions: site?.interruptions, broadcast: site?.broadcast }),
+    ...own, epDates: Object.keys(epDates).length ? epDates : undefined } }
 }

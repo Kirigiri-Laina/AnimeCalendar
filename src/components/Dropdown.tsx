@@ -25,10 +25,11 @@ interface Props {
   className?: string
   title?: string
   align?: 'left' | 'right' // 弹层贴左还是贴右(靠视口右缘的触发器用 right)
+  reselect?: boolean
   inline?: boolean // 分组横排:组名在左、选项在同一行(季度选择:一年一行、四季横排)
 }
 
-export default function Dropdown({ value, onChange, groups, className = '', title, align = 'left', inline = false }: Props) {
+export default function Dropdown({ value, onChange, groups, className = '', title, align = 'left', inline = false, reselect = false }: Props) {
   const [open, setOpen] = useState(false)
   const [focus, setFocus] = useState(-1) // 键盘高亮的扁平索引
   const root = useRef<HTMLSpanElement>(null)
@@ -48,7 +49,7 @@ export default function Dropdown({ value, onChange, groups, className = '', titl
   const pick = (o: DdOption) => {
     if (o.disabled) return
     setOpen(false)
-    if (o.value !== value) onChange(o.value)
+    if (reselect || o.value !== value) onChange(o.value)
   }
 
   const onKey = (e: React.KeyboardEvent) => {

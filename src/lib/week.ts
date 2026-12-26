@@ -82,7 +82,7 @@ export function buildWeek({ shows, tracking, settings, now, archive, upcoming, w
     const seen = new Set<Show>()
     for (const { show, occ, day, aired } of airings(shows, first, 7, settings, now)) {
       seen.add(show)
-      put(day.minutes, day.wd, { show, minutes: day.minutes, occ, aired })
+      put(day.minutes < 0 ? UNKNOWN : day.minutes, day.wd, { show, minutes: day.minutes, occ, aired })
     }
     for (const show of shows) {
       if (seen.has(show)) continue

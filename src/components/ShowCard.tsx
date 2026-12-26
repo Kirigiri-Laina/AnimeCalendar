@@ -1,3 +1,4 @@
+import { airText } from '../lib/airText'
 import { statusLabel, type WatchStatus } from '../lib/collection'
 import { Fragment, useState, type CSSProperties } from 'react'
 import type { FriendsMap, Show, Tracking } from '../types'
@@ -16,6 +17,7 @@ interface Props {
   friendsMap: FriendsMap
   occ?: Occurrence | null // 这一格对应的那次放出
   aired?: boolean // 这次放出已经播了
+  slot?: string
   note?: string // 停更区的说明,如"已完结"
   selected?: boolean // 侧栏正在显示这部
   premiere?: string // 下季卡片:首播日,如 "1/9"
@@ -84,12 +86,13 @@ export function Cover({ show, mark, width = 48 }: { show: Show; mark?: Mark; wid
 
 /** "12话" / "1-3话";集号不可信的长寿番为空 */
 export const epShort = (show: Show, o: Occurrence): string => {
-  if (!epCountable(show, o.t)) return ''
+  if (o.broadcast || !epCountable(show, o.t)) return ''
   return o.epEnd > o.ep ? t('{a}～{b} 话', { a: o.ep, b: o.epEnd }) : t('{n} 话', { n: o.ep })
 }
 
 /** 首播 / 最终话:一季里最值得一眼看到的两集 */
 export function epMark(show: Show, o: Occurrence): Mark {
+  if (o.broadcast) return null
   const total = totalEps(show)
   if (total && total > 1 && o.epEnd >= total) return 'final'
   return o.ep === 1 ? 'first' : null
@@ -124,6 +127,7 @@ export default function ShowCard({
   occ,
   aired: airedMark,
   note,
+  slot,
   selected,
   premiere,
   coverWidth,
@@ -134,19 +138,10 @@ export default function ShowCard({
   const friendCount = friendsMap.get(show.id)?.size ?? 0
   const cont = continuity(show, seasonStart) // 跨季分级:新番 / 上季续播 / 长期放送
   const total = totalEps(show)
-  const mark = occ && !show.upcoming ? epMark(show, occ) : null
+  const mark = occ ? epMark(show, occ) : null
   const wish = show.upcoming ? show.wish : undefined
 
-  // 标题上方那行的右半:下季是首播日,归档是总集数,当季是这次放出的集数
-  const second = show.upcoming
-    ? [premiere, show.web ? t('网络放送') : ''].filter(Boolean).join(' ')
-    : archive
-      ? total
-        ? t('全 {n} 话', { n: total })
-        : ''
-      : occ
-        ? epShort(show, occ)
-        : ''
+  const second = occ ? epShort(show, occ) : archive && total ? t('全 {n} 话', { n: total }) : premiere ?? ''
 
   const cls = [
     'show-card',
@@ -169,14 +164,16 @@ export default function ShowCard({
       data-id={show.id}
       style={prog?.style}
       onClick={() => onOpen(show.id)}
-      title={[show.nameJp, statusText, prog?.tip].filter(Boolean).join('\n')}
-      aria-label={[displayName(show), second, note, statusText, behind > 0 ? t('未观看 {n} 话', { n: behind }) : ''].filter(Boolean).join(' ')}
+      title={[show.nameJp, slot, second, occ && airText(show, occ.ep, false, occ.broadcast), statusText, prog?.tip].filter(Boolean).join('\n')}
+      aria-label={[displayName(show), slot, second, note, statusText, behind > 0 ? t('未观看 {n} 话', { n: behind }) : ''].filter(Boolean).join(' ')}
     >
       <Cover show={show} width={coverWidth} />
       <span className="body">
+        {slot && <span className="slot-time">{slot}</span>}
         <span className="title"><Name text={displayName(show)} /></span>
         <span className="info">
           {note ? <span>{note}</span> : null}
+          {occ && <span className="air-proof">{airText(show, occ.ep, true, occ.broadcast)}</span>}
           {mark ? <span className={`mk ${mark}`}>{t(mark === 'final' ? '完结' : '首播')}</span> : second ? <span>{second}</span> : null}
           {behind > 0 ? <span className="todo">{t('未观看 {n} 话', { n: behind })}</span> : null}
           {status === 'watching' && behind === 0 && airedMark ? <span>{t('已看')}</span> : null}
@@ -186,8 +183,8 @@ export default function ShowCard({
           {show.upcoming && show.sourceType ? <span>{show.sourceType.replace(/(改编)?动画$/, '')}</span> : null}
           {free && show.score ? <span title={few ? t('仅 {n} 人评分，评分仅供参考', { n: show.ratingTotal! }) : undefined}>★{show.score.toFixed(1)}{few ? '?' : ''}</span> : null}
           {friendCount > 0 ? <span>{t('好友 {n}', { n: friendCount })}</span> : null}
-          {free && cont === 'carry' ? <span title={t('上季开播，本季继续播出')}>{t('续播')}</span> : null}
-          {free && cont === 'long' ? <span title={t('长期放送，本季开始前已播出超过 20 话')}>{t('长期')}</span> : null}
+          {free && cont === 'carry' ? <span title={t('此前开播，本季继续放送或恢复放送')}>{t('续播')}</span> : null}
+          {free && cont === 'long' ? <span title={t('连续放送进入第三季或更久')}>{t('长期')}</span> : null}
           {show.airFix?.advanceEps ? <span title={show.airFix.note ?? undefined}>{show.airFix.advanceAt && show.begin && Date.parse(show.airFix.advanceAt) < show.begin
             ? t('先行 {n} 话', { n: show.airFix.advanceEps })
             : t('首播 {n} 话', { n: show.airFix.advanceEps })}</span> : null}

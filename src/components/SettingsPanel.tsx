@@ -192,14 +192,27 @@ export default function SettingsPanel({
           </span>
         </div>
 
+        <h3 className="set-h">{t('课表')}</h3>
         <div className="set-row">
-          <span className="lbl">{t('默认视图')}</span>
-          <span className="seg small">
-            {(['day','week','month'] as const).map((view, i) =>
-              <button key={view} className={settings.defaultView === view ? 'on' : ''}
-                onClick={() => onChange({ defaultView: view })}>{t(['日','周','月'][i])}</button>)}
+          <span className="lbl">{t('启动页面')}</span>
+          <span className="seg small" data-setting="startPage">
+            {(['mine', 'broadcast', 'last'] as const).map((scope, i) =>
+              <button key={scope} className={settings.startPage === scope ? 'on' : ''}
+                onClick={() => onChange({ startPage: scope })}>{t(['我的课表', '放送课表', '上次浏览'][i])}</button>)}
           </span>
         </div>
+        {(['personalView', 'broadcastView'] as const).map((key) => (
+          <div className="set-row" key={key}>
+            <span className="lbl">{t(key === 'personalView' ? '我的课表默认视图' : '放送课表默认视图')}</span>
+            <span className="seg small" data-setting={key}>
+              {(['day', 'week', 'month', 'season'] as const).map((view, i) =>
+                <button key={view} className={settings[key] === view ? 'on' : ''}
+                  onClick={() => onChange({ [key]: view })}>{t(['日', '周', '月', '季'][i])}</button>)}
+            </span>
+          </div>
+        ))}
+        <Check label={t('记住放送课表筛选条件')} checked={settings.rememberFilters}
+          change={(rememberFilters) => onChange({ rememberFilters })} />
         <h3 className="set-h">{t('数据')}</h3>
         <div className="set-row">
           <span className="lbl">{t('导出')}</span>
@@ -302,7 +315,7 @@ export default function SettingsPanel({
         {catalog && report && (
           <div className="set-note">
             {t('公开数据更新于 {s}', { s: new Date(catalog.generated).toLocaleString() })}<br />
-            {t('{s} 合并后 {n} 部，含已开播作品', { s: fmtSeason(report.season), n: report.union })}<br />
+            {t('{s} 新番候选 {n} 部，跨季作品另计', { s: fmtSeason(report.season), n: report.union })}<br />
             bangumi-data {report.bangumiData} · yuc.wiki {report.yuc} · <a target="_blank" rel="noreferrer" href="https://github.com/Kirigiri-Laina/BangumiTimetable/blob/main/public/data/catalog.json">{t('待核对 {n} 项', { n: report.conflicts.length + report.pending.length })}</a>
           </div>
         )}

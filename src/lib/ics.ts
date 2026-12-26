@@ -1,7 +1,7 @@
 import { downloadBlob } from './download'
 import { displayName, t } from './i18n'
 import type { Show, Tracking } from '../types'
-import { epCountable, occurrencesBetween, totalEps } from './schedule'
+import { dateOnly, epCountable, occurrencesBetween, totalEps } from './schedule'
 import { DAY_MS } from './time'
 
 /** 不知道总集数的,先导出这么多次 */
@@ -21,13 +21,13 @@ export function buildIcs(shows: Show[], tracking: Tracking, now: number): string
     if (st !== 'wish' && st !== 'watching') continue
     const all = occurrencesBetween(show, now, now + 366 * DAY_MS)
     for (const o of totalEps(show) || show.end ? all : all.slice(0, OPEN_ENDED)) {
-      const ep = !epCountable(show, o.t) ? '' : ` ${o.epEnd > o.ep ? t('第 {a}～{b} 话', { a: o.ep, b: o.epEnd }) : t('第 {n} 话', { n: o.ep })}`
+      const date = dateOnly(show, o.ep, o.broadcast)
+      const ep = o.broadcast ? ' ' + t('电视放送') : !epCountable(show, o.t) ? '' : ` ${o.epEnd > o.ep ? t('第 {a}～{b} 话', { a: o.ep, b: o.epEnd }) : t('第 {n} 话', { n: o.ep })}`
       lines.push(
         'BEGIN:VEVENT',
-        `UID:btt-${show.id}-${o.ep}@bangumi-timetable`,
+        `UID:btt-${show.id}-${o.broadcast ? 'tv-' : ''}${o.ep}@bangumi-timetable`,
         `DTSTAMP:${stamp(now)}`,
-        `DTSTART:${stamp(o.t)}`,
-        'DURATION:PT30M',
+        ...(date ? [`DTSTART;VALUE=DATE:${date.replace(/-/g, '')}`] : [`DTSTART:${stamp(o.t)}`, 'DURATION:PT30M']),
         `SUMMARY:${text(displayName(show) + ep)}`,
         `DESCRIPTION:https://bgm.tv/subject/${show.id}`,
         'END:VEVENT',

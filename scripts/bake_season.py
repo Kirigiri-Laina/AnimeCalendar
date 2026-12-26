@@ -353,9 +353,14 @@ def main() -> None:
         (p.stem.removeprefix("season-") for p in OUT_DIR.glob("season-*.json")),
         reverse=True,
     )
-    (OUT_DIR / "seasons.json").write_text(
-        json.dumps({"seasons": manifest}, ensure_ascii=False), encoding="utf-8"
-    )
+    path = OUT_DIR / "seasons.json"
+    index = json.loads(path.read_bytes()) if path.exists() else {}
+    index["seasons"] = manifest
+    if "timeline" in index:
+        from timeline import write_history
+        write_history(path, index)
+    else:
+        path.write_text(json.dumps(index), encoding="utf-8")
     print(f"[manifest] seasons.json: {manifest}")
 
 
