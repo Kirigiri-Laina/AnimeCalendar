@@ -137,3 +137,20 @@ test('收藏汇总、两季对比及图例均按 Bangumi 顺序，搁置单独�
   assert.deepEqual([...legend.matchAll(/<\/i>(.+?)<\/span>/g)].map((m) => m[1]), expected)
   assert.match(render({ 3: 'watching' }), /搁置<b>0<\/b>/)
 })
+
+test('离线新收藏只有时刻也能按日本放送日归季。已有 Bangumi 日期时优先用原值', async () => {
+  const { localLibrary } = await load('/src/lib/localStats.ts')
+  const { emptyTracking } = await load('/src/lib/store.ts')
+  const { computeStats } = await load('/src/lib/stats.ts')
+  const tracking = { ...emptyTracking(), status: { 1: 'hold', 2: 'hold', 3: 'hold', 4: 'hold' } }
+  const items = [item({ id: 1, date: '2026-12-31' }), item({ id: 2, date: null })]
+  const lib = { items, partial: false, fetchedAt: 1 }
+  const lookup = (id) => id === 4 ? undefined : {
+    id, nameCn: '离线作品', begin: at(id === 3 ? '2027-01-01T01:00:00+09:00' : '2027-01-09T01:23:00+09:00'), periodDays: 7,
+  }
+  const out = localLibrary(lib, tracking, lookup)
+  assert.deepEqual(out.items.map((it) => it.date), ['2026-12-31', '2027-01-08', '2026-12-31', null])
+  assert.equal(lib.items[1].date, null)
+  const stats = computeStats(out.items)
+  assert.deepEqual([stats.counts[4], stats.bySeason['202610'].counts[4], stats.bySeason['202701'].counts[4]], [4, 2, 1])
+})
