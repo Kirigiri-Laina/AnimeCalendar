@@ -24,7 +24,7 @@
   --overlay: rgba(0, 0, 0, 0.68);
   --accent-ink: #fff;
   view-transition-name: none;
-  /* 五种收藏状态的固定配色(看过 / 在看 / 想看 / 搁置 / 抛弃),经色盲与对比校验;顺序不轮换 */
+  /* 五种收藏状态的配色按状态键绑定。 */
   --st-done: #e26470;
   --st-watching: #0084b4;
   --st-wish: #d47f2a;
@@ -678,6 +678,7 @@ a.iconbtn:hover { color: var(--pink-strong); text-decoration: none; }
 .mini-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-hover); }
 .mini-card .cover { width: 100%; height: 100%; }
 .mini-card.aired { opacity: .6; }
+.mini-card.st-hold { box-shadow: inset 0 -3px 0 var(--st-hold); }
 .mini-card.st-done { box-shadow: inset 0 -3px 0 var(--green); }
 
 /* ── 封面:图,没图时写片名,底边角标;尺寸由各处的容器决定 ── */
@@ -1961,6 +1962,16 @@ input { -webkit-tap-highlight-color: transparent; }
 .has-detail .dm-sec .sec-t, .modal .dm-sec .sec-t { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text); margin-bottom: 8px; }
 .status-row button:hover { color: var(--text); }
 .status-row button[class^='on-'] { background: var(--fill-2); color: var(--text); font-weight: 600; }
+.status-row button.on-hold { background: color-mix(in srgb, var(--st-hold) 30%, var(--card)); color: var(--text); box-shadow: inset 0 0 0 1px var(--st-hold); }
+.status-row:is(:lang(en), :lang(ja)) button { flex: 1 0 auto; white-space: nowrap; font-size: 12px; padding-inline: 3px; }
+@container panel (max-width: 268px) {
+  .status-row:lang(en) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container panel (max-width: 220px) {
+  .status-row:lang(ja) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.status-row button { grid-column: span 2; }
+.status-row button:nth-last-child(-n+2) { grid-column: span 3; }
 .status-row button.on-watching { border-color: var(--pink-strong); background: var(--pink); color: var(--pink-ink); }
 .ep-stepper .step:hover { background: var(--fill-2); }
 .links-row a:hover { background: var(--fill-2); }
@@ -2098,7 +2109,7 @@ button.m-title:hover, button.m-title[aria-expanded='true'] { background: var(--h
 .mg-rest:focus-visible { outline: 2px solid var(--pink); }
 
 /* ── 颜色说明状态 ──
-   粉 = 在看,橙 = 想看(与讨论会、统计页一致),灰 = 看过,没收藏的没有底色;抛弃的不给底色,封面变黑白、文字调浅。
+   粉色代表在看，橙色代表想看，灰色代表看过，紫色代表搁置。抛弃的番剧使用黑白封面和浅色文字。
    深粉只有一个含义:已播出、未观看。在看的底块代表已播出的全部话数,未观看的部分在右侧按比例加深;
    周、日、月课表同一套含义,集数算不准的长寿番整块一色。每种状态另有文字,不只靠颜色分辨 */
 :is(.wg-cell, .week-extra) .show-card.m-todo {
@@ -2115,6 +2126,10 @@ button.m-title:hover, button.m-title[aria-expanded='true'] { background: var(--h
 .dt-row.m-wish { background: color-mix(in srgb, var(--t-wish) 60%, var(--card)); }
 :is(.wg-cell, .week-extra) .show-card.m-done, .mg-entry.m-done { background: var(--t-done); }
 .dt-row.m-done { background: var(--card); }
+:is(.wg-cell, .week-extra) .show-card.m-hold, .mg-entry.m-hold, .dt-row.m-hold {
+  background: color-mix(in srgb, var(--st-hold) 19%, var(--card));
+}
+.show-card.m-hold .info, .dt-row.m-hold > span { color: var(--text); }
 .show-card:is(.m-todo, .m-next, .m-wish):hover, :is(.mg-entry, .dt-row):is(.m-todo, .m-next, .m-wish):hover { filter: brightness(1.1); }
 .mg-entry:is(.m-todo, .m-next, .m-wish) { font-weight: 600; color: var(--text); }
 .mg-entry.m-todo .ep { color: var(--text); font-weight: 400; }
@@ -2131,6 +2146,10 @@ button.m-title:hover, button.m-title[aria-expanded='true'] { background: var(--h
 .dt-row:is(.m-todo, .m-next, .m-wish) > span { color: var(--text); }
 .sw { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: var(--pink); }
 .sw.wish { background: var(--wish-mark); }
+.sw.done { background: var(--green); }
+.sw.hold { background: var(--st-hold); }
+.sw.dropped { background: var(--text-subtle); }
+.toolbar .who button { white-space: nowrap; padding-inline: 9px; }
 .dash-row .all {
   height: 28px;
   padding: 0 9px;
@@ -2164,15 +2183,16 @@ button.m-title:hover, button.m-title[aria-expanded='true'] { background: var(--h
     background: linear-gradient(90deg, var(--p-on) calc(var(--x, var(--x0)) + var(--seen, 1) * (100% - var(--x, var(--x0)))), var(--p-due) 0);
   }
 }
-.mg-entry:is(.m-next, .m-seen, .m-wish, .m-done) .ep { color: var(--text-soft); font-weight: 400; }
+.mg-entry:is(.m-next, .m-seen, .m-wish, .m-done, .m-hold) .ep { color: var(--text-soft); font-weight: 400; }
 @container view (max-width: 640px) {
-  .week-grid .show-card:is(.m-todo, .m-next, .m-wish, .m-seen, .m-done) { background: none; }
+  .week-grid .show-card:is(.m-todo, .m-next, .m-wish, .m-seen, .m-done, .m-hold) { background: none; }
   .week-grid .show-card.m-next .cover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--pink) 55%, var(--card)); }
   .week-grid .show-card.m-seen .cover {
     margin: 2px;
     width: calc(100% - 4px);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--pink) 55%, var(--card));
   }
+  .week-grid .show-card.m-hold .cover { box-shadow: 0 0 0 2px var(--st-hold); }
   .week-grid .show-card.m-wish .cover { box-shadow: 0 0 0 2px var(--wish-mark); }
 }
 

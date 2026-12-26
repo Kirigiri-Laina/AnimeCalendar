@@ -10,7 +10,11 @@ use tauri_plugin_window_state::StateFlags;
 
 fn main() {
     let client = reqwest::Client::builder()
-        .user_agent("Kirigiri-Laina/BangumiTimetable/2.0 (https://github.com/Kirigiri-Laina/BangumiTimetable)")
+        .user_agent(concat!(
+            "Kirigiri-Laina/BangumiTimetable/",
+            env!("CARGO_PKG_VERSION"),
+            " (https://github.com/Kirigiri-Laina/BangumiTimetable)"
+        ))
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(std::time::Duration::from_secs(8))
         .timeout(std::time::Duration::from_secs(30))

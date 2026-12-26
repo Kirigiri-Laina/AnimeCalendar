@@ -1,3 +1,4 @@
+import { COLLECTION_STATES, type WatchStatus } from './lib/collection'
 import ExitDialog from './components/ExitDialog'
 import SyncIndicator from './components/SyncIndicator'
 import { checkPublicData } from './lib/publicData'
@@ -61,13 +62,12 @@ function useMedia(query: string): boolean {
 const NO_SHOWS: Show[] = []
 
 type View = 'day' | 'week' | 'month'
-type Filter = 'all' | 'mine' | 'watching' | 'wish'
+type Filter = 'all' | 'mine' | WatchStatus
 
 const FILTERS: { k: Filter; label: string }[] = [
   { k: 'all', label: '全部' },
   { k: 'mine', label: '我的课表' },
-  { k: 'watching', label: '在看' },
-  { k: 'wish', label: '想看' },
+  ...COLLECTION_STATES,
 ]
 
 const CONT_OPTS: { k: Continuity; label: string; title: string }[] = [
@@ -478,8 +478,7 @@ export default function App() {
     return effShows.filter((s) => {
       const st = tracking.status[s.id]
       if (filter === 'mine' && !isTracked(tracking, s.id)) return false
-      if (filter === 'watching' && st !== 'watching') return false
-      if (filter === 'wish' && st !== 'wish') return false
+      if (filter !== 'mine' && filter !== 'all' && st !== filter) return false
       if (!contSel.includes(continuity(s, seasonStart))) return false
       if (hasRegions && !regSel.includes(regionClass(s.region))) return false
       if (repMin > 0) {
@@ -527,13 +526,16 @@ export default function App() {
 
   const stats = useMemo(() => {
     if (!effShows) return null
-    // 只数本季在播的(账号同步后 tracking 会含跨季收藏,不能全量数)
-    const watching = effShows.filter((s) => tracking.status[s.id] === 'watching').length
+    // 只统计当前所选季度。账号同步到的其他季度收藏不计入筛选数量。
+    const counts: Record<WatchStatus, number> = { wish: 0, done: 0, watching: 0, hold: 0, dropped: 0 }
+    for (const show of effShows) {
+      const st = tracking.status[show.id]
+      if (st) counts[st]++
+    }
     // "本季在播"不算还没开播的(排期数据提前一百天就收录下季)和已经播完的
     const airing = (s: Show) => (!s.begin || s.begin <= now) && !hasEnded(s, now)
     const total = archive || upcomingSel ? effShows.length : effShows.filter(airing).length
-    const n = (f: (id: number) => boolean) => effShows.filter((s) => f(s.id)).length
-    return { total, watching, mine: n((id) => isTracked(tracking, id)), wish: n((id) => tracking.status[id] === 'wish') }
+    return { all: total, mine: counts.wish + counts.watching, ...counts }
   }, [effShows, tracking, now, archive, upcomingSel])
 
   // 导出的是「我在追的」,和正在看哪一季无关:当季加下季
@@ -547,6 +549,7 @@ export default function App() {
 
   const wide = useMedia(WIDE)
   const phone = useMedia(PHONE)
+  const compactFilters = useMedia(settings.lang === 'en' ? '(max-width: 1439px)' : '(max-width: 1199px)')
   const openShow = openId !== null ? ([...(effShows ?? []), ...carried].find((s) => s.id === openId) ?? null) : null
   const effView: View = view === 'day' && (archive || upcomingSel) ? 'week' : view // 归档季和前瞻没有日课表
   const tableView = effView === 'month' ? 'month' : 'week' // 日、周是同一张课表的两种排法,互换时保留滚动区
@@ -826,21 +829,22 @@ export default function App() {
         </span>
         {premiereIn ? <span className="to-go">{t('距开播 {n} 天', { n: premiereIn })}</span> : null}
         <span className="spacer" style={{ flex: 1 }} />
-        {phone ? (
+        {compactFilters ? (
           <Dropdown
+            align="right"
             className={`chip chip-dd${filter === 'all' ? '' : ' on'}`}
             title={t('显示范围')}
             value={filter}
             onChange={(v) => changeFilter(v as Filter)}
-            groups={[{ options: FILTERS.map((f) => ({ value: f.k, label: t(f.label) })) }]}
+            groups={[{ options: FILTERS.map((f) => ({ value: f.k, label: stats && !phone ? `${t(f.label)} · ${stats[f.k]}` : t(f.label) })) }]}
           />
         ) : (
           <span className="seg who">
             {FILTERS.map((f) => (
               <button key={f.k} className={filter === f.k ? (f.k === 'all' ? 'on' : 'on sel') : ''} onClick={() => changeFilter(f.k)}>
-                {f.k === 'watching' || f.k === 'wish' ? <b className={`sw ${f.k}`} /> : null}
+                {f.k !== 'all' && f.k !== 'mine' ? <b className={`sw ${f.k}`} /> : null}
                 {t(f.label)}
-                {stats ? <i>{{ all: stats.total, mine: stats.mine, watching: stats.watching, wish: stats.wish }[f.k]}</i> : null}
+                {stats ? <i>{stats[f.k]}</i> : null}
               </button>
             ))}
           </span>

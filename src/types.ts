@@ -1,4 +1,5 @@
-export type WatchStatus = 'wish' | 'watching' | 'done' | 'dropped'
+import type { WatchStatus } from './lib/collection'
+export type { WatchStatus }
 
 export interface SiteLink {
   site: string // 平台展示名,如 "哔哩哔哩"

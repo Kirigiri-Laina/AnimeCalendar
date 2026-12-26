@@ -11,6 +11,14 @@ interface LogEntry {
 }
 
 const CHANGELOG: LogEntry[] = [{
+  d: '2.0.1',
+  x: {
+    'zh-Hans': '补上「搁置」。详情、课表筛选和统计按 Bangumi 的顺序显示五种收藏状态。搁置保留观看进度，不再提醒追更。',
+    'zh-Hant': '補上「擱置」。詳情、課表篩選和統計依 Bangumi 的順序顯示五種收藏狀態。擱置保留觀看進度，不再提醒追更。',
+    ja: '「保留」に対応しました。詳細・絞り込み・統計の5つの状態を Bangumi と同じ順に表示します。保留中は視聴履歴を残したまま未視聴話の通知を止めます。',
+    en: 'Added “On hold”. Details, filters and stats follow Bangumi’s five-status order. Putting a show on hold keeps your progress and pauses reminders.',
+  },
+}, {
   d: '2.0.0',
   x: {
     'zh-Hans': '公开课表和个人记录可离线使用。登录凭据可交由系统保管。同步时逐字段核对，冲突由你选择。',

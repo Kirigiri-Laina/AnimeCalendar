@@ -4,15 +4,12 @@
  */
 
 import type { LibItem } from './bgm'
-
-/** 展示顺序固定:看过 在看 想看 搁置 抛弃(图例与配色按此顺序,永不轮换) */
-export const TYPE_ORDER = [2, 3, 1, 4, 5] as const
-export type CollType = (typeof TYPE_ORDER)[number]
-export const TYPE_LABEL: Record<CollType, string> = { 2: '看过', 3: '在看', 1: '想看', 4: '搁置', 5: '抛弃' }
+import type { CollType } from './collection'
+export { TYPE_ORDER, TYPE_LABEL, type CollType } from './collection'
 export const TYPE_VAR: Record<CollType, string> = {
+  1: 'var(--st-wish)',
   2: 'var(--st-done)',
   3: 'var(--st-watching)',
-  1: 'var(--st-wish)',
   4: 'var(--st-hold)',
   5: 'var(--st-drop)',
 }

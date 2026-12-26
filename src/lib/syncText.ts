@@ -1,6 +1,7 @@
 /** 同步状态怎么说给用户听:只存事实,显示时再按界面语言成文 */
 import { t } from './i18n'
 import { SHORT_EPS, INVALID_SUBJECT, INVALID_EPISODES } from './outbox'
+import { TYPE_LABEL } from './collection'
 import type { Conflict } from './reconcile'
 import type { SyncState } from './sync'
 
@@ -48,7 +49,7 @@ export function syncLines(s: SyncState, nameOf: (id: number) => string): SyncLin
   return out
 }
 
-const TYPE_NAME: Record<number, string> = { 0: '未收藏', 1: '想看', 2: '看过', 3: '在看', 4: '搁置', 5: '抛弃' }
+const TYPE_NAME: Record<number, string> = { 0: '未收藏', ...TYPE_LABEL }
 const FIELD_NAME: Record<Conflict['field'], string> = { type: '追番状态', ep: '观看进度', private: '仅自己可见', rate: '评分', tags: '标签', comment: '吐槽' }
 export const conflictField = (c: Conflict) => t(FIELD_NAME[c.field])
 export function conflictValue(c: Conflict, side: 'base' | 'local' | 'remote'): string {

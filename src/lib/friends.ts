@@ -7,7 +7,7 @@
 import { readCache, writeCache } from './api'
 import type { LibItem } from './bgm'
 import { p1, v0, withP1Fallback } from './p1'
-import { pearson } from './stats'
+import { pearson, TYPE_ORDER } from './stats'
 
 /** 每种状态最多读这么多部 */
 const MAX_ROWS = 1000
@@ -98,7 +98,7 @@ export async function fetchFriendLibrary(username: string): Promise<FriendLib> {
   const key = `friendlib2:${username}` // 2:旧版会把读不到的存成空收藏
   const hit = readCache<FriendLib>(key, 86400_000)
   if (hit) return hit
-  const { rows, partial } = await pull(username, [2, 3, 5, 4, 1])
+  const { rows, partial } = await pull(username, TYPE_ORDER)
   const lib: FriendLib = { items: rows.map(({ id, type, rate }) => ({ id, type, rate })), fetchedAt: Date.now(), partial }
   writeCache(key, lib)
   return lib

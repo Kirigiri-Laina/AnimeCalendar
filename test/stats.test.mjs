@@ -101,9 +101,39 @@ test('离线统计优先反映待提交状态、清空评分和新收藏，保�
   const { localLibrary } = await load('/src/lib/localStats.ts')
   const { emptyTracking } = await load('/src/lib/store.ts')
   const lib = { items: [item({ id: 1, type: 1, rate: 6 }), item({ id: 2, type: 4 })], fetchedAt: 123, partial: false }
-  const tracking = { ...emptyTracking(), status: { 1: 'watching', 3: 'done' }, watched: { 1: 5 }, rates: { 3: 10 } }
+  const tracking = { ...emptyTracking(), status: { 1: 'watching', 2: 'hold', 3: 'done' }, watched: { 1: 5, 2: 3 }, rates: { 3: 10 } }
   const out = localLibrary(lib, tracking, () => ({ nameCn: '离线新增' }))
-  assert.deepEqual(out.items.map(({ type, rate, ep }) => [type, rate, ep]), [[3, 0, 5], [4, 0, 0], [2, 10, 0]])
+  assert.deepEqual(out.items.map(({ type, rate, ep }) => [type, rate, ep]), [[3, 0, 5], [4, 0, 3], [2, 10, 0]])
   assert.equal(out.items[2].nameCn, '离线新增')
   assert.equal(lib.items[0].rate, 6)
+})
+
+test('收藏汇总、两季对比及图例均按 Bangumi 顺序，搁置单独统计且不影响完成率', async () => {
+  installBrowser()
+  const { default: StatsPage } = await fresh('/src/components/StatsPage.tsx')
+  const { emptyTracking, sanitizePersisted } = await load('/src/lib/store.ts')
+  const { computeStats, TYPE_LABEL, TYPE_ORDER } = await load('/src/lib/stats.ts')
+  const { STATUS_TO_TYPE, TYPE_TO_STATUS } = await load('/src/lib/collection.ts')
+  const { writeCache } = await load('/src/lib/api.ts')
+  const expected = ['想看', '看过', '在看', '搁置', '抛弃']
+  assert.deepEqual(TYPE_ORDER, [1, 2, 3, 4, 5])
+  assert.deepEqual(TYPE_ORDER.map((n) => TYPE_LABEL[n]), expected)
+  const status = { 1: 'wish', 2: 'done', 3: 'watching', 4: 'hold', 5: 'dropped' }
+  assert.deepEqual(TYPE_TO_STATUS, status)
+  assert.deepEqual(Object.values(status).map((s) => STATUS_TO_TYPE[s]), TYPE_ORDER)
+  assert.deepEqual(sanitizePersisted({ tracking: { status: { ...status, 6: 'invalid', 7: 'constructor' } } }).tracking.status, status)
+  const items = TYPE_ORDER.map((n) => item({ id: n, type: n, date: '2026-10-03', ep: n === 4 ? 4 : 0 }))
+  const st = computeStats(items)
+  assert.deepEqual([st.total, st.counts[4], st.bySeason['202610'].counts[4], st.epsWatched, st.drops.n, st.finishRate], [5, 1, 1, 4, 1, 0.5])
+  writeCache('bgm:lib2:test', { items, fetchedAt: 123, partial: false })
+  const render = (statuses) => renderToStaticMarkup(h(StatsPage, {
+    account: { username: 'test', token: '' }, tracking: { ...emptyTracking(), owner: 'test', status: statuses },
+    seasonList: [], friends: [], lookup: () => undefined, onClose() {},
+  }))
+  const html = render(status)
+  assert.deepEqual([...html.matchAll(/class="st-chip"[^>]*>(.*?)<b>/g)].map((m) => m[1]), expected)
+  assert.deepEqual([...html.matchAll(/class="kv"><span>(.*?)<\/span>/g)].map((m) => m[1]).slice(0, 12), [...expected, '完成率', ...expected, '完成率'])
+  const legend = html.split('class="st-legend">')[1].split('</div>')[0]
+  assert.deepEqual([...legend.matchAll(/<\/i>(.+?)<\/span>/g)].map((m) => m[1]), expected)
+  assert.match(render({ 3: 'watching' }), /搁置<b>0<\/b>/)
 })

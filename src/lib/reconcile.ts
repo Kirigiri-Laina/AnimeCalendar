@@ -3,14 +3,16 @@ import { memory } from './memory'
  * 逐字段比较基准、本机和 Bangumi。单边修改直接采用，两边改成不同值时等待选择。
  * 收藏的更新时间可能来自其他字段，不能据此决定哪次修改优先。
  */
-import type { CollectMemo, Tracking, WatchStatus } from '../types'
+import { STATUS_TO_TYPE, TYPE_TO_STATUS } from './collection'
+import type { CollectMemo, Tracking } from '../types'
 import type { PushPatch } from './outbox'
 import { saveItem } from './storage'
 
+export { STATUS_TO_TYPE, TYPE_TO_STATUS }
 export const FIELDS = ['type', 'ep', 'rate', 'tags', 'comment', 'private'] as const
 export type Field = (typeof FIELDS)[number]
 
-/** 一条收藏。type 0 = 没收藏,4 = 搁置(课表按未追显示) */
+/** 收藏类型 0 表示未收藏，1 至 5 对应 Bangumi 的五种状态。 */
 export interface Row {
   type: number
   ep: number
@@ -22,9 +24,6 @@ export interface Row {
 /** bgm 上的一条,at = 收藏的更新时刻(ms,0 = 不知道) */
 export type RemoteRow = Row & { at: number }
 const NONE: RemoteRow = { type: 0, ep: 0, rate: 0, tags: [], comment: '', private: false, at: 0 }
-
-export const STATUS_TO_TYPE: Record<WatchStatus, number> = { wish: 1, done: 2, watching: 3, dropped: 5 }
-export const TYPE_TO_STATUS: Record<number, WatchStatus | undefined> = { 1: 'wish', 2: 'done', 3: 'watching', 5: 'dropped' }
 
 /** 本机时钟与 bgm 可能有误差,相差 5 分钟以内不判断先后(估计值) */
 const CLOCK_SLACK = 5 * 60_000
@@ -212,9 +211,9 @@ function compare(out: Outcome, id: number, r: RemoteRow, ledger: Ledger, now: nu
     delete edited[f]
   }
 
-  // 本机没有状态:搁置的条目不显示;状态缺失且没有取消记录的,是在旧版本中取消的
+  // 2.0.0 不保存搁置状态。即使基准相同，也要恢复搁置，不能推断为旧版取消。
   if (!l.type) {
-    if (ledger.matches(id, 'type', r.type) && r.type !== 4) {
+    if (ledger.matches(id, 'type', r.type) && r.type !== STATUS_TO_TYPE.hold) {
       t.cancelled[id] = { at: edited.type ?? now, was: Ledger.whole(id, r) }
       return
     }
@@ -243,7 +242,7 @@ function compare(out: Outcome, id: number, r: RemoteRow, ledger: Ledger, now: nu
       continue
     }
     // 没有收藏状态的条目只保存在本机,不在 bgm 上新建收藏
-    if (TYPE_TO_STATUS[next.type] || next.type === 4) (patch as any)[f] = a
+    if (TYPE_TO_STATUS[next.type]) (patch as any)[f] = a
   }
 
   // 内容没有变化时不写入:LocalStore 按引用判断本页修改过哪些键,多余的写入会覆盖其他标签页的修改

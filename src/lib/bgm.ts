@@ -8,12 +8,13 @@ import { desktop, nativeRequest } from './desktop'
  * 同步语义:
  *  - 应用内改动 → 立即入队,防抖后逐条写回(bgm API 无删除收藏,本地取消追番不回写,只记下来不再加回)
  *  - bgm 侧改动 → 定期拉取,逐项和本机比较,逐字段合并(reconcile.ts)
- *  - bgm 的"搁置"课表不建模:按未追显示,本地进度保留
+ *  - 五种状态均双向同步。搁置保留进度，不计入待追。
  */
 import type { BgmAccount, CollectMemo, WatchStatus } from '../types'
 import { clearCacheKey, readCache, updateCache, writeCache } from './api'
 import type { PushPatch } from './outbox'
-import { MAX_TAGS, STATUS_TO_TYPE, type RemoteRow, type Row } from './reconcile'
+import { STATUS_TO_TYPE, TYPE_ORDER, type CollType } from './collection'
+import { MAX_TAGS, type RemoteRow, type Row } from './reconcile'
 import { BgmAuthError, ensureOk, isoDate, p1, v0, withP1Fallback } from './p1'
 import { saveItem } from './storage'
 import { unescapeHtml } from './text'
@@ -84,7 +85,7 @@ export function legacyPull(username: string): Record<number, Row> | null {
   const add = (id: number, type: number) =>
     (rows[id] = { type, ep: v.watched?.[id] ?? 0, rate: v.rates?.[id] ?? 0, tags: v.memos?.[id]?.tags ?? [], comment: v.memos?.[id]?.comment ?? '', private: !!v.memos?.[id]?.private })
   for (const [id, st] of Object.entries(v.status)) add(Number(id), STATUS_TO_TYPE[st as WatchStatus])
-  for (const id of v.onHold ?? []) add(id, 4)
+  for (const id of v.onHold ?? []) add(id, STATUS_TO_TYPE.hold)
   return rows
 }
 
@@ -205,7 +206,7 @@ async function collectRemote(page: Pager, size: number, row: (raw: any) => Fetch
   const out: RemotePull = { rows: {}, at, fullAt: prev?.fullAt ?? at, partial: prev?.partial ?? false }
   for (const [id, r] of Object.entries(prev?.rows ?? {})) if (r.type === 2) out.rows[Number(id)] = r
   const since = prev ? prev.at - DAY_MS : 0 // 本机时钟可能不准,多读一天
-  for (const type of [2, 3, 1, 5, 4] as const) {
+  for (const type of TYPE_ORDER) {
     for (let offset = 0; ; offset += size) {
       if (offset >= MAX_ROWS) {
         out.partial = true
@@ -254,7 +255,7 @@ export async function fetchRow(acc: BgmAccount, id: number): Promise<RemoteRow |
   await ensureOk(resp)
   const c = await resp.json()
   if (c.subject_id !== id || c.subject_type !== 2 ||
-      (c.subject?.id != null && c.subject.id !== id) || ![1, 2, 3, 4, 5].includes(c.type))
+      (c.subject?.id != null && c.subject.id !== id) || !TYPE_ORDER.includes(c.type))
     throw Error('Unexpected Bangumi collection')
   const { id: _, ...row } = rowV0(c)
   return { ...row, type: c.type }
@@ -324,7 +325,7 @@ function exclusive<T>(key: string, force: boolean, run: (check: () => void) => P
 
 export interface LibItem {
   id: number
-  type: 1 | 2 | 3 | 4 | 5 // bgm 收藏类型:1 想看 2 看过 3 在看 4 搁置 5 抛弃
+  type: CollType
   rate: number // 0 = 未评分
   ep: number // 看到第几集
   at: string // 收藏更新日 YYYY-MM-DD
@@ -415,7 +416,7 @@ const libP1 = (s: any, type: LibItem['type']): LibItem => {
 async function collectLibrary(page: Pager, size: number, row: (raw: any, type: LibItem['type']) => LibItem, check: () => void): Promise<Library> {
   const items: LibItem[] = []
   let partial = false
-  for (const type of [2, 3, 1, 4, 5] as const) {
+  for (const type of TYPE_ORDER) {
     for (let offset = 0; ; offset += size) {
       if (offset >= MAX_ROWS) {
         partial = true

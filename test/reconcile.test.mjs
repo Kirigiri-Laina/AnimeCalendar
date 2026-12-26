@@ -9,7 +9,7 @@ const NOW = Date.now()
 const BASE = { type: 3, ep: 3, rate: 6, tags: ['旧'], comment: '旧', private: false }
 /** 每项的 [基准, 本机改成, bgm 改成] */
 const VALUES = { type: [3, 2, 5], ep: [3, 5, 4], rate: [6, 8, 9], tags: [['旧'], ['甲'], ['乙']], comment: ['旧', '甲', '乙'], private: [false, true, true] }
-const STATUS = { 1: 'wish', 2: 'done', 3: 'watching', 5: 'dropped' }
+const STATUS = { 1: 'wish', 2: 'done', 3: 'watching', 4: 'hold', 5: 'dropped' }
 
 async function setup() {
   installBrowser()
@@ -122,4 +122,25 @@ test('标签顺序不同不算不一致', async () => {
   const { run } = await setup()
   const r = run({ base: null, local: { ...BASE, tags: ['a', 'b'] }, remote: { ...BASE, tags: ['b', 'a'] } })
   assert.deepEqual([r.push, r.asks], [{}, []])
+})
+
+test('旧版只记有搁置基准，未标取消的条目恢复显示，不产生上传', async () => {
+  const { run } = await setup()
+  const row = { ...BASE, type: 4 }
+  const r = run({ base: row, local: { ...row, type: 0 }, remote: row })
+  assert.deepEqual([r.local, r.push, r.asks], [row, {}, []])
+})
+
+test('五种状态的任意单边切换都可合并，其他字段保持不变', async () => {
+  const { run } = await setup()
+  for (const from of Object.keys(STATUS).map(Number)) {
+    for (const to of Object.keys(STATUS).map(Number)) {
+      const base = { ...BASE, type: from }
+      const next = { ...base, type: to }
+      const a = run({ base, local: base, remote: next })
+      assert.deepEqual([a.local, a.push, a.asks], [next, {}, []])
+      const b = run({ base, local: next, remote: base, edited: { type: NOW } })
+      assert.deepEqual([b.local, b.push, b.asks], [next, from === to ? {} : { type: to }, []])
+    }
+  }
 })

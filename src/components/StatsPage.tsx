@@ -122,9 +122,9 @@ export default function StatsPage({ account, tracking, lookup, onSync, loading, 
           <>
             {!unread && (
               <>
-                {/* ── 状态胶囊行    (bgm 主页「动画 [在看 38] [看过 90]…」)── */}
+                {/* 与 Bangumi 一样，数量为零时也保留状态的位置。 */}
                 <div className="st-chips">
-                  {TYPE_ORDER.filter((ty) => st.counts[ty] > 0).map((ty) => (
+                  {TYPE_ORDER.map((ty) => (
                     <span key={ty} className="st-chip" style={{ '--c': TYPE_VAR[ty] } as CSSProperties}>
                       {t(TYPE_LABEL[ty])}
                       <b>{st.counts[ty].toLocaleString()}</b>
@@ -178,10 +178,7 @@ export default function StatsPage({ account, tracking, lookup, onSync, loading, 
                           </h4>
                           {(
                             [
-                              [t('在看'), b?.counts[3] ?? 0],
-                              [t('看过'), done],
-                              [t('抛弃'), drop],
-                              [t('想看'), b?.counts[1] ?? 0],
+                              ...TYPE_ORDER.map((ty) => [t(TYPE_LABEL[ty]), b?.counts[ty] ?? 0]),
                               [t('完成率'), pct(done + drop ? done / (done + drop) : null)],
                             ] as [string, number | string][]
                           ).map(([k, v]) => (

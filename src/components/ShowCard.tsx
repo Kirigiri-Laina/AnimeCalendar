@@ -1,3 +1,4 @@
+import { statusLabel, type WatchStatus } from '../lib/collection'
 import { Fragment, useState, type CSSProperties } from 'react'
 import type { FriendsMap, Show, Tracking } from '../types'
 import { airedEps, behindCount, continuity } from '../lib/progress'
@@ -94,8 +95,8 @@ export function epMark(show: Show, o: Occurrence): Mark {
   return o.ep === 1 ? 'first' : null
 }
 
-/** 底块的颜色:在看分三种(有未观看 / 等更新 / 本周已看),想看、看过、抛弃各一种,没收藏的没有底块 */
-export type Mood = 'todo' | 'next' | 'seen' | 'wish' | 'done' | 'dropped' | ''
+// 在看按进度细分，其余收藏直接使用对应的状态。
+export type Mood = 'todo' | 'next' | 'seen' | Exclude<WatchStatus, 'watching'> | ''
 export function moodOf(show: Show, tracking: Tracking, now: number, aired?: boolean): Mood {
   const st = tracking.status[show.id]
   if (st === 'watching') return behindCount(show, tracking, now) > 0 ? 'todo' : aired ? 'seen' : 'next'
@@ -157,6 +158,7 @@ export default function ShowCard({
     selected ? 'sel' : '',
     `m-${moodOf(show, tracking, now, airedMark)}`,
   ].join(' ')
+  const statusText = tracking.status[show.id] ? t(statusLabel(tracking.status[show.id])) : ''
   const prog = progressOf(show, tracking, now)
   const free = !tracking.status[show.id] // 没收藏:给评分和类型,帮着决定要不要看
   const few = show.ratingTotal !== undefined && show.ratingTotal < MIN_VOTES
@@ -167,8 +169,8 @@ export default function ShowCard({
       data-id={show.id}
       style={prog?.style}
       onClick={() => onOpen(show.id)}
-      title={[show.nameJp, prog?.tip].filter(Boolean).join('\n')}
-      aria-label={[displayName(show), second, note, behind > 0 ? t('未观看 {n} 话', { n: behind }) : ''].filter(Boolean).join(' ')}
+      title={[show.nameJp, statusText, prog?.tip].filter(Boolean).join('\n')}
+      aria-label={[displayName(show), second, note, statusText, behind > 0 ? t('未观看 {n} 话', { n: behind }) : ''].filter(Boolean).join(' ')}
     >
       <Cover show={show} width={coverWidth} />
       <span className="body">
@@ -179,8 +181,7 @@ export default function ShowCard({
           {behind > 0 ? <span className="todo">{t('未观看 {n} 话', { n: behind })}</span> : null}
           {status === 'watching' && behind === 0 && airedMark ? <span>{t('已看')}</span> : null}
           {status === 'wish' && !show.upcoming ? <span className="tag-wish">{t('想看')}</span> : null}
-          {status === 'done' ? <span>{t('看过')}</span> : null}
-          {status === 'dropped' ? <span>{t('抛弃')}</span> : null}
+          {status === 'done' || status === 'hold' || status === 'dropped' ? <span>{statusText}</span> : null}
           {wish !== undefined ? <span title={t('Bangumi 想看人数')}>♡{fmtCount(wish)}</span> : null}
           {show.upcoming && show.sourceType ? <span>{show.sourceType.replace(/(改编)?动画$/, '')}</span> : null}
           {free && show.score ? <span title={few ? t('仅 {n} 人评分，评分仅供参考', { n: show.ratingTotal! }) : undefined}>★{show.score.toFixed(1)}{few ? '?' : ''}</span> : null}
@@ -198,7 +199,8 @@ export default function ShowCard({
 
 /** 只有封面的小卡:手机月课表用,悬停看片名和话数 */
 export function MiniCard({ show, tracking, hint, mark, dim, onOpen }: { show: Show; tracking: Tracking; hint: string; mark?: Mark; dim?: boolean; onOpen: (id: number) => void }) {
-  const label = hint ? `${displayName(show)} · ${hint}` : displayName(show)
+  const st = tracking.status[show.id]
+  const label = [displayName(show), hint, st ? t(statusLabel(st)) : ''].filter(Boolean).join(' · ')
   return (
     <button className={`mini-card st-${tracking.status[show.id] ?? 'none'}${dim ? ' aired' : ''}`} onClick={() => onOpen(show.id)} title={label} aria-label={label}>
       <Cover show={show} mark={mark} />

@@ -11,7 +11,8 @@ import { clearAccountCaches, invalidateRequests, verifyToken, fetchRow, lastPull
 import { refreshIfNeeded } from './oauth'
 import { Outbox, adoptLegacyQueue, type PushPatch, type PushSummary } from './outbox'
 import { BgmAuthError } from './p1'
-import { FIELDS, Ledger, NO_PROBE, STATUS_TO_TYPE, choose, localRow, reconcile, type Conflict, type Field, type Probe } from './reconcile'
+import { STATUS_TO_TYPE } from './collection'
+import { FIELDS, Ledger, NO_PROBE, choose, localRow, reconcile, type Conflict, type Field, type Probe } from './reconcile'
 import { swapTracking, type LocalStore } from './store'
 
 export interface SyncState extends PushSummary {

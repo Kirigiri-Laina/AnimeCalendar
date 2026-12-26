@@ -1,3 +1,4 @@
+import { COLLECTION_STATES } from '../lib/collection'
 import Icon from './Icon'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { getDisk, subscribeDisk } from '../lib/persistence'
@@ -38,13 +39,6 @@ interface Props {
   onTag?: (tag: string) => void // 点题材标签 → 按标签筛选
   onClose: () => void
 }
-
-const STATUS_BTNS: { k: WatchStatus; label: string }[] = [
-  { k: 'wish', label: '想看' },
-  { k: 'watching', label: '在看' },
-  { k: 'done', label: '看过' },
-  { k: 'dropped', label: '抛弃' },
-]
 
 /** bgm.tv 官方评分文案(1~10),取自其收藏窗口 */
 const RATE_CAPTIONS = ['', '不忍直视', '很差', '差', '较差', '不过不失', '还行', '推荐', '力荐', '神作', '超神作'] as const
@@ -164,9 +158,10 @@ export function DetailBody(props: Props) {
         <div className="dm-sec">
           <div className="sec-t">{t('追番状态')}</div>
           <div className="status-row">
-            {STATUS_BTNS.map((b) => (
+            {COLLECTION_STATES.map((b) => (
               <button
                 key={b.k}
+                aria-pressed={status === b.k}
                 className={status === b.k ? `on-${b.k}` : ''}
                 onClick={() => onSetStatus(show.id, status === b.k ? null : b.k)}
               >
@@ -176,7 +171,7 @@ export function DetailBody(props: Props) {
           </div>
         </div>
 
-        {(status === 'watching' || watched > 0) && (
+        {(status === 'watching' || status === 'hold' || watched > 0) && (
           <div className="dm-sec">
             <div className="sec-t">{t('观看进度')}</div>
             <div className="ep-stepper">

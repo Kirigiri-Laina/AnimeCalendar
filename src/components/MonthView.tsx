@@ -1,3 +1,4 @@
+import { statusLabel } from '../lib/collection'
 import { useMemo, useState } from 'react'
 import type { FriendsMap, Settings, Show, Tracking } from '../types'
 import { addDays, airDay, dayNumber, dayOrder } from '../lib/time'
@@ -103,7 +104,7 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
           <button
             key={`${e.show.id}-${e.occ.ep}`}
             className={`mg-entry${e.aired ? ' aired' : ''} m-${monthMood(e)}`}
-            title={`${displayName(e.show)} ${epShort(e.show, e.occ)}`}
+            title={[displayName(e.show), epShort(e.show, e.occ), tracking.status[e.show.id] && t(statusLabel(tracking.status[e.show.id]))].filter(Boolean).join(' · ')}
             onClick={() => onOpen(e.show.id)}
           >
             <span className="nm">{displayName(e.show)}</span>

@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
 import { desktop } from './desktop'
-import type { BgmAccount } from '../types'
+import type { BgmAccount, Tracking } from '../types'
+import type { RemotePull } from './bgm'
+import { STATUS_TO_TYPE } from './collection'
 import { memory } from './memory'
 import { DATA_KEY, DEFAULT_SETTINGS, sanitizePersisted } from './store'
 
@@ -53,7 +55,7 @@ export function splitLocal(raw: string | null, username?: string) {
   const shared = JSON.stringify({ settings: prefs, filters, overrides })
   if (!username || tracking.owner !== username) return { shared, parts: {} }
   const { watched, owner, ...record } = tracking
-  return { shared, parts: { collections: JSON.stringify({ ...record, friends }), episodes: JSON.stringify(watched) } }
+  return { shared, parts: { collections: JSON.stringify({ ...record, friends, format: 2 }), episodes: JSON.stringify(watched) } }
 }
 
 function prepare(key: string) {
@@ -108,6 +110,18 @@ export async function flushDisk() {
   if (state.failed) throw Error('Database write failed')
 }
 
+// 2.0.0 仅在上次同步快照中保留搁置。升级不产生编辑记录，也不能覆盖离线改动或恢复已隐藏的条目。
+function restoreHolds(tracking: Tracking, raw: string) {
+  const pull: RemotePull | undefined = parse(raw)?.v
+  for (const [key, row] of Object.entries(pull?.rows ?? {})) {
+    const id = Number(key)
+    if (!Number.isSafeInteger(id) || id <= 0 || row?.type !== STATUS_TO_TYPE.hold) continue
+    if (!tracking.status[id] && !tracking.cancelled[id] && tracking.edited[id]?.type === undefined) {
+      tracking.status[id] = 'hold'
+    }
+  }
+}
+
 function hydrate(local: Local, token?: string) {
   const prefs = parse(local.prefs)
   const { parts, profile: account } = local
@@ -117,6 +131,7 @@ function hydrate(local: Local, token?: string) {
     settings: { ...prefs.settings, friends: account ? collections.friends ?? [] : [] },
     tracking: account ? { ...collections, watched: parse(parts.episodes), owner: account.username } : {},
   })
+  if (account && !collections.format && parts.remote_pull) restoreHolds(saved.tracking, parts.remote_pull)
   memory.listen()
   memory.clear()
   profile = account

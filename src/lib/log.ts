@@ -29,7 +29,7 @@ export function appendLog(evs: Omit<CapsuleEvent, 'id'>[]) {
   saveItem(LOG_KEY, JSON.stringify([...add.reverse(), ...cur].slice(0, MAX)))
 }
 
-const KIND: Record<WatchStatus, CapsuleEvent['kind']> = { wish: 'wish', done: 'done', watching: 'watching', dropped: 'drop' }
+const KIND: Record<WatchStatus, CapsuleEvent['kind']> = { wish: 'wish', done: 'done', watching: 'watching', hold: 'hold', dropped: 'drop' }
 
 /** 两份 tracking 的差异 → 事件(状态变化 / 进度前进 / 打分) */
 export function diffTracking(prev: Tracking, next: Tracking, find: (id: number) => Show | undefined, now: number): Omit<CapsuleEvent, 'id'>[] {

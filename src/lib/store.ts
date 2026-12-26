@@ -1,4 +1,5 @@
 import { memory } from './memory'
+import { isWatchStatus } from './collection'
 import type { AirFix, Cancelled, CollectMemo, Edited, Settings, Tracking, WatchStatus } from '../types'
 import type { Continuity } from './progress'
 import { detectLang } from './i18n'
@@ -115,7 +116,7 @@ export function sanitizePersisted(p: any): Persisted {
   return {
     settings,
     tracking: {
-      status: mapOf<WatchStatus>(tr.status, (v) => ['wish', 'watching', 'done', 'dropped'].includes(v)),
+      status: mapOf<WatchStatus>(tr.status, isWatchStatus),
       watched: mapOf<number>(tr.watched, (v) => Number.isFinite(v) && v >= 0),
       rates: mapOf<number>(tr.rates, (v) => Number.isInteger(v) && v >= 1 && v <= 10),
       memos: mapOf<CollectMemo>(tr.memos, (v) => typeof v === 'object' && v !== null && (v.tags === undefined || Array.isArray(v.tags))),

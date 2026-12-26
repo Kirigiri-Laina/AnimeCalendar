@@ -1,6 +1,6 @@
 import type { Show, Tracking } from '../types'
 import type { LibItem, Library } from './bgm'
-import { STATUS_TO_TYPE } from './reconcile'
+import { STATUS_TO_TYPE } from './collection'
 
 /** 收藏字段取当前账号的本机副本。搁置和仅从课表隐藏的收藏仍计入 Bangumi 统计。 */
 export function localLibrary(cached: Library | null, tracking: Tracking, lookup: (id: number) => Show | undefined): Library | null {
@@ -11,8 +11,8 @@ export function localLibrary(cached: Library | null, tracking: Tracking, lookup:
   for (const id of ids) {
     const prior = saved.get(id)
     const status = tracking.status[id]
-    if (!status && !tracking.cancelled[id] && prior?.type !== 4 && !cached?.partial) continue
-    const type = (status ? STATUS_TO_TYPE[status] : prior?.type) as LibItem['type']
+    if (!status && !tracking.cancelled[id] && !cached?.partial) continue
+    const type = status ? STATUS_TO_TYPE[status] : prior?.type
     if (!type) continue
     const show = prior ? undefined : lookup(id)
     const edit = Math.max(0, ...Object.values(tracking.edited[id] ?? {}))

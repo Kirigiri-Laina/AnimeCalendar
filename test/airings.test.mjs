@@ -199,3 +199,25 @@ test('仓库里所有归档季:每部番都能算出日程,不死循环', async 
     }
   }
 })
+
+test('详情按 Bangumi 顺序提供五种状态。搁置保留进度，退出追更和日历', async () => {
+  const { render, props, find, buildIcs } = await setup()
+  const { isTracked, behindCount } = await load('/src/lib/progress.ts')
+  const show = find(393010)
+  const id = show.id
+  const tracking = { ...props.tracking, status: { [id]: 'hold' }, watched: { [id]: 3 }, rates: { [id]: 8 } }
+  const detail = await render('DetailModal', { show, tracking })
+  const buttons = detail.split('class="status-row">')[1].split('</div>')[0]
+  assert.deepEqual([...buttons.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]), ['想看', '看过', '在看', '搁置', '抛弃'])
+  assert.match(buttons, /aria-pressed="true" class="on-hold">搁置/)
+  assert.match(detail, /class="val">3</)
+  const card = await render('ShowCard', { show, tracking })
+  assert.match(card, /st-hold.*m-hold/)
+  assert.match(card, /aria-label="[^"]*搁置/)
+  assert.equal(isTracked(tracking, id), false)
+  assert.equal(behindCount(show, tracking, NOW), 0)
+  assert.doesNotMatch(buildIcs([show], tracking, NOW), /BEGIN:VEVENT/)
+  const active = { ...tracking, status: { [id]: 'watching' } }
+  assert.equal(isTracked(active, id), true)
+  assert.match(buildIcs([show], active, NOW), /BEGIN:VEVENT/)
+})

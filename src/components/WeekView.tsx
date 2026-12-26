@@ -1,3 +1,4 @@
+import { statusLabel } from '../lib/collection'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { FriendsMap, Settings, Show, Tracking } from '../types'
 import { hhmm } from '../lib/time'
@@ -179,7 +180,10 @@ export default function WeekView({
           const prog = progressOf(s, tracking, now)
           const ep = c.occ && epCountable(s, c.occ.t) ? (c.occ.epEnd > c.occ.ep ? t('第 {a}～{b} 话', { a: c.occ.ep, b: c.occ.epEnd }) : t('第 {n} 话', { n: c.occ.ep })) : ''
           const end = mk ? t(mk === 'final' ? '完结' : '首播') : ''
-          const my = behind > 0 ? <em>{t('未观看 {n} 话', { n: behind })}</em> : tracking.status[s.id] === 'wish' ? t('想看') : mine ? t('已看至第 {n} 话', { n: tracking.watched[s.id] ?? 0 }) : tracking.status[s.id] === 'done' ? t('看过') : tracking.status[s.id] === 'dropped' ? t('抛弃') : null
+          const status = tracking.status[s.id]
+          const my = behind > 0 ? <em>{t('未观看 {n} 话', { n: behind })}</em>
+            : status === 'watching' ? t('已看至第 {n} 话', { n: tracking.watched[s.id] ?? 0 })
+            : status ? t(statusLabel(status)) : null
           return (
             <Fragment key={keyOf(c)}>
               {i === nowAt && nowLine}

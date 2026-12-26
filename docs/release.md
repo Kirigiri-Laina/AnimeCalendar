@@ -1,3 +1,9 @@
+## 2.0.1 更新
+
+- 详情、课表筛选和统计统一采用 Bangumi 动画收藏的顺序，依次为 **想看、看过、在看、搁置、抛弃**。
+- 「搁置」支持双向同步和离线修改。保留已看话数、评分、标签、吐槽和私密设置，暂停待追提醒。切回「在看」即可接着看。
+- 已使用 2.0.0 的用户关闭旧应用并替换程序即可。上次同步快照中的搁置记录可离线恢复。未同步过的记录可在登录后点「立即同步」获取。
+
 ## 第二版
 
 - **课表可离线使用。** 安装包附带当季、下季和 51 个历史季度。启动后按 GitHub 文件清单增量更新，新快照校验失败时保留原课表。
@@ -17,4 +23,4 @@ Windows 需要 WebView2，程序未做商业代码签名。macOS 12 或更高版
 
 **从 1.0 升级**请先在旧版完成同步，再关闭并替换应用。进入「设置 → 账号」填写 [Bangumi 个人访问令牌](https://next.bgm.tv/demo/access-token)。旧版未上传的会话数据无法迁移。取消追番只会在本机隐藏，不会删除 Bangumi 收藏。
 
-[使用说明](https://github.com/Kirigiri-Laina/BangumiTimetable/blob/v2.0.0/README.md) · [数据来源与同步限制](https://github.com/Kirigiri-Laina/BangumiTimetable/blob/v2.0.0/docs/data.md) · [许可与署名](https://github.com/Kirigiri-Laina/BangumiTimetable/blob/v2.0.0/NOTICE.md)
+[使用说明](https://github.com/Kirigiri-Laina/BangumiTimetable/blob/v2.0.1/README.md) · [数据来源与同步限制](https://github.com/Kirigiri-Laina/BangumiTimetable/blob/v2.0.1/docs/data.md) · [许可与署名](https://github.com/Kirigiri-Laina/BangumiTimetable/blob/v2.0.1/NOTICE.md)
