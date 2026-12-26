@@ -751,3 +751,101 @@ test('回退进度只取消正片，保留已标记的特别篇', async () => {
   assert.deepEqual([...bgm.row('t', 1).marks.keys()], [1002])
   assert.equal(e.get().failed[0].reason, 'invalid-episodes')
 })
+
+test('新建收藏后尚未再次拉取，远端删除与本机继续评分必须触发冲突', async () => {
+  const { bgm, e, rec } = await open()
+  e.setStatus(1, 'watching')
+  await e.flush()
+  assert.equal(bgm.row('t', 1).type, 3)
+  bgm.remove('t', 1)
+  e.setRate(1, 8)
+  await e.flush()
+  assert.equal(rec().rates[1], 8)
+  assert.equal(e.get().conflicts[0]?.remote, 0)
+  assert.equal(bgm.row('t', 1), undefined)
+  e.resolveAll('local')
+  await e.flush()
+  assert.equal(bgm.row('t', 1).rate, 8)
+})
+
+test('远端删除未解决的评分冲突时，不清除本机的评分', async () => {
+  const { bgm, e, rec } = await open()
+  bgm.put('t', 1, { rate: 6 })
+  await e.sync()
+  e.setRate(1, 8)
+  bgm.put('t', 1, { rate: 9 })
+  await e.flush()
+  assert.equal(e.get().conflicts[0]?.field, 'rate')
+  bgm.remove('t', 1)
+  await e.sync(true)
+  assert.equal(rec().rates[1], 8)
+  assert.equal(e.get().conflicts.length, 1)
+  assert.equal(e.get().conflicts[0].remote, 0)
+})
+
+test('同一部作品同时调整不同字段，上传前保留网站改动', async () => {
+  const { bgm, e, rec } = await open()
+  bgm.put('t', 1, { rate: 6, ep: 3, comment: '初始' })
+  await e.sync()
+  bgm.put('t', 1, { ep: 1, comment: '网站已更新' })
+  e.setRate(1, 8)
+  await e.flush()
+  assert.deepEqual([rec().watched[1], rec().memos[1].comment, bgm.row('t', 1).rate], [1, '网站已更新', 8])
+  assert.equal(e.get().conflicts.length, 0)
+  assert.deepEqual(bgm.log.filter(isWrite).map((r) => r.body), [{ rate: 8 }])
+})
+
+test('关闭启动同步后等待配置间隔，返回窗口受 5 分钟限制，断网重连和停止监听分别生效', async (t) => {
+  const { e, store } = await open()
+  const win = new EventTarget()
+  const doc = new EventTarget()
+  const old = [globalThis.window, globalThis.document]
+  globalThis.window = win
+  globalThis.document = doc
+  doc.hidden = false
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.now() })
+  let calls = 0
+  const sync = e.sync.bind(e)
+  let ongoing
+  e.sync = (...args) => { calls++; return ongoing = sync(...args) }
+  const settings = (patch) => store.update({ settings: { ...store.get().settings, ...patch } })
+  settings({ syncStartup: false, syncInterval: 15, syncOnline: true, syncFocus: true })
+  const stop = e.start()
+  try {
+    t.mock.timers.tick(4 * 60000)
+    win.dispatchEvent(new Event('focus'))
+    assert.equal(calls, 0)
+    t.mock.timers.tick(60000)
+    win.dispatchEvent(new Event('focus'))
+    await ongoing
+    assert.equal(calls, 1)
+    t.mock.timers.tick(14 * 60000)
+    assert.equal(calls, 1)
+    t.mock.timers.tick(60000)
+    await ongoing
+    assert.equal(calls, 2)
+    doc.hidden = true
+    t.mock.timers.tick(16 * 60000)
+    assert.equal(calls, 2)
+    doc.hidden = false
+    doc.dispatchEvent(new Event('visibilitychange'))
+    await ongoing
+    assert.equal(calls, 3)
+    win.dispatchEvent(new Event('online'))
+    await ongoing
+    assert.equal(calls, 4)
+    settings({ syncInterval: 0, syncOnline: false, syncFocus: false })
+    t.mock.timers.tick(60 * 60000)
+    win.dispatchEvent(new Event('online'))
+    win.dispatchEvent(new Event('focus'))
+    assert.equal(calls, 4)
+    stop()
+    settings({ syncInterval: 15, syncOnline: true, syncFocus: true })
+    t.mock.timers.tick(60 * 60000)
+    win.dispatchEvent(new Event('online'))
+    assert.equal(calls, 4)
+  } finally {
+    stop()
+    ;[globalThis.window, globalThis.document] = old
+  }
+})

@@ -1,5 +1,6 @@
 import Icon from './Icon'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { getDisk, subscribeDisk } from '../lib/persistence'
 import type { AirFix, CollectMemo, FriendsMap, Settings, Show, Tracking, WatchStatus } from '../types'
 import CachedCover from './CachedCover'
 import { fetchSubject, type SubjectInfo } from '../lib/api'
@@ -411,6 +412,7 @@ function MemoForm({
   const [comment, setComment] = useState(memo?.comment ?? '')
   const [priv, setPriv] = useState(memo?.private ?? false)
   const [savedAt, setSavedAt] = useState(0)
+  const disk = useSyncExternalStore(subscribeDisk, getDisk, getDisk)
 
   const parsedTags = useMemo(() => splitTags(tagsText), [tagsText])
   const { patch, overTags } = memoEdits(base, { tags: parsedTags, comment: comment.trim(), private: priv })
@@ -476,7 +478,8 @@ function MemoForm({
           <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} /> {t('仅自己可见')}
         </label>
         {overTags && <span style={{ color: 'var(--red)', fontSize: 11 }}>{t('标签不超过 {n} 个', { n: MAX_TAGS })}</span>}
-        {savedAt > 0 && !dirty && stored && <span className="saved">{t('已保存')}</span>}
+        {savedAt > 0 && !dirty && <span className="saved">{!stored || disk.failed || disk.unavailable
+          ? t('存储异常') : disk.saving ? t('正在保存…') : t('已保存')}</span>}
       </div>
     </div>
   )

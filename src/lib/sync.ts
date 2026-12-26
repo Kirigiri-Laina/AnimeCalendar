@@ -235,7 +235,7 @@ export class SyncEngine {
   /** 拉取、比较、写回。force = 用户点的:重试被拒的、不用缓存。 */
   sync(force = false): Promise<void> {
     const s = this.session
-    if (!s || !this.state.account?.token) return Promise.resolve()
+    if (!s || !this.state.account?.token || this.state.switching) return Promise.resolve()
     if (s.syncing) {
       if (!force || s.full) return s.syncing
       return s.syncing.then(() => this.session === s ? this.sync(true) : undefined)
@@ -400,6 +400,7 @@ export class SyncEngine {
     const settings = () => this.local.get().settings
     const active = () => !document.hidden && navigator.onLine !== false
     if (settings().syncStartup && navigator.onLine !== false) void this.sync()
+    else if (!this.triedAt) this.triedAt = Date.now()
     const poll = () => {
       const minutes = settings().syncInterval
       if (active() && minutes && Date.now() - this.triedAt >= minutes * 60_000) void this.sync()

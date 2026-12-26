@@ -19,6 +19,8 @@ import { conflictField, conflictValue, syncLines } from '../lib/syncText'
 /** Bangumi 各域名登录互不相通,按自己常用的点 */
 export const BGM_DOMAINS = ['bgm.tv', 'bangumi.tv', 'chii.in']
 
+declare const __APP_VERSION__: string
+
 const sections = {
   general: '通用', timetable: '课表', account: '账号', sync: '同步', friends: '好友', public: '公开课表', storage: '存储', about: '关于',
 }
@@ -307,7 +309,7 @@ export default function SettingsPanel({
         </>}
         {section === 'storage' && <StoragePanel settings={settings} onChange={onChange} />}
         {section === 'about' && <>
-        <div className="profile-card"><div><b>Bangumi Timetable</b><small>v2.0.0 · MIT</small></div>
+        <div className="profile-card"><div><b>Bangumi Timetable</b><small>v{__APP_VERSION__} · MIT</small></div>
           <a className="iconbtn" href="https://github.com/Kirigiri-Laina/BangumiTimetable" target="_blank" rel="noreferrer">GitHub</a>
         </div>
         <div className="set-row">
@@ -342,7 +344,6 @@ export default function SettingsPanel({
         </details>}
         {account && sync.conflicts.length > 0 && (
           <div className="sync-choose">
-            {sync.conflicts.length > 0 && (
               <div className="bgm-acc sync-all">
                 <span>{t('{n} 项记录需要选择', { n: sync.conflicts.length })}</span>
                 {(['local', 'remote'] as const).map((side) => (
@@ -352,7 +353,6 @@ export default function SettingsPanel({
                 ))}
                 <button className="iconbtn" onClick={onClose}>{t('稍后处理')}</button>
               </div>
-            )}
             <div className="sync-list">
               {sync.conflicts.map((c) => (
                 <div key={`${c.id}-${c.field}`} className="sync-item">

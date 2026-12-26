@@ -21,7 +21,7 @@ export default function SyncIndicator({ sync, onOpen }: { sync: SyncState; onOpe
   const count = waiting + failed.length
   const text = fail ? t('存储异常') : !account ? t('登录') : conflicts.length ? t('待选择 {n}', { n: conflicts.length })
     : busy ? t('正在同步…') : !online ? t('离线') : !account.token || account.invalid ? t('本机模式') : failed.length ? t('上传失败')
-    : error ? t('同步未完成') : waiting ? t('待上传') : disk.saving ? t('正在保存…') : sync.at ? t('已同步') : t('立即同步')
+    : error ? t('同步未完成') : waiting ? t('待上传') : disk.saving ? t('正在保存…') : sync.at ? t('已同步') : t('同步')
   return (
     <button className={`sync-indicator${issue ? ' warn' : busy ? ' busy' : online && account?.token && sync.at && !count ? ' ok' : ''}`}
       onClick={onOpen} title={sync.at ? t('上次同步：{t}', { t: new Date(sync.at).toLocaleString() }) : text}>

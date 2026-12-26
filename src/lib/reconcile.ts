@@ -267,7 +267,11 @@ function missing(out: Outcome, id: number, partial: boolean, ledger: Ledger, pro
   }
   if (partial) return
   if (!probe.gone.has(id)) return void out.needGone.push(id) // 分页读取期间列表会变化,可能漏读,需要单独查询确认
-  const changed = FIELDS.some((f) => ledger.matches(id, f, l[f]) === false)
+  // 新建时可能只确认了收藏状态。其他字段尚无基准时，也要保护其间的本机编辑。
+  const changed = FIELDS.some((f) => {
+    const same = ledger.matches(id, f, l[f])
+    return same === undefined ? t.edited[id]?.[f] !== undefined || !empty(l[f]) : !same
+  })
   if (l.type && changed) return void out.conflicts.push({ id, field: 'type', base: ledger.value(id, 'type'), local: l.type, remote: 0 })
   // bgm 上的收藏已删除:本机同步取消,观看进度保留
   writeRow(t, id, { ...NONE, ep: l.ep })

@@ -82,7 +82,10 @@ function schedule() {
       pending = false
       const prefs = lastPrefs !== committed.prefs ? lastPrefs : null
       const parts = Object.fromEntries(Object.entries(sections).filter(([k, v]) => v !== committed[k]))
-      if (prefs === null && !Object.keys(parts).length) continue
+      if (prefs === null && !Object.keys(parts).length) {
+        if (state.failed) set({ failed: false })
+        continue
+      }
       await invoke('save_local', { owner: profile?.id ?? null, prefs, parts })
       Object.assign(committed, parts, prefs !== null ? { prefs } : {})
       set({ failed: false })
