@@ -346,3 +346,43 @@ test('历史条目缺少完结信息时停止推算，后来的正片记录仍�
   assert.equal(occurrencesBetween(data.get(1),p.lo,p.hi).length,0)
   assert.deepEqual(ids(roster(candidates(quarterIndex(data.values()),p),p,settings,now,false).main),[2])
 })
+
+test('非顺序放送按真实日期索引，连续年份误填隔离后只在前后周期一致时推算', () => {
+  const item=show(1,{dates:['2027-01-05','2026-09-02','2027-08-07','2027-03-02']})
+  const pool=quarterIndex([item])
+  for(const date of [day(2026,9,2),day(2027,8,7)]){
+    const p=period(date,'day')
+    assert.deepEqual(ids(roster(candidates(pool,p),p,settings,now,false).main),[1])
+  }
+  const a=show(2,{begin:at('2021-12-25T10:00:00Z'),end:at('2022-01-15T10:00:00Z'),
+    dates:['2021-12-25','2022-12-01','2022-12-08','2022-01-15'],epsTotal:4})
+  const b=show(3,{begin:at('2024-01-02T11:00:00Z'),end:at('2024-01-12T11:00:00Z'),
+    dates:['2024-01-02','2023-01-05','2023-01-09','2024-01-12'],epsTotal:4})
+  const data=buildTimeline({seasons:[],packs:{},timeline:{}},[a,b],null,
+    {byId:new Map(),subjects:{},t:now},{entries:{}},now)
+  assert.equal(epTime(data.get(2),2),at('2022-01-01T10:00:00Z'))
+  assert.equal(evidence(data.get(2),2),'estimated')
+  assert.equal(epTime(data.get(3),2),null)
+  assert.equal(a.dates[1],'2022-12-01')
+  assert.equal(b.dates[1],'2023-01-05')
+})
+
+test('各季度独立检索的放送事件之和等于一段连续查询，不在跨季边界重复', () => {
+  const first=quarterDay('201401')
+  const after=quarterDay('202704')
+  const key=({show,occ,day})=>[show.id,occ.ep,occ.epEnd,occ.t,dayNumber(day),!!occ.broadcast].join('/')
+  const all=airings([...snapshot.values()],first,dayNumber(after)-dayNumber(first),settings,now)
+  const expected=new Set(all.map(key))
+  assert.equal(expected.size,all.length)
+  let count=0
+  for(let cursor=first;dayNumber(cursor)<dayNumber(after);cursor=moveDay(cursor,'season',1)){
+    const p=period(cursor,'season')
+    const events=airings(candidates(snapshotIndex,p),cursor,p.days,settings,now)
+    for(const event of events){
+      assert.ok(expected.delete(key(event)),key(event))
+      count++
+    }
+  }
+  assert.equal(count,all.length)
+  assert.equal(expected.size,0)
+})

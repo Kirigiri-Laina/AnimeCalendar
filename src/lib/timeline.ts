@@ -43,6 +43,30 @@ function overlay(old: Show | undefined, current: Show): Show {
 
 const dateAt = (d?: string | null) => d ? Date.parse(d + 'T00:00:00+09:00') : NaN
 
+/** 连续几话的年份误填时，单个异常值检查无法识别。
+ * 只在首播和首话日期相符、集序倒退接近一年、记录落在已知播期外时隔离。
+ * 不改写原始日期。中间缺口仍须满足相邻记录与周期一致，才能标为预计。
+ */
+function checkedDates(show: Show, dates: Show['dates']) {
+  if (!dates?.length || !show.begin || !dates[0] || Math.abs(dateAt(dates[0]) - show.begin) > 3 * DAY_MS) return dates
+  let last = dates[0]
+  for (const day of dates) {
+    if (!day) continue
+    if (day < last && dateAt(last) - dateAt(day) > 300 * DAY_MS) {
+      const first = show.begin - 14 * DAY_MS
+      const end = show.end ? show.end + 14 * DAY_MS : Infinity
+      // 已确认正常回到原播期时才过滤完结日以后的日期，保留可能的续播。
+      const returned = dateAt(day) >= first && dateAt(day) <= end
+      return dates.map((d) => {
+        const at = dateAt(d)
+        return at < first || (returned && at > end) ? null : d
+      })
+    }
+    last = day
+  }
+  return dates
+}
+
 /** 没有完结依据的旧条目不能从开播日起无限推算。已记录的日期始终可以越过推算边界。 */
 function forecastLimit(show: Show, now: number): number | undefined {
   if (show.airFix?.eps || show.epsTotal) return
@@ -89,7 +113,7 @@ export function buildTimeline(history: HistoryData, live: Show[], upcoming: Upco
       continue
     }
     const lite = bd.subjects[id]
-    const dates = bd.episodes?.[id] ?? show.dates
+    const dates = checkedDates(show, bd.episodes?.[id] ?? show.dates)
     const firstAirDate = show.firstAirDate ?? lite?.d
     const schedule = dates ?? (!show.begin && firstAirDate && Number.isFinite(dateAt(firstAirDate)) ? [firstAirDate] : undefined)
     const reported = show.epsTotal ?? lite?.e

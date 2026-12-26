@@ -14,8 +14,16 @@ export function quarterIndex(shows: Iterable<Show>): QuarterIndex {
   for (const show of shows) {
     const dates = show.dates ?? []
     const fixed = show.airFix
+    // 集序与放送顺序可以不同，例如两段同时更新。区间须覆盖中间所有有效记录。
+    let earliest: string | undefined
+    let latestDate: string | undefined
+    for (const d of dates) {
+      if (!d) continue
+      if (!earliest || d < earliest) earliest = d
+      if (!latestDate || d > latestDate) latestDate = d
+    }
     const points = [show.begin, show.end, show.projectionEnd, show.lineupSeason && seasonStartOf(show.lineupSeason),
-      ...[dates.find(Boolean), [...dates].reverse().find(Boolean), show.firstAirDate, fixed?.advanceAt,
+      ...[earliest, latestDate, show.firstAirDate, fixed?.advanceAt,
         fixed?.anchorAt, ...(fixed?.interruptions ?? []).map((p) => p.resume), fixed?.broadcast?.start, fixed?.broadcast?.through, ...Object.values(fixed?.epDates ?? {})].map((date) => date ? Date.parse(date) : NaN)]
       .filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
     if (!points.length) continue
