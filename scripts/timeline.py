@@ -11,8 +11,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from airdates import Days, read_dump, refresh
-from bake_season import BD_CACHE, JST, OUT_DIR, bgm_id_and_sites, corrected_begin, parse_bd_time, period_days
-from build_live import drop_empty, local_season, ms, text
+from bake_season import BD_CACHE, JST, OUT_DIR, bgm_id_and_sites, corrected_begin, parse_bd_time
+from formats import BD_TYPES, cadence
+from build_live import drop_empty, ms, text
 
 FIRST = datetime(2014, 1, 1, tzinfo=JST)
 
@@ -49,7 +50,7 @@ def metadata(dataset: dict, enh: dict, archived: dict, now: datetime) -> dict[in
     """补齐 2014 年前首播仍在放送、遗漏归档和已变更的常规档位。"""
     result = {}
     for it in dataset["items"]:
-        if it.get("type") not in ("tv", "web"):
+        if it.get("type") not in BD_TYPES:
             continue
         sid, sites = bgm_id_and_sites(it, dataset.get("siteMeta", {}))
         begin = parse_bd_time(it.get("begin"))
@@ -63,7 +64,7 @@ def metadata(dataset: dict, enh: dict, archived: dict, now: datetime) -> dict[in
         at = parse_bd_time(parts[1]) if len(parts) == 3 else None
         lang = it.get("lang") or "ja"
         item = {
-            "begin": ms(actual), "periodDays": period_days(it.get("broadcast")),
+            "begin": ms(actual), "bdType": it["type"], **cadence(it.get("broadcast")),
             "region": "ja" if lang == "ja" else "cn" if lang.startswith("zh") else "xx",
         }
         if end and end >= actual:
@@ -89,7 +90,7 @@ def targets(live: dict, enh: dict, now: datetime) -> set[int]:
     dates = {x["bgmId"] for x in live["items"] if not x["end"] or x["end"] >= ms(now - timedelta(days=14))}
     dates.update(x["id"] for x in live["calendar"])
     dates.update(x["id"] for x in (enh.get("upcoming") or {}).get("shows", []))
-    return dates - {int(k) for k in enh.get("once", {})}
+    return dates
 
 
 def remember_calendar(live: dict, index: dict, enh: dict, now: datetime) -> dict:
@@ -100,7 +101,7 @@ def remember_calendar(live: dict, index: dict, enh: dict, now: datetime) -> dict
     for show in live["calendar"]:
         sid = show["id"]
         key = str(sid)
-        if sid in ids or key in index.get("timeline", {}) or key in enh.get("once", {}):
+        if sid in ids or key in index.get("timeline", {}):
             continue
         extra = live["subjects"].get(key, {})
         region = marked.get(key)
@@ -109,14 +110,14 @@ def remember_calendar(live: dict, index: dict, enh: dict, now: datetime) -> dict
             "image": show.get("image") or extra.get("i"), "score": show.get("score"),
             "ratingTotal": show.get("total"), "rank": show.get("rank"), "epsTotal": extra.get("e"),
             "firstAirDate": extra.get("d"), "airWeekdayJst": show.get("weekday"),
+            "platform": extra.get("platform"), "taggedFormat": extra.get("taggedFormat"),
             "region": "unknown" if region in (None, "ja?") else region,
-            "lineupSeason": local_season(now),
         })
     preview = enh.get("upcoming") or {}
     for show in preview.get("shows", []):
         sid = show["id"]
         key = str(sid)
-        if (sid in ids or key in index.get("timeline", {}) or key in enh.get("once", {})
+        if (sid in ids or key in index.get("timeline", {})
                 or not (show.get("title") or show.get("titleJp"))):
             continue
         extra = live["subjects"].get(key, {})
@@ -124,6 +125,7 @@ def remember_calendar(live: dict, index: dict, enh: dict, now: datetime) -> dict
             "nameCn": show.get("title") or show.get("titleJp"), "nameJp": show.get("titleJp") or show.get("title"),
             "firstAirDate": show.get("startDate") or extra.get("d"), "airWeekdayJst": show.get("dayOfWeek"),
             "officialSite": show.get("official"), "lineupSeason": preview["season"], "region": "ja",
+            "platform": extra.get("platform"), "taggedFormat": extra.get("taggedFormat"),
             "tags": show.get("tags"), "sourceType": show.get("sourceType"),
             "image": extra.get("i"), "epsTotal": extra.get("e"),
         })}
@@ -196,6 +198,17 @@ def main():
     live["episodes"] = recent_dates(index, saved, active)
     write_live(OUT_DIR / "live.json", live)
     if freeze:
+        if args.archive:
+            from lineup import compile_lineup, save_lineup
+            data = compile_lineup(args.archive, load(BD_CACHE), {int(k) for k in index["timeline"]} | active, now)
+            # 2.1 曾给仅出现在当周 calendar 的条目写入抓取季度，不能将它当作正式新番表。
+            preview = {s["id"] for s in (enh.get("upcoming") or {}).get("shows", [])}
+            for sid, item in index["timeline"].items():
+                if ("lineupSeason" in item and sid not in preview and not item.get("pack")
+                        and not data["entries"].get(sid, {}).get("lineupSeason")
+                        and not any(item.get(k) for k in ("officialSite", "sourceType", "tags"))):
+                    item.pop("lineupSeason")
+            save_lineup(OUT_DIR / "lineup.json", data)
         write_history(OUT_DIR / "seasons.json", index)
 
 

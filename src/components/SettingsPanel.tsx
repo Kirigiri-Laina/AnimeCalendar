@@ -211,6 +211,19 @@ export default function SettingsPanel({
             </span>
           </div>
         ))}
+        <div className="set-row">
+          <span className="lbl" id="watching-groups-label">{t('我的课表补充分组')}</span>
+          <span className="seg small" role="group" aria-labelledby="watching-groups-label" data-setting="expandWatchingGroups">
+            {[false, true].map((expanded) => (
+              <button key={String(expanded)} className={settings.expandWatchingGroups === expanded ? 'on' : ''}
+                aria-pressed={settings.expandWatchingGroups === expanded}
+                onClick={() => onChange({ expandWatchingGroups: expanded })}>
+                {t(expanded ? '默认展开' : '默认折叠')}
+              </button>
+            ))}
+          </span>
+        </div>
+        <p className="set-sub">{t('适用于日、周、月和季视图。搜索时自动展开匹配的分组。')}</p>
         <Check label={t('记住放送课表筛选条件')} checked={settings.rememberFilters}
           change={(rememberFilters) => onChange({ rememberFilters })} />
         <h3 className="set-h">{t('数据')}</h3>

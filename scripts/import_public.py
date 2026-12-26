@@ -18,7 +18,7 @@ def validate(data: dict) -> tuple[list[dict], list[str]]:
         match = show.get("bangumi") or {}
         sid = str(match.get("id", ""))
         if (not re.fullmatch(r"[1-9][0-9]{0,9}", sid)
-                or match.get("type", "tv") not in ("tv", "web")
+                or match.get("type", "tv") not in ("tv", "web", "ova", "movie")
                 or match.get("matched_by", "human") not in ("human", "exact_zh", "exact_ja")):
             pending.append(show["title"])
             continue

@@ -11,6 +11,14 @@ interface LogEntry {
 }
 
 const CHANGELOG: LogEntry[] = [{
+  d: '2.2.0',
+  x: {
+    'zh-Hans': '季表按主要放送季度收录，先行场和季初收尾仍保留在日历中。新增作品类型、放送方式和未收藏筛选，支持多选。一次性放送在季表按日期单列。',
+    'zh-Hant': '季表依主要播出季度收錄，先行場和季初收尾仍保留在日曆中。新增作品類型、播出方式和未收藏篩選，支援複選。一次性播出在季表依日期單列。',
+    ja: '季ごとの主な放送作品を一覧にし、先行放送や最終回は日付別にも表示します。作品種別・配信形態・未登録などで複数選択できます。一括公開は季の下段に日付順で表示します。',
+    en: 'Season lineups now follow the main run. Previews and late finales remain on the calendar. Combine format, release and collection filters. Single releases have a separate section sorted by date.',
+  },
+}, {
   d: '2.1.0',
   x: {
     'zh-Hans': '我的课表汇集全部在看，放送课表按日期筛选。日、周、月可跨季翻阅，季视图按星期展示常规档位。两张课表可分别选择默认视图。',

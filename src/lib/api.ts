@@ -1,4 +1,6 @@
 import { memory } from './memory'
+import { readPlatform } from './release'
+import type { AnimeFormat } from '../types'
 /**
  * Bangumi 官方 API(api.bgm.tv)封装。
  *
@@ -169,6 +171,7 @@ export function fetchCalendar(): Promise<CalItem[]> {
 
 export interface SubjectInfo {
   id: number
+  platform?: AnimeFormat
   eps?: number
   summary?: string
   image?: string
@@ -192,6 +195,7 @@ const topTags = (tags: unknown): string[] | undefined =>
 /** v0 和 p1 的条目只差 collection 的键:v0 是名称,p1 是收藏类型编号(1 想看 … 3 在看) */
 const trimSubject = (raw: any, wish: string, doing: string): SubjectInfo => ({
   id: raw.id,
+  platform: readPlatform(raw.platform),
   eps: realEps(raw.eps),
   summary: unescapeHtml(raw.summary || undefined),
   image: cover(raw.images),

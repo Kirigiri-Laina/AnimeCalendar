@@ -1,5 +1,6 @@
 import type { Settings, Show, Tracking, View, WatchStatus } from '../types'
 import { airings, firstAirDay } from './airings'
+import { continuity } from './lineup'
 import { moveDay, quarter, quarterDay, type Period } from './period'
 import { interruption } from './recorded'
 import { hasEnded, hasTime, nextEpisode, totalEps } from './schedule'
@@ -8,7 +9,7 @@ import { DAY_MS, currentSeason, dayNumber, slotFor } from './time'
 
 type QuarterIndex = Map<string, Show[]>
 
-/** 按可能覆盖的季度建立粗索引。实际是否出现在课表中由逐集放送事件决定。 */
+/** 按可能覆盖的季度建立粗索引。季表再核对季度归属，日、周、月再核对放送事件。 */
 export function quarterIndex(shows: Iterable<Show>): QuarterIndex {
   const index: QuarterIndex = new Map()
   for (const show of shows) {
@@ -22,7 +23,8 @@ export function quarterIndex(shows: Iterable<Show>): QuarterIndex {
       if (!earliest || d < earliest) earliest = d
       if (!latestDate || d > latestDate) latestDate = d
     }
-    const points = [show.begin, show.end, show.projectionEnd, show.lineupSeason && seasonStartOf(show.lineupSeason),
+    const points = [show.begin, show.end, show.broadcastAt, show.projectionEnd, show.lineupSeason && seasonStartOf(show.lineupSeason),
+      fixed?.lineupSeason && seasonStartOf(fixed.lineupSeason), ...(fixed?.continuing ?? []).map(seasonStartOf),
       ...[earliest, latestDate, show.firstAirDate, fixed?.advanceAt,
         fixed?.anchorAt, ...(fixed?.interruptions ?? []).map((p) => p.resume), fixed?.broadcast?.start, fixed?.broadcast?.through, ...Object.values(fixed?.epDates ?? {})].map((date) => date ? Date.parse(date) : NaN)]
       .filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
@@ -55,7 +57,7 @@ export function candidates(index: QuarterIndex, period: Period): Show[] {
   return a === b ? first : [...new Set([...first, ...(index.get(b) ?? [])])]
 }
 
-export type Group = 'off' | 'ended' | 'future' | 'unknown'
+export type Group = 'other' | 'off' | 'ended' | 'future' | 'unknown'
 export type Groups = Record<Group, Show[]>
 export type Counts = Record<WatchStatus | 'all', number>
 
@@ -69,7 +71,7 @@ export function statusCounts(shows: Show[], tracking: Tracking): Counts {
   return counts
 }
 
-export function offGroup(s: Show, period: Period, settings: Settings): Group {
+export function offGroup(s: Show, period: Period, settings: Settings): Exclude<Group, 'other'> {
   const first = firstAirDay(s, settings)
   if (first && dayNumber(first) >= dayNumber(period.after)) return 'future'
   if (!first && s.lineupSeason && s.lineupSeason > quarter(moveDay(period.after, 'day', -1))) return 'future'
@@ -81,14 +83,25 @@ export function offGroup(s: Show, period: Period, settings: Settings): Group {
 }
 
 /** 在看总数等于主表与各补充清单之和。连播、同周多次放送按条目只计一次。 */
-export function roster(shows: Show[], period: Period, settings: Settings, now: number, personal: boolean) {
+export function roster(shows: Show[], period: Period, settings: Settings, now: number, personal: boolean,
+                       seasonPool?: Show[]) {
   const unique = [...new Map(shows.map((s) => [s.id, s])).values()]
-  const scheduled = new Set(airings(unique, period.first, period.days, settings, now).map((a) => a.show.id))
   const main: Show[] = []
-  const groups: Groups = { off: [], ended: [], future: [], unknown: [] }
+  const groups: Groups = { other: [], off: [], ended: [], future: [], unknown: [] }
+  if (period.view === 'season') {
+    const start = seasonStartOf(period.season)
+    // 两张季表共用未筛选的公开阵容。个人库补充的首播日期和集数不改变归季。
+    const lineup = new Set((seasonPool ?? unique)
+      .filter((s) => !s.libraryOnly && continuity(s, start) !== undefined).map((s) => s.id))
+    for (const s of unique) {
+      if (lineup.has(s.id)) main.push(s)
+      else if (personal) groups.other.push(s)
+    }
+    return { main, groups }
+  }
+  const scheduled = new Set(airings(unique, period.first, period.days, settings, now).map((a) => a.show.id))
   for (const s of unique) {
-    const announced = period.view === 'season' && s.lineupSeason === period.season && !hasTime(s)
-    if (scheduled.has(s.id) || announced) main.push(s)
+    if (scheduled.has(s.id)) main.push(s)
     else if (personal) groups[offGroup(s, period, settings)].push(s)
   }
   return { main, groups }
@@ -114,6 +127,6 @@ export const finishedWatching = (show: Show, tracking: Tracking) => {
   return !!n && tracking.status[show.id] === 'watching' && tracking.watched[show.id] >= n
 }
 
-export const offTitle: Record<View, string> = {
-  day: '本日无更新', week: '本周无更新', month: '本月无更新', season: '本季无更新',
+export const offTitle: Record<Exclude<View, 'season'>, string> = {
+  day: '本日无更新', week: '本周无更新', month: '本月无更新',
 }

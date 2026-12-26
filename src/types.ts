@@ -21,6 +21,10 @@ export interface Interruption {
 }
 
 export interface AirFix {
+  lineupSeason?: string // 经核实的正式首播季度
+  continuing?: string[] // 明确公布续播的季度
+  longSince?: string // 有资料证明已长期放送的起始季度
+  makeup?: number[] // 独立补播的正片集号
   interruptions?: Interruption[]
   broadcast?: { start: string; source: string; through?: string } // 已核实的独立电视档，可能晚于网络版
   epDates?: Record<string, string> // 指定集数的精确播出时刻 ISO(最高优先;可表达休播/提档/先行)
@@ -34,6 +38,9 @@ export interface AirFix {
 }
 
 /** 合并后的番剧条目(calendar API + bangumi-data + yuc 增强) */
+export type AnimeFormat = 'tv' | 'web' | 'movie' | 'ova' | 'comic' | 'other'
+export type ReleaseMode = 'once' | 'multiple'
+
 export interface Show {
   id: number // bangumi subject id
   nameCn: string
@@ -49,6 +56,12 @@ export interface Show {
   begin?: number // 第一集播出时刻(epoch ms),来自 bangumi-data
   end?: number // 完结时刻(epoch ms),0 = 未完结
   periodDays: number // 放送周期(天),周番 7
+  periodKnown?: boolean // 有数据源明示的周期，缺省的 7 天不作为分类证据
+  platform?: AnimeFormat
+  bdType?: AnimeFormat
+  taggedFormat?: AnimeFormat
+  singleDay?: boolean // 明确同日公开
+  scheduleConflict?: boolean // 互相矛盾的档期保留原始日期，不参与季表推算
   broadcastAt?: number // bangumi-data broadcast 锚点:长篇换档后相位比 begin 准(柯南 begin 是 1996 年周一档)
   region?: string // 产地:undefined=有依据的日本作品;'cn' 中国;'unknown' 没有依据;其余海外区码
   epsTotal?: number // 总集数(来自 /v0/subjects,懒加载)
@@ -121,6 +134,7 @@ export interface Settings {
   lastPage: Scope
   personalView: View
   broadcastView: View
+  expandWatchingGroups: boolean
   rememberFilters: boolean
   publicUpdates: boolean
   imageLimit: number

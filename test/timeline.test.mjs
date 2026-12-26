@@ -15,6 +15,8 @@ const { buildWeek } = await load('/src/lib/week.ts')
 const { buildIcs } = await load('/src/lib/ics.ts')
 const { epTime, airedCount, hasEnded, nextEpisode, occurrencesBetween, evidence, totalEps } = await load('/src/lib/schedule.ts')
 const { continuity } = await load('/src/lib/progress.ts')
+const { premiereSeason } = await load('/src/lib/lineup.ts')
+const { releaseMode } = await load('/src/lib/release.ts')
 const { seasonStartOf, parseSeason } = await load('/src/lib/seasons.ts')
 const { localLibrary } = await load('/src/lib/localStats.ts')
 const settings = { ...DEFAULT_SETTINGS, tzMode: 'jst', weekStart: 1, lateNightCutoff: 2 }
@@ -29,7 +31,7 @@ const live = reading('live')
 const enh = reading('enhance')
 const archive = reading('seasons')
 const bd = { supplement: live.supplement, t: Date.parse(live.generated_at), byId: new Map(live.items.map((x) => [x.bgmId, x])), calendar: live.calendar, subjects: live.subjects, episodes: live.episodes }
-const history = { ...archive, packs: Object.fromEntries(archive.seasons.map(k =>
+const history = { ...archive, lineup: reading('lineup').entries, packs: Object.fromEntries(archive.seasons.map(k =>
   [k, parseSeason(reading('season-' + k))])), failed: [] }
 const snapshot = buildTimeline(history, buildShows(live.calendar, bd, enh, now), buildUpcoming(bd, enh, now), bd, enh, now)
 const snapshotIndex = quarterIndex(snapshot.values())
@@ -41,6 +43,15 @@ const fixedEnh = { entries: fixed.entries, regions: {} }
 const map = buildTimeline({ timeline: fixed.timeline, packs: {}, seasons: [] },
   buildShows([], fixedBd, fixedEnh, now), null, fixedBd, fixedEnh, now)
 const index = quarterIndex(map.values())
+
+test('我的课表补充分组默认折叠，保留本机选择并忽略无效值', () => {
+  const read = (settings) => sanitizePersisted({ settings }).settings.expandWatchingGroups
+  assert.equal(read({ personalView: 'week' }), false)
+  for (const value of [true, false]) {
+    assert.equal(read({ expandWatchingGroups: value, rememberFilters: false }), value)
+  }
+  for (const value of ['true', null, 1, {}]) assert.equal(read({ expandWatchingGroups: value }), false)
+})
 
 test('两个默认视图、匿名回退与上次浏览可以独立选择', () => {
   assert.equal(startScope(settings, true), 'mine')
@@ -67,7 +78,7 @@ test('关闭记忆时磁盘不保留筛选条件，私人收藏从不进入设�
     const tracking = {...emptyTracking(),owner:'example',status:{6:'hold'}, watched:{6:3}, memos:{6:{comment:'私密信息'}}}
     const saved=splitLocal(JSON.stringify({settings:{rememberFilters},filters:{status:'hold',tag:'历史'},tracking}),'example')
     assert.equal(JSON.parse(saved.shared).filters.status,rememberFilters?'hold':'all')
-    assert.equal(JSON.parse(saved.shared).filters.tag,rememberFilters?'历史':null)
+    assert.deepEqual(JSON.parse(saved.shared).filters.tag,rememberFilters?['历史']:[])
     assert.ok(!saved.shared.includes('私密信息'))
     assert.equal(JSON.parse(saved.parts.collections).status[6],'hold')
     assert.equal(JSON.parse(saved.parts.episodes)[6],3)
@@ -105,7 +116,8 @@ test('同一周跨年时合并相邻季，连播、重复来源按条目去重�
   assert.deepEqual(statusCounts(visible('day'),tracking),{all:2,wish:0,watching:1,done:0,hold:0,dropped:0})
   assert.deepEqual(statusCounts(visible('week'),tracking),{all:3,wish:1,watching:1,done:0,hold:0,dropped:0})
   assert.deepEqual(statusCounts(visible('month'),tracking),{all:4,wish:1,watching:1,done:0,hold:1,dropped:0})
-  assert.deepEqual(ids(visible('month')),ids(visible('season')))
+  assert.deepEqual(ids(visible('month')),[1,2,3,4])
+  assert.deepEqual(ids(visible('season')),[], '孤立日期和仅一次季初收尾不进入季度阵容')
   const events=airings([a],day(2026,12,28),7,settings,now)
   assert.deepEqual(events.map(e=>[e.occ.ep,e.occ.epEnd,e.day.d,e.day.minutes]),[[1,2,28,-1],[3,3,2,-1]])
 })
@@ -154,12 +166,29 @@ test('幻想水浒传跨年停播，季表仍在周二，恢复后集号与 ICS 
   assert.doesNotMatch(ics,/DTSTART:202612|DTSTART:20270102/)
 })
 
-test('连续三季归入长期，提前开播、间隔一季复播和短期停播分别处理', () => {
+test('两版钢之炼金术师及名侦探光之美少女按有限篇幅续播，历史长期作品保留长期分类', () => {
+  const state = (id, key) => continuity(snapshot.get(id), seasonStartOf(key))
+  for (const [id, first, later, tail] of [
+    [315, '200310', ['200401', '200404', '200407'], '200410'],
+    [1428, '200904', ['200907', '200910', '201001', '201004'], '201007'],
+  ]) {
+    assert.equal(state(id, first), 'new')
+    for (const key of later) assert.equal(state(id, key), 'carry', String(id) + ' ' + key)
+    assert.equal(state(id, tail), undefined)
+    const last = seasonStartOf(tail)
+    assert.equal(occurrencesBetween(snapshot.get(id), last, last + 14 * 86400000).length, 1)
+  }
+  assert.equal(state(611077, '202610'), 'carry')
+  assert.equal(state(611077, '202701'), 'carry')
+  assert.equal(state(975, '202510'), 'long')
+})
+
+test('首播归属需要主体排期，连续三个季度的零散记录不足以认定长期', () => {
   const start=seasonStartOf('202701')
-  assert.equal(continuity(show(1,{begin:at('2026-12-23T15:00:00Z')}),start),'new')
-  assert.equal(continuity(show(2,{begin:at('2026-10-03T12:00:00Z'),epsTotal:50}),start),'carry')
-  assert.equal(continuity(show(3,{dates:['2026-02-02','2026-08-05','2027-01-09']}),start),'carry')
-  assert.equal(continuity(show(4,{dates:['2026-07-02','2026-10-09','2027-01-03']}),start),'long')
+  assert.equal(continuity(show(1,{begin:at('2026-12-23T15:00:00Z'),periodKnown:true,epsTotal:12}),start),'new')
+  assert.equal(continuity(show(2,{begin:at('2026-10-03T12:00:00Z'),periodKnown:true,epsTotal:50}),start),'carry')
+  assert.equal(continuity(show(3,{dates:['2026-02-02','2026-08-05','2027-01-09']}),start),undefined)
+  assert.equal(continuity(show(4,{dates:['2026-07-02','2026-10-09','2027-01-03']}),start),undefined)
   const s=map.get(899)
   assert.equal(continuity(s,start),'long')
   assert.equal(hasEnded(s,now),false)
@@ -385,4 +414,45 @@ test('各季度独立检索的放送事件之和等于一段连续查询，不�
   }
   assert.equal(count,all.length)
   assert.equal(expected.size,0)
+})
+
+test('全量季表中每部只有一个新番季，单次作品不会续播，时区和日界不改变入选范围', () => {
+  const seen = new Set()
+  const last = moveDay(quarterDay(archive.seasons[0]), 'season', 2)
+  for (const s of snapshot.values()) {
+    assert.ok(s.nameJp?.trim() && s.nameCn?.trim(), String(s.id))
+    const owner = premiereSeason(s)
+    if (owner !== undefined) {
+      const key = quarter(airDay(owner, { ...settings, tzMode: 'jst', lateNightCutoff: 0 }))
+      assert.ok(snapshotIndex.get(key)?.includes(s), s.id + ' missing from ' + key)
+    }
+  }
+  for (let cursor = quarterDay('201401'); dayNumber(cursor) <= dayNumber(last); cursor = moveDay(cursor, 'season', 1)) {
+    const p = period(cursor, 'season')
+    const all = candidates(snapshotIndex, p)
+    const list = roster(all, p, settings, now, false).main
+    assert.equal(new Set(ids(list)).size, list.length)
+    const watching = all.filter((_, i) => i % 2 === 0)
+    const watchingIds = new Set(ids(watching))
+    const mine = roster(watching, p, settings, now, true, all)
+    assert.deepEqual(ids(mine.main), ids(list).filter(id => watchingIds.has(id)))
+    const lineupIds = new Set(ids(list))
+    assert.deepEqual(ids(mine.groups.other), ids(watching).filter(id => !lineupIds.has(id)))
+    assert.deepEqual(ids([...mine.main, ...Object.values(mine.groups).flat()]).sort((a,b) => a-b),
+      ids(watching).sort((a,b) => a-b))
+    const alt = { ...settings, tzMode: 'local', lateNightCutoff: 6, weekStart: 7 }
+    const shifted = roster(watching, periodFor(cursor, 'season', alt), alt, now, true, all)
+    assert.deepEqual(ids(shifted.main), ids(mine.main))
+    assert.deepEqual(ids(shifted.groups.other), ids(mine.groups.other))
+    assert.deepEqual(ids(roster(all, periodFor(cursor, 'season', alt), alt, now, false).main), ids(list))
+    for (const s of list) {
+      const type = continuity(s, seasonStartOf(p.season))
+      assert.ok(['new', 'carry', 'long'].includes(type))
+      if (releaseMode(s) === 'once') assert.equal(type, 'new')
+      if (type !== 'new') continue
+      assert.ok(!seen.has(s.id), s.id + ' 重复归入新番季 ' + p.season)
+      seen.add(s.id)
+    }
+  }
+  assert.ok(seen.size > 3000)
 })

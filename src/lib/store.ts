@@ -2,6 +2,8 @@ import { memory } from './memory'
 import { isWatchStatus } from './collection'
 import type { AirFix, Cancelled, CollectMemo, Edited, Settings, Tracking, WatchStatus } from '../types'
 import type { Continuity } from './progress'
+import type { AnimeFormat, ReleaseMode } from '../types'
+import { FORMATS, RELEASES } from './release'
 import { detectLang } from './i18n'
 import { saveItem } from './storage'
 
@@ -9,36 +11,47 @@ export const DATA_KEY = 'btt:v1'
 export const LOG_KEY = 'btt:log'
 
 export type RegionClass = 'jp' | 'cn' | 'other' | 'unknown'
+export type StatusChoice = WatchStatus | 'none'
 
 /** 筛选面板的选择,跨会话记住(筛选按钮的角标 + 清除筛选保证可发现/可撤销) */
 export interface FilterPrefs {
-  status: 'all' | WatchStatus
+  status: 'all' | StatusChoice | StatusChoice[]
   cont: Continuity[]
+  formats: AnimeFormat[]
+  modes: ReleaseMode[]
   reg: RegionClass[]
   repMin: number
-  src: string | null
-  tag: string | null
+  src: string[]
+  tag: string[]
 }
 
 const CONT_ALL: Continuity[] = ['new', 'carry', 'long']
 const REG_ALL: RegionClass[] = ['jp', 'cn', 'other', 'unknown']
 
-export const DEFAULT_FILTERS: FilterPrefs = { status: 'all', cont: CONT_ALL, reg: REG_ALL, repMin: 0, src: null, tag: null }
+export const DEFAULT_FILTERS: FilterPrefs = {
+  status: 'all', cont: CONT_ALL, reg: REG_ALL, repMin: 0, src: [], tag: [],
+  formats: Object.keys(FORMATS) as AnimeFormat[], modes: Object.keys(RELEASES) as ReleaseMode[],
+}
 
 /** 载入校验:枚举值过滤 + 空选集回落全选,坏数据只会回到默认而不是白屏 */
 function sanitizeFilters(f: unknown): FilterPrefs {
   const o = (f ?? {}) as Record<string, unknown>
   const pick = <T extends string>(v: unknown, all: T[]): T[] => {
     const a = Array.isArray(v) ? (v.filter((x) => (all as string[]).includes(x)) as T[]) : []
-    return a.length ? a : [...all]
+    return a.length ? [...new Set(a)] : [...all]
   }
+  const choices = (value: unknown) => [...new Set((Array.isArray(value) ? value : [value])
+    .filter((v): v is string => typeof v === 'string' && v.length > 0))]
+  const statuses = choices(o.status).filter((x): x is StatusChoice => x === 'none' || isWatchStatus(x))
   return {
-    status: isWatchStatus(o.status) ? o.status : 'all',
+    status: !statuses.length || statuses.length === 6 ? 'all' : statuses.length === 1 ? statuses[0] : statuses,
     cont: pick(o.cont, CONT_ALL),
+    formats: pick(o.formats, DEFAULT_FILTERS.formats),
+    modes: pick(o.modes, DEFAULT_FILTERS.modes),
     reg: pick(o.reg, REG_ALL),
     repMin: typeof o.repMin === 'number' && o.repMin > 0 ? o.repMin : 0,
-    src: typeof o.src === 'string' ? o.src : null,
-    tag: typeof o.tag === 'string' ? o.tag : null,
+    src: choices(o.src),
+    tag: choices(o.tag),
   }
 }
 
@@ -66,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastPage: 'broadcast',
   personalView: 'week',
   broadcastView: 'season',
+  expandWatchingGroups: false,
   rememberFilters: true,
   publicUpdates: true,
   imageLimit: 256,

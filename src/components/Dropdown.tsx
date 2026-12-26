@@ -26,10 +26,12 @@ interface Props {
   title?: string
   align?: 'left' | 'right' // 弹层贴左还是贴右(靠视口右缘的触发器用 right)
   reselect?: boolean
+  selected?: string[]
+  summary?: string
   inline?: boolean // 分组横排:组名在左、选项在同一行(季度选择:一年一行、四季横排)
 }
 
-export default function Dropdown({ value, onChange, groups, className = '', title, align = 'left', inline = false, reselect = false }: Props) {
+export default function Dropdown({ value, onChange, groups, className = '', title, align = 'left', inline = false, reselect = false, selected, summary }: Props) {
   const [open, setOpen] = useState(false)
   const [focus, setFocus] = useState(-1) // 键盘高亮的扁平索引
   const root = useRef<HTMLSpanElement>(null)
@@ -48,8 +50,8 @@ export default function Dropdown({ value, onChange, groups, className = '', titl
 
   const pick = (o: DdOption) => {
     if (o.disabled) return
-    setOpen(false)
-    if (reselect || o.value !== value) onChange(o.value)
+    if (!selected) setOpen(false)
+    if (selected || reselect || o.value !== value) onChange(o.value)
   }
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -108,25 +110,26 @@ export default function Dropdown({ value, onChange, groups, className = '', titl
   return (
     <span ref={root} className={`dd ${className}${open ? ' open' : ''}`} title={title} onKeyDown={onKey}>
       <button type="button" className="dd-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="dd-label">{(inline && current?.title) || current?.label || value}</span>
+        <span className="dd-label">{summary || (inline && current?.title) || current?.label || value}</span>
         <span className="dd-caret" aria-hidden>
           <Icon name="down" size={14} />
         </span>
       </button>
       {open && (
-        <div ref={menu} className={`dd-menu ${align}${inline ? ' inline' : ''}`} role="listbox">
+        <div ref={menu} className={`dd-menu ${align}${inline ? ' inline' : ''}`} role="listbox" aria-multiselectable={selected ? true : undefined}>
           {groups.map((g, gi) => (
             <div key={gi} className={'dd-group' + (inline && g.label ? ' inline' : '')}>
               {g.label && <div className="dd-gl">{g.label}</div>}
               {g.options.map((o) => {
                 idx += 1
                 const i = idx
+                const active = selected ? selected.includes(o.value) : o.value === value
                 return (
                   <div
                     key={o.value}
                     role="option"
-                    aria-selected={o.value === value}
-                    className={'dd-opt' + (o.value === value ? ' on' : '') + (i === focus ? ' focus' : '') + (o.disabled ? ' disabled' : '')}
+                    aria-selected={active}
+                    className={'dd-opt' + (active ? ' on' : '') + (i === focus ? ' focus' : '') + (o.disabled ? ' disabled' : '')}
                     title={o.title}
                     onMouseEnter={() => setFocus(i)}
                     onClick={() => pick(o)}

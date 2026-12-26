@@ -1,16 +1,19 @@
 import { airText } from '../lib/airText'
+import { releaseMode } from '../lib/release'
+import type { Continuity } from '../lib/lineup'
 import { statusLabel } from '../lib/collection'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { FriendsMap, Settings, Show, Tracking } from '../types'
 import { airDay, dayNumber, hhmm } from '../lib/time'
 import { firstAirDay } from '../lib/airings'
-import { epCountable, totalEps } from '../lib/schedule'
+import { epCountable, totalEps, type Occurrence } from '../lib/schedule'
 import { behindCount, isTracked } from '../lib/progress'
 import { displayName, getLang, subName, t, wdFull, wdShort } from '../lib/i18n'
 import { UNKNOWN, buildWeek, type Cell, type OffShow } from '../lib/week'
 import ShowCard, { Cover, epMark, moodOf, progressOf } from './ShowCard'
 
 interface Props {
+  continuityFilter?: Continuity[]
   layout: 'day' | 'week' // day = 七天标签加当天的表
   selDay: number | null // 日课表选中的是这周第几天,null = 今天
   onSelDay: (i: number) => void
@@ -25,11 +28,12 @@ interface Props {
   friendsMap: FriendsMap
   weekOffset: number // 由 App 持有,工具条和键盘都能翻页
   openId?: number | null // 侧栏正在显示的那部,在表里描边
-  onOpen: (id: number) => void
+  onOpen: (id: number, occurrence?: Occurrence) => void
 }
 
 export default function WeekView({
   layout,
+  continuityFilter,
   selDay,
   onSelDay,
   onJumpDay,
@@ -49,8 +53,8 @@ export default function WeekView({
   const showToday = live && weekOffset === 0
 
   const { rows, off, ended, noDay, dayHeads, todayWd, nowEff } = useMemo(
-    () => buildWeek({ shows, tracking, settings, now, archive, upcoming, weekOffset }),
-    [shows, tracking, settings, now, archive, upcoming, weekOffset],
+    () => buildWeek({ shows, tracking, settings, now, archive, upcoming, weekOffset, continuityFilter }),
+    [shows, tracking, settings, now, archive, upcoming, weekOffset, continuityFilter],
   )
 
   // 当前时间线插在第一个晚于现在的时刻之前,横穿整张表
@@ -104,7 +108,7 @@ export default function WeekView({
     return rows.flatMap((r) => r.cells.get(wd) ?? []).filter((c) => c.from === undefined || c.from <= n)
   }
   /** 一周放两次的番有两格 */
-  const keyOf = (c: Cell) => `${c.show.id}-${c.occ?.ep ?? ''}`
+  const keyOf = (c: Cell) => `${c.show.id}-${c.occ?.broadcast ? 'tv-' : ''}${c.occ?.ep ?? ''}`
   /** 下季卡片上的首播日;和所在列不是同一天(先行放送)时把星期也写上 */
   const premiere = (show: Show, col?: number) => {
     const d = upcoming ? firstAirDay(show, settings) : null
@@ -182,7 +186,7 @@ export default function WeekView({
           const mine = isTracked(tracking, s.id)
           const prog = progressOf(s, tracking, now)
           const ep = c.occ && !c.occ.broadcast && epCountable(s, c.occ.t) ? (c.occ.epEnd > c.occ.ep ? t('第 {a}～{b} 话', { a: c.occ.ep, b: c.occ.epEnd }) : t('第 {n} 话', { n: c.occ.ep })) : ''
-          const end = mk ? t(mk === 'final' ? '完结' : '首播') : ''
+          const end = releaseMode(s) === 'once' ? t('一次性放送') : mk ? t(mk === 'final' ? '完结' : '首播') : ''
           const status = tracking.status[s.id]
           const my = behind > 0 ? <em>{t('未观看 {n} 话', { n: behind })}</em>
             : status === 'watching' ? t('已看至第 {n} 话', { n: tracking.watched[s.id] ?? 0 })
@@ -190,7 +194,7 @@ export default function WeekView({
           return (
             <Fragment key={keyOf(c)}>
               {i === nowAt && nowLine}
-              <button data-m={c.minutes < 0 ? UNKNOWN : c.minutes} data-id={s.id} className={`dt-row${c.aired && behind === 0 ? ' aired' : ''}${mine ? ' mine' : ''}${s.id === openId ? ' sel' : ''} m-${moodOf(s, tracking, now, c.aired)}`} style={prog?.style} title={prog?.tip} onClick={() => onOpen(s.id)}>
+              <button data-m={c.minutes < 0 ? UNKNOWN : c.minutes} data-id={s.id} className={`dt-row${c.aired && behind === 0 ? ' aired' : ''}${mine ? ' mine' : ''}${s.id === openId ? ' sel' : ''} m-${moodOf(s, tracking, now, c.aired)}`} style={prog?.style} title={prog?.tip} onClick={() => onOpen(s.id, c.occ ?? undefined)}>
                 <span className="dt-t">{c.minutes >= 0 ? hhmm(c.minutes) : t('未定')}
                   {c.occ && <small className="air-proof" title={airText(s, c.occ.ep, false, c.occ.broadcast)}>{airText(s, c.occ.ep, true, c.occ.broadcast)}</small>}
                 </span>

@@ -1,4 +1,6 @@
 import { COLLECTION_STATES } from '../lib/collection'
+import { FORMATS, RELEASES, formatOf, jstDay, releaseMode } from '../lib/release'
+import { fmtSeason } from '../lib/seasons'
 import Icon from './Icon'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { getDisk, subscribeDisk } from '../lib/persistence'
@@ -12,9 +14,9 @@ import { finishedWatching } from '../lib/roster'
 import type { Period } from '../lib/period'
 import { interruption } from '../lib/recorded'
 import { airText } from '../lib/airText'
-import { dateOnly, epCountable, nextEpisode, totalEps } from '../lib/schedule'
-import { displayTz, isoWeekday, pad, partsInZone, relTime, slotFor } from '../lib/time'
-import { continuity } from '../lib/progress'
+import { dateOnly, epCountable, epTime, nextEpisode, totalEps, type Occurrence } from '../lib/schedule'
+import { airDay, displayTz, hhmm, isoWeekday, pad, partsInZone, relTime, slotFor } from '../lib/time'
+import { continuity, eventContinuity, eventQuarter, premiereSeason, premiereTime } from '../lib/lineup'
 import { paren, displayName, everyWd, fmtMDW, subName, t } from '../lib/i18n'
 import { useEscape } from '../lib/keys'
 import { MAX_TAGS } from '../lib/reconcile'
@@ -31,6 +33,7 @@ interface Props {
   settings: Settings
   now: number
   seasonStart: number
+  occurrence?: Occurrence
   period?: Period
   friendsMap: FriendsMap
   hasLocalOverride: boolean
@@ -95,6 +98,13 @@ export function DetailBody(props: Props) {
   // 课表里还没有总集数的,先用刚取到的:已播、落后、下一集都按它算
   const show = useMemo(() => (listed.epsTotal || !info?.eps ? listed : { ...listed, epsTotal: info.eps }), [listed, info?.eps])
   const status: WatchStatus | 'none' = tracking.status[show.id] ?? 'none'
+  const state = props.occurrence ? eventContinuity(show, props.occurrence) : continuity(show, seasonStart)
+  const first = premiereTime(show)
+  const primary = premiereSeason(show)
+  const kind = formatOf(show)
+  const mode = releaseMode(show)
+  const shifted = first !== undefined && primary !== undefined && eventQuarter(first) !== primary
+  const firstSlot = first !== undefined && epTime(show, 1) !== null && !dateOnly(show, 1) ? airDay(first, settings) : undefined
   const collected = show.id in tracking.status // 有收藏才能评分(与 bgm 一致)
   const watched = tracking.watched[show.id] ?? 0
   const myRate = tracking.rates[show.id] ?? 0
@@ -143,8 +153,11 @@ export function DetailBody(props: Props) {
               {show.watchers ? <span>{t('{n} 人在看', { n: show.watchers })}</span> : null}
               {show.upcoming && show.wish ? <span>{t('{n} 人想看', { n: show.wish })}</span> : null}
               {show.sourceType ? <span>{show.sourceType}</span> : null}
-              {continuity(show, seasonStart) === 'carry' ? <span>{t('跨季续播')}</span> : null}
-              {continuity(show, seasonStart) === 'long' ? <span>{aired ? t('长期放送（已播出 {n} 话）', { n: aired }) : t('长期放送')}</span> : null}
+              {kind && <span>{t(FORMATS[kind])}</span>}
+              {mode && <span>{t(RELEASES[mode])}</span>}
+              {state === 'new' ? <span>{t('本季新番')}</span> : null}
+              {state === 'carry' ? <span>{t('跨季续播')}</span> : null}
+              {state === 'long' ? <span>{aired ? t('长期放送（已播出 {n} 话）', { n: aired }) : t('长期放送')}</span> : null}
             </div>
             {show.tags && show.tags.length > 0 && (
               <div className="dm-tags">
@@ -253,7 +266,9 @@ export function DetailBody(props: Props) {
         <div className="dm-sec">
           <div className="sec-t">{t('放送')}</div>
           <div className="dm-airinfo">
-            {show.upcoming && !slot.known ? (
+            {mode === 'once' && first !== undefined ? (
+              <>{t('一次性放送')} <b>{jstDay(first)}</b>{paren(t('日本日期'))}</>
+            ) : show.upcoming && !slot.known ? (
               <>
                 {show.firstAirDate ? (
                   <>
@@ -279,7 +294,16 @@ export function DetailBody(props: Props) {
             ) : (
               <>{t('放送时间未定')}</>
             )}
-            {nx && (
+            {(shifted || mode === 'once' && firstSlot) && <div className="lineup-note">
+              {shifted && <>{t('先行放送')} <b>{jstDay(first)}</b>{paren(t('日本日期'))}<br /></>}
+              {firstSlot && <>{t('课表位置')} <b>{firstSlot.y}/{firstSlot.mo}/{firstSlot.d} {hhmm(firstSlot.minutes)}</b>
+                {paren(t(settings.tzMode === 'jst' ? '日本时间' : '本地时间'))}{shifted && <br />}</>}
+              {shifted && <>{t('新番季度')} <b>{fmtSeason(jstDay(primary).slice(0, 7).replace('-', ''))}</b></>}
+            </div>}
+            {props.occurrence && !state && !shifted && <div className="lineup-note">
+              {t('这次放送仅列入日历，不单独计入该季阵容。')}
+            </div>}
+            {nx && (mode !== 'once' || !date || nx.broadcast) && (
               <>
                 <br />
                 {t('下次更新')}{' '}

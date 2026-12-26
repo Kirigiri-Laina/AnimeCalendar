@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type Poi
 import type { AirFix, CollectMemo, FriendsMap, Settings, Show, Tracking, WatchStatus } from '../types'
 import type { SubjectInfo } from '../lib/api'
 import { airedEps, behindCount, continuity, isTracked } from '../lib/progress'
-import { dateOnly, nextEpisode } from '../lib/schedule'
+import { dateOnly, nextEpisode, type Occurrence } from '../lib/schedule'
 import { MIN_VOTES, fmtVotes, weightedScore } from '../lib/score'
 import { DAY_MS, addDays, airDay, dayOrder, hhmm, relTime } from '../lib/time'
 import type { Period } from '../lib/period'
@@ -25,6 +25,7 @@ interface Props {
   settings: Settings
   now: number
   seasonStart: number
+  occurrence?: Occurrence
   period: Period
   personal: boolean
   friendsMap: FriendsMap
@@ -32,7 +33,7 @@ interface Props {
   width: number
   onResizeEnd: (w: number | null) => void // null = 收起
   onTag?: (tag: string) => void
-  onOpen: (id: number) => void
+  onOpen: (id: number, occurrence?: Occurrence) => void
   onSetStatus: (id: number, s: WatchStatus | null) => void
   onSetWatched: (id: number, n: number) => void
   onSetRate: (id: number, rate: number) => void
@@ -362,7 +363,7 @@ function TodayList({ shows, settings, now, onOpen }: Props) {
       {list.map(({ show: s, occ: o, day, aired }) => {
         const mark = epMark(s, o)
         return (
-          <button key={`${s.id}-${o.ep}`} className={`today-row${aired ? ' past' : ''}`} onClick={() => onOpen(s.id)}>
+          <button key={`${s.id}-${o.broadcast ? 'tv-' : ''}${o.ep}`} className={`today-row${aired ? ' past' : ''}`} onClick={() => onOpen(s.id, o)}>
             <span className="when">{day.minutes < 0 ? t('未定') : hhmm(day.minutes)}</span>
             <Cover show={s} />
             <span className="nm">{displayName(s)}</span>

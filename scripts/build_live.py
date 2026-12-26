@@ -26,7 +26,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from bake_season import BD_CACHE, JST, OUT_DIR, UA, bgm_id_and_sites, corrected_begin, parse_bd_time, period_days
+from bake_season import BD_CACHE, JST, OUT_DIR, UA, bgm_id_and_sites, corrected_begin, parse_bd_time
+from formats import BD_TYPES, cadence, platform, tagged_format
 
 API = "https://api.bgm.tv"
 OUT = OUT_DIR / "live.json"
@@ -85,7 +86,7 @@ def trim_items(raw: dict, now: datetime, keep_ids: set[int], fixes: dict | None 
     lo, hi = now - timedelta(days=400), now + timedelta(days=120)
     out = []
     for it in raw.get("items") or []:
-        if it.get("type") not in ("tv", "web"):
+        if it.get("type") not in BD_TYPES:
             continue
         begin, end = parse_bd_time(it.get("begin")), parse_bd_time(it.get("end"))
         if begin is None:
@@ -114,7 +115,7 @@ def trim_items(raw: dict, now: datetime, keep_ids: set[int], fixes: dict | None 
         })
         # 0 在这两个字段里有意义(未完结 / 只放一次),不能被 drop_empty 吃掉
         out.append({"bgmId": bgm_id, **item, "begin": ms(begin), "end": ms(end) if end else 0,
-                    "periodDays": period_days(it.get("broadcast")), "sites": sites})
+                    "bdType": it["type"], **cadence(it.get("broadcast")), "sites": sites})
     out.sort(key=lambda x: (x["begin"], x["bgmId"]))
     return out
 
@@ -146,6 +147,8 @@ def trim_subject(raw: dict, today: str) -> dict:
             # 只认条目填写的话数;章节表条数(total_episodes)混着 SP,长寿番还会一直涨
             "e": eps if eps <= MAX_REAL_EPS else None,
             "d": raw.get("date"),  # 官方写的首播日期,给 watch.py 每天比对
+            "platform": platform(raw),
+            "taggedFormat": tagged_format(raw) if not platform(raw) else None,
             "i": https(images.get("common") or images.get("medium")),
             "w": (raw.get("collection") or {}).get("wish"),
             "r": (raw.get("rating") or {}).get("score"),

@@ -13,7 +13,7 @@ const MAX_BYTES: usize = 5_000_000;
 fn supported(name: &str) -> bool {
     if matches!(
         name,
-        "catalog.json" | "live.json" | "enhance.json" | "seasons.json"
+        "catalog.json" | "live.json" | "enhance.json" | "seasons.json" | "lineup.json"
     ) {
         return true;
     }
@@ -74,6 +74,7 @@ async fn download(client: &Client, name: &str, hash: Option<&str>) -> Result<Vec
 
 type Files = BTreeMap<String, Vec<u8>>;
 const MANIFEST: &str = "catalog.json";
+const LINEUP: &str = "lineup.json";
 const CORE: [&str; 3] = ["live.json", "enhance.json", "seasons.json"];
 fn db(storage: &Storage) -> LocalResult<Connection> {
     let db = connect(&storage.file("public.db")?)?;
@@ -121,7 +122,15 @@ fn valid_ids(rows: &Value, key: &str) -> bool {
 }
 
 fn manifest(bytes: &[u8]) -> LocalResult<Value> {
-    let c = json(bytes)?;
+    let mut c = json(bytes)?;
+    // 2.1 的清单仅允许三个核心文件及季度包。将可选的补录摘要并入本地校验和事务。
+    if let Some(hash) = c.get("lineup").cloned() {
+        let files = c["files"].as_object_mut().ok_or("Missing public index")?;
+        if files.get(LINEUP).is_some_and(|value| value != &hash) {
+            return Err("Conflicting lineup hashes".into());
+        }
+        files.insert(LINEUP.into(), hash);
+    }
     let files = c["files"].as_object().ok_or("Missing public index")?;
     let at = c["generated"].as_str().ok_or("Missing timestamp")?;
     if c["version"] != 1
@@ -161,9 +170,13 @@ fn validate_file(c: &Value, name: &str, bytes: &[u8]) -> LocalResult<()> {
             value["entries"].is_object()
                 && (value["upcoming"].is_null() || valid_ids(&value["upcoming"]["shows"], "id"))
         }
+        LINEUP => value["entries"]
+            .as_object()
+            .is_some_and(|entries| !entries.is_empty()),
         "seasons.json" => value["seasons"].as_array().is_some_and(|seasons| {
             let mut unique = std::collections::BTreeSet::new();
-            seasons.len() + CORE.len() == c["files"].as_object().unwrap().len()
+            seasons.len() + CORE.len() + usize::from(c["files"][LINEUP].is_string())
+                == c["files"].as_object().unwrap().len()
                 && seasons.iter().all(|s| {
                     s.as_str().is_some_and(|q| {
                         unique.insert(q) && c["files"][format!("season-{q}.json")].is_string()
@@ -200,7 +213,12 @@ fn commit(db: &mut Connection, raw: &[u8], changed: &Files) -> LocalResult<()> {
         params![MANIFEST, raw],
     )
     .map_err(sqlite)?;
-    tx.execute("DELETE FROM files WHERE name!='catalog.json' AND name NOT IN (SELECT key FROM json_each(CAST(?1 AS TEXT),'$.files'))",[raw]).map_err(sqlite)?;
+    tx.execute(
+        "DELETE FROM files WHERE name!='catalog.json'
+         AND name NOT IN (SELECT key FROM json_each(?1))",
+        [c["files"].to_string()],
+    )
+    .map_err(sqlite)?;
     tx.commit().map_err(sqlite)
 }
 
@@ -237,7 +255,10 @@ pub struct Snapshot {
 
 fn snapshot(db: &Connection, catalog: Value, changed: usize) -> LocalResult<Snapshot> {
     let mut files = BTreeMap::new();
-    for name in CORE {
+    for name in CORE
+        .into_iter()
+        .chain(catalog["files"][LINEUP].is_string().then_some(LINEUP))
+    {
         let bytes = get(db, name)?.ok_or("Missing snapshot data")?;
         validate_file(&catalog, name, &bytes)?;
         files.insert(name.to_string(), json(&bytes)?);
@@ -257,7 +278,10 @@ pub async fn load_public(app: AppHandle, storage: State<'_, Storage>) -> LocalRe
     let embedded = manifest(&raw)?;
     let mut db = db(&storage)?;
     if let Some(disk) = get(&db, MANIFEST)?.and_then(|raw| manifest(&raw).ok()) {
-        if disk["generated"].as_str() >= embedded["generated"].as_str() {
+        if disk["generated"].as_str() > embedded["generated"].as_str()
+            || (disk["generated"] == embedded["generated"]
+                && (disk["lineup"].is_string() || !embedded["lineup"].is_string()))
+        {
             if let Ok(local) = snapshot(&db, disk, 0) {
                 return Ok(local);
             }
@@ -284,6 +308,12 @@ pub async fn update_public(
     let mut db = db(&storage)?;
     let previous = get(&db, MANIFEST)?.and_then(|raw| manifest(&raw).ok());
     if let Some(ref prior) = previous {
+        if prior["generated"] == next["generated"]
+            && prior["lineup"].is_string()
+            && !next["lineup"].is_string()
+        {
+            return snapshot(&db, prior.clone(), 0);
+        }
         if prior["generated"].as_str() > next["generated"].as_str() {
             return Err("Older public index".into());
         }
@@ -339,6 +369,8 @@ mod tests {
         let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../public/data");
         let raw = std::fs::read(folder.join(MANIFEST)).unwrap();
         let c = manifest(&raw).unwrap();
+        assert_eq!(c["files"][LINEUP], c["lineup"]);
+        assert!(c["lineup"].is_string());
         let mut conn = db(&storage).unwrap();
         let mut files = Files::new();
         for name in missing(&conn, &c, false).unwrap() {
@@ -378,5 +410,47 @@ mod tests {
         assert!(missing(&db(&storage).unwrap(), &next, false)
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn upgrade_legacy_snapshot_and_reject_incomplete_lineup() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = Storage::new(dir.path().to_owned());
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../public/data");
+        let raw = std::fs::read(folder.join(MANIFEST)).unwrap();
+        let full = manifest(&raw).unwrap();
+        let mut legacy = json(&raw).unwrap();
+        assert!(legacy["files"].get(LINEUP).is_none());
+        legacy.as_object_mut().unwrap().remove("lineup");
+        let old = serde_json::to_vec(&legacy).unwrap();
+        let mut conn = db(&storage).unwrap();
+        let mut files = Files::new();
+        for name in missing(&conn, &legacy, false).unwrap() {
+            files.insert(name.clone(), std::fs::read(folder.join(name)).unwrap());
+        }
+        commit(&mut conn, &old, &files).unwrap();
+        assert!(!snapshot(&conn, legacy.clone(), 0)
+            .unwrap()
+            .files
+            .contains_key(LINEUP));
+        assert_eq!(missing(&conn, &full, false).unwrap(), [LINEUP]);
+        let mut patch = Files::new();
+        patch.insert(LINEUP.into(), b"{}".to_vec());
+        assert!(commit(&mut conn, &raw, &patch).is_err());
+        assert_eq!(
+            get(&conn, MANIFEST).unwrap().as_deref(),
+            Some(old.as_slice())
+        );
+        assert!(get(&conn, LINEUP).unwrap().is_none());
+        patch.insert(LINEUP.into(), std::fs::read(folder.join(LINEUP)).unwrap());
+        commit(&mut conn, &raw, &patch).unwrap();
+        drop(conn);
+        let conn = db(&storage).unwrap();
+        let view = snapshot(&conn, full.clone(), 1).unwrap();
+        assert!(view.files[LINEUP]["entries"].is_object());
+        assert!(missing(&conn, &full, false).unwrap().is_empty());
+        let mut mismatch = full;
+        mismatch["lineup"] = Value::String("0".repeat(64));
+        assert!(manifest(&serde_json::to_vec(&mismatch).unwrap()).is_err());
     }
 }

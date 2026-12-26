@@ -1066,14 +1066,18 @@ button.mg-day:hover { background: var(--pink-soft); color: var(--pink-strong); }
   border-radius: 12px;
   padding: 16px;
   gap: 14px;
-  width: min(600px, 86vw);
+  width: min(696px, 86vw);
+  max-height: calc(100dvh - 160px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-color: var(--edge);
   background: var(--raise);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 .fp-row { display: flex; align-items: flex-start; gap: 8px; }
-.fp-t { flex-shrink: 0; width: 36px; font-size: 13px; line-height: 28px; color: var(--text-soft); }
+.fp-t { flex-shrink: 0; width: 60px; font-size: 13px; line-height: 28px; color: var(--text-soft); }
+:lang(en) .fp-t, :lang(ja) .fp-t { width: 74px; }
 .fp-chips { display: flex; flex-wrap: wrap; min-width: 0; gap: 6px; }
 .fp-chips .chip i {
   font-style: normal;
@@ -1940,6 +1944,9 @@ input { -webkit-tap-highlight-color: transparent; }
 }
 .fp-row:last-child { border-top: 1px solid var(--border-soft); margin: 0 -16px -6px; padding: 10px 16px 0; }
 .fp-row:last-child .iconbtn { font-size: 13px; margin-left: -12px; }
+.filter-pop .fp-row:last-child { flex-wrap: wrap; align-items: center; }
+.fp-explain { font-size: 12px; color: var(--text-soft); }
+.fp-result { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .modal-t {
   margin: 0 -24px;
   padding: 0 24px;
@@ -2360,6 +2367,18 @@ button.m-title:hover, button.m-title[aria-expanded='true'] { background: var(--h
 .season-unknown { grid-column: 1 / -1; border-top: 1px solid var(--edge); }
 .season-unknown .season-cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .season-unknown h2 { justify-content: flex-start; padding-left: 12px; }
+.season-once:only-child { border-top: 0; }
+.season-once .slot-time, .once-mark { color: var(--pink-strong); }
+.season-once .season-cards { gap: 8px; padding: 10px; }
+.season-once .show-card { min-height: 64px; }
+.season-jump { display: flex; align-items: center; gap: 12px; padding-bottom: 6px; color: var(--text-soft); font-size: 13px; }
+.season-jump b { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.season-jump button, .season-once h2 button { font: inherit; font-weight: 400; color: var(--pink-strong); background: var(--pink-soft); border: 0; border-radius: 6px; padding: 4px 8px; }
+.season-jump button b { color: inherit; }
+.season-once h2 button { margin: 0 10px 0 auto; font-size: 12px; }
+.season-jump button:hover, .season-once h2 button:hover { text-decoration: underline; }
+.month-grid .mini-card { position: relative; }
+.mini-once { position: absolute; inset: auto 0 0; background: var(--pink-soft); color: var(--pink-strong); font-size: 9px; line-height: 12px; overflow: hidden; }
 .watch-summary { display: flex; gap: 14px; color: var(--text); font-variant-numeric: tabular-nums; font-size: 14px; }
 .watch-summary span { color: var(--text-soft); }
 .watch-group { background: var(--card); margin: 14px 0; border: 1px solid var(--edge); border-radius: var(--frame); }
@@ -2405,4 +2424,7 @@ button.wg-dayhead { border-top: 0; border-right: 0; font-family: inherit; color:
 
 .dt-t .air-proof { display: block; font-size: 11px; font-weight: 400; color: var(--text-soft); white-space: normal; }
 .episode-source { display: inline-block; margin: 6px 10px 0 0; font-size: 12px; }
+.lineup-note { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--pink-strong); color: var(--text-soft); font-size: 12px; text-wrap: balance; }
+.lineup-note b { white-space: nowrap; }
+.lineup-note + br { display: none; }
 .finish-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; padding: 0 0 10px; color: var(--text-soft); }

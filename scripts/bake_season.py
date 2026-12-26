@@ -25,6 +25,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from make_enhance import _iso_date
+from formats import BD_TYPES, cadence, platform, tagged_format
 
 UA = "Kirigiri-Laina/BangumiTimetable (+https://github.com/Kirigiri-Laina/BangumiTimetable)"
 ROOT = Path(__file__).resolve().parent.parent
@@ -122,7 +123,7 @@ REFRESH_SUBJECTS = False  # --refresh-subjects:无视磁盘缓存重拉(季末�
 # (202007:40 部缺 2 部),接口整体故障时则几乎全缺,取 10% 能把两种情况分开。
 MAX_MISS_RATIO = 0.10
 # 这些字段取自官方接口,拉不到时从旧归档里同一条目取回
-SUBJECT_FIELDS = ("image", "score", "rank", "ratingTotal", "epsTotal", "nameCn")
+SUBJECT_FIELDS = ("image", "score", "rank", "ratingTotal", "epsTotal", "nameCn", "platform", "taggedFormat")
 
 
 def fetch_subject(sid: int) -> dict:
@@ -142,7 +143,9 @@ def fetch_subject(sid: int) -> dict:
             trimmed = {
                 "name": raw.get("name"),
                 "name_cn": raw.get("name_cn"),
-                "eps": raw.get("eps") or raw.get("total_episodes") or None,  # 章节表条数混着 SP,优先用条目写的话数
+                "eps": raw.get("eps") or None,
+                "platform": platform(raw),
+                "taggedFormat": tagged_format(raw),
                 "score": (raw.get("rating") or {}).get("score") or None,
                 "rank": (raw.get("rating") or {}).get("rank") or None,
                 "ratingTotal": (raw.get("rating") or {}).get("total") or None,
@@ -195,9 +198,9 @@ def bake(yyyymm: str, bd_items: list[dict], enhance_air: dict[str, dict],
     shows: dict[int, dict] = {}
     langs: dict[int, str | None] = {}
 
-    # ── bangumi-data:季度窗口内开播的 tv/web ──
+    # 归档窗口允许重叠，唯一首播季度由应用计算。
     for it in bd_items:
-        if it.get("type") not in ("tv", "web"):
+        if it.get("type") not in BD_TYPES:
             continue
         begin = parse_bd_time(it.get("begin"))
         if begin is None:
@@ -216,7 +219,8 @@ def bake(yyyymm: str, bd_items: list[dict], enhance_air: dict[str, dict],
             "nameJp": it.get("title"),
             "begin": iso(begin),
             "end": iso(end),
-            "periodDays": period_days(it.get("broadcast")),
+            "bdType": it["type"],
+            **cadence(it.get("broadcast")),
             "officialSite": it.get("officialSite") or None,
             "sites": sites,
         }
@@ -244,6 +248,7 @@ def bake(yyyymm: str, bd_items: list[dict], enhance_air: dict[str, dict],
                     "begin": iso(begin),
                     "end": None,
                     "periodDays": 7,
+                    "periodKnown": False,
                     "officialSite": s.get("official_url") or None,
                     "sites": [],
                     "airWeekdayJst": s.get("day_of_week"),
@@ -252,6 +257,8 @@ def bake(yyyymm: str, bd_items: list[dict], enhance_air: dict[str, dict],
                     # 只知道日期(网络一次性放送等):记下首播日,星期用于周表的"时刻未定"行
                     entry["firstAirDate"] = day.date().isoformat()
                     entry["airWeekdayJst"] = entry["airWeekdayJst"] or day.isoweekday()
+            if s.get("span_type") in ("seasonal", "streaming") and bgm.get("matched_by") not in ("fuzzy", "ai"):
+                entry["lineupSeason"] = yyyymm
             if s.get("tags"):
                 entry["tags"] = s["tags"]
             if s.get("pv_url"):
@@ -297,6 +304,10 @@ def bake(yyyymm: str, bd_items: list[dict], enhance_air: dict[str, dict],
         entry["rank"] = info.get("rank")
         entry["ratingTotal"] = info.get("ratingTotal")
         entry["epsTotal"] = info.get("eps")
+        if info.get("platform"):
+            entry["platform"] = info["platform"]
+        elif info.get("taggedFormat"):
+            entry["taggedFormat"] = info["taggedFormat"]
         if info.get("name_cn"):
             entry["nameCn"] = info["name_cn"]
 

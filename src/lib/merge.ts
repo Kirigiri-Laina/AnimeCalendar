@@ -47,7 +47,7 @@ export interface EnhanceData {
   entries: EnhanceMap
   /** 产地判定(scripts/mark_region.py):非 ja 前缀 = 非日本作品(cn/us/xx…) */
   regions: Record<string, string>
-  /** 只放一次的内容(剧场版、纪念曲影像等,scripts/watch.py 判定):放送表把它们当周更列着,课表不收 */
+  /** 外部提供的单次放送提示，逐集日期和正片总数可推翻提示。 */
   once?: Record<string, unknown>
   upcoming?: YucTable
 }
@@ -123,6 +123,9 @@ export function fromYuc(u: YucShow, bd: BdBundle, enhData: EnhanceData): Show {
     epsTotal: lite?.e,
     airWeekdayJst: u.dayOfWeek ?? (u.startDate ? isoWeekday(u.startDate) : undefined),
     periodDays: 7,
+    periodKnown: false,
+    platform: lite?.platform,
+    taggedFormat: lite?.taggedFormat,
     sites: [],
     fromCalendar: false,
     airFix: e?.air,
@@ -156,6 +159,10 @@ export function fromBd(b: BdItem, bd: BdBundle, enhData: EnhanceData): Show {
     begin: b.begin,
     end: b.end || undefined,
     periodDays: b.periodDays,
+    periodKnown: b.periodKnown,
+    bdType: b.bdType,
+    platform: lite?.platform,
+    taggedFormat: lite?.taggedFormat,
     broadcastAt: b.broadcastAt,
     officialSite: b.officialSite,
     sites: b.sites,
@@ -187,7 +194,6 @@ export function buildShows(cal: CalItem[], bd: BdBundle, enhData: EnhanceData, n
 
   for (const c of cal) {
     seen.add(c.id)
-    if (enhData.once?.[c.id]) continue
     const b = bd.byId.get(c.id)
     const e = enh[String(c.id)]
     const lite = bd.subjects[String(c.id)]
@@ -207,6 +213,11 @@ export function buildShows(cal: CalItem[], bd: BdBundle, enhData: EnhanceData, n
       begin: b?.begin,
       end: b?.end || undefined,
       periodDays: b?.periodDays ?? 7,
+      periodKnown: b?.periodKnown,
+      bdType: b?.bdType,
+      platform: lite?.platform,
+      taggedFormat: lite?.taggedFormat,
+      singleDay: !!enhData.once?.[c.id] || undefined,
       broadcastAt: b?.broadcastAt,
       officialSite: b?.officialSite,
       sites: b?.sites ?? [],
@@ -266,6 +277,8 @@ export function withOverride(show: Show, own: AirFix | undefined): Show {
   return { ...show, dates, end: anchor === undefined ? show.end : end, epsTotal: total,
     projectionEnd: anchor === undefined ? show.projectionEnd : total ? undefined : anchor + 13 * show.periodDays * DAY_MS - 1,
     airFix: {
+    lineupSeason: site?.lineupSeason, continuing: site?.continuing,
+    makeup: site?.makeup, longSince: site?.longSince,
     ...(!changed && { interruptions: site?.interruptions, broadcast: site?.broadcast }),
     ...own, epDates: Object.keys(epDates).length ? epDates : undefined } }
 }

@@ -162,6 +162,7 @@ class Plan {
       result += resume - skipped
       base += resume - skipped
     }
+    if (this.s.projectionEnd !== undefined && result > this.s.projectionEnd) return null
     const next = this.recorded.find((n) => n > ep)
     return next && result >= this.exact.get(next)! ? null : result
   }
@@ -169,6 +170,15 @@ class Plan {
   private project(ep: number): number | null {
     const known = this.exact.get(ep)
     if (known !== undefined) return known
+    // 只有日期时也能在两条相邻记录之间补齐缺口。两端集序和周期必须同时吻合。
+    if (this.untimed.size && this.period && ep < (this.recorded.at(-1) ?? 0)) {
+      const prev = this.before(ep)
+      const next = this.recorded.find((n) => n > ep)
+      if (prev && next && this.untimed.has(prev) && this.untimed.has(next)) {
+        const start = this.exact.get(prev)!
+        if (this.exact.get(next)! - start === (next - prev) * this.period) return start + (ep - prev) * this.period
+      }
+    }
     const g = this.guess(ep)
     if (g === null || !this.period || (this.advance && ep <= this.advance.eps)) return g
     const prev = this.before(ep)
@@ -247,7 +257,9 @@ class Plan {
     if (!this.period) return [1, Math.max(this.total ?? 1, ...known)]
     const at = (t: number) => this.segs.map((x) => x.from + Math.floor((t - x.at) / this.period))
     const end = Math.max(...known, ...at(hi).map((n) => n + this.pad))
-    const start = Math.min(...known, ...at(lo).map((n) => n - this.pad))
+    // 强制从第 1 话扫描会让每次翻页都重算数十年的长篇。只在能证明下界时裁剪。
+    const start = !this.segs.length || this.advance || this.pauses.length || this.segs.length > 1 || !this.s.begin
+      ? 1 : Math.min(...at(lo).map((n) => n - this.pad))
     return [Math.max(1, start), Math.min(end, this.total ?? Infinity)]
   }
 }
@@ -264,7 +276,13 @@ export type Evidence = 'exact' | 'dated' | 'estimated' | 'unknown' | 'review'
 /** 未给时刻的记录只在原放送日展示。 */
 export function dateOnly(s: Show, ep: number, broadcast?: boolean): string | undefined {
   if (broadcast) return
-  return planOf(s).untimed.has(ep) ? s.dates?.[ep - 1] ?? undefined : undefined
+  const plan = planOf(s)
+  if (plan.untimed.has(ep)) return s.dates?.[ep - 1] ?? undefined
+  if (!s.begin && plan.untimed.size && !plan.exact.has(ep)) {
+    const at = plan.time(ep)
+    if (at !== null) return new Date(at + 9 * 3600_000).toISOString().slice(0, 10)
+  }
+  return undefined
 }
 
 export function evidence(s: Show, ep: number): Evidence {

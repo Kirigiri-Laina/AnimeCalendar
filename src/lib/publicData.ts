@@ -7,6 +7,7 @@ const core = ['live.json', 'enhance.json', 'seasons.json']
 const seasonKey = /^\d{4}(01|04|07|10)$/
 export interface Catalog {
   version: 1
+  lineup?: string
   generated: string
   files: Record<string, string>
   report: { season: string; bangumiData: number; yuc: number; union: number; conflicts: { id: number }[]; pending: string[] }
@@ -50,6 +51,7 @@ async function download(name: string, hash?: string) {
 
 function valid(c: Catalog) {
   return c?.version === 1 && Number.isFinite(Date.parse(c.generated)) &&
+    (c.lineup === undefined || /^[a-f0-9]{64}$/.test(c.lineup)) &&
     core.every((name) => /^[a-f0-9]{64}$/.test(c.files?.[name])) &&
     seasonKey.test(c.report?.season) && Array.isArray(c.report.conflicts) && Array.isArray(c.report.pending)
 }
@@ -58,7 +60,8 @@ interface Snapshot { catalog: Catalog; files: Record<string, any>; changed: numb
 
 function useLocal({ catalog, files, changed }: Snapshot) {
   if (!valid(catalog) || core.some((name) => !files[name])) throw Error('Invalid snapshot')
-  const modified = !ready || changed > 0 || JSON.stringify(current?.files) !== JSON.stringify(catalog.files)
+  const modified = !ready || changed > 0 || current?.lineup !== catalog.lineup ||
+    JSON.stringify(current?.files) !== JSON.stringify(catalog.files)
   if (modified) data = new Map(Object.entries(files))
   current = catalog
   ready = true
@@ -94,7 +97,8 @@ async function check(force: boolean) {
     }
     const next: Catalog = await download('catalog.json')
     if (!valid(next) || (current && Date.parse(next.generated) < Date.parse(current.generated))) throw Error('Invalid catalog')
-    if (current && JSON.stringify(current.files) === JSON.stringify(next.files)) {
+    if (current && ((current.generated === next.generated && current.lineup && !next.lineup) ||
+        (current.lineup === next.lineup && JSON.stringify(current.files) === JSON.stringify(next.files)))) {
       publish('cached')
       return false
     }
@@ -102,7 +106,11 @@ async function check(force: boolean) {
     if (live.generated_at !== next.generated || !live.items?.length || !live.calendar?.length || !enhance.entries ||
         !seasons.seasons?.length || !seasons.seasons.every((q: string) => seasonKey.test(q) &&
           /^[a-f0-9]{64}$/.test(next.files['season-' + q + '.json']))) throw Error('Invalid release')
+    const lineup = next.lineup && (current?.lineup === next.lineup && data.get('lineup.json') || await download('lineup.json', next.lineup))
+    if (next.lineup && (!lineup?.entries || typeof lineup.entries !== 'object' ||
+        Array.isArray(lineup.entries) || !Object.keys(lineup.entries).length)) throw Error('Invalid lineup')
     data = new Map([['live.json', live], ['enhance.json', enhance], ['seasons.json', seasons]])
+    if (lineup) data.set('lineup.json', lineup)
     current = next
     publish('updated')
     return true

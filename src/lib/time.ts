@@ -143,15 +143,6 @@ export function seasonStartInstant(now: number): number {
   return Date.UTC(p.y, startMonth - 1, 1) - 9 * 3600_000
 }
 
-/**
- * 上季续播:开播早于所选季度起点 20 天以上(留出提前首播的容差)。
- * 无精确开播时间的按新番处理。
- */
-export function isCarryOver(show: Show, seasonStart: number): boolean {
-  if (!show.begin) return false
-  return show.begin < seasonStart - 20 * DAY_MS
-}
-
 export function dayOrder(weekStart: 1 | 7): number[] {
   return weekStart === 1 ? [1, 2, 3, 4, 5, 6, 7] : [7, 1, 2, 3, 4, 5, 6]
 }

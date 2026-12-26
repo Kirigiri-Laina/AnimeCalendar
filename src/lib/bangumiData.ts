@@ -1,4 +1,4 @@
-import type { Show } from '../types'
+import type { AnimeFormat, Show } from '../types'
 import { memory } from './memory'
 import { desktop } from './desktop'
 /**
@@ -21,7 +21,7 @@ const CDN_URLS = [
   'https://unpkg.com/bangumi-data/dist/data.json',
 ]
 
-const CACHE_KEY = 'btt:cache:bd5' // v5:含产地 origin(旧键随清缓存一并清除)
+const CACHE_KEY = 'btt:cache:bd6'
 const TTL = 24 * 3600_000
 
 export interface BdItem {
@@ -33,6 +33,8 @@ export interface BdItem {
   begin: number // epoch ms
   end: number // 0 = 未完结
   periodDays: number
+  periodKnown?: boolean
+  bdType?: AnimeFormat
   broadcastAt?: number // broadcast 锚点(R/<ISO>/PnD 的起点):长篇换档后比 begin 新
   origin?: string // 产地语言(bangumi-data lang),仅非 ja 时存(zh-Hans/en…)
 
@@ -42,6 +44,8 @@ export interface BdItem {
 
 /** 课表条目的补充信息(scripts/build_live.py 每日从 bgm 官方 API 取) */
 export interface SubjectLite {
+  platform?: AnimeFormat
+  taggedFormat?: AnimeFormat
   d?: string // Bangumi 标注的首播日
   e?: number // 总集数(长寿番不给,见 build_live.py MAX_REAL_EPS)
   i?: string // 封面
@@ -91,12 +95,12 @@ const ONAIR_SITES: Record<string, string> = {
   tropics: 'Tropics',
 }
 
-function parseBroadcast(broadcast: string | undefined): { periodDays: number; at?: number } {
+function parseBroadcast(broadcast: string | undefined): { periodDays: number; periodKnown: boolean; at?: number } {
   // 形如 R/2026-06-30T13:00:00.000Z/P7D 或 .../P1D
   const m = /^R\/(.+)\/P(\d+)D$/.exec(broadcast ?? '')
-  if (!m) return { periodDays: 7 }
+  if (!m || +m[2] > 365) return { periodDays: 7, periodKnown: false }
   const at = Date.parse(m[1])
-  return { periodDays: +m[2], at: Number.isNaN(at) ? undefined : at }
+  return { periodDays: +m[2], periodKnown: true, at: Number.isNaN(at) ? undefined : at }
 }
 
 function trimDataset(raw: any, now: number): BdItem[] {
@@ -107,7 +111,7 @@ function trimDataset(raw: any, now: number): BdItem[] {
   const out: BdItem[] = []
 
   for (const it of items) {
-    if (it.type !== 'tv' && it.type !== 'web') continue
+    if (!['tv','web','movie','ova'].includes(it.type)) continue
     const begin = Date.parse(it.begin || '')
     if (Number.isNaN(begin)) continue
     const end = it.end ? Date.parse(it.end) : 0
@@ -141,6 +145,8 @@ function trimDataset(raw: any, now: number): BdItem[] {
       begin,
       end: Number.isNaN(end) ? 0 : end,
       periodDays: bc.periodDays,
+      periodKnown: bc.periodKnown,
+      bdType: it.type,
       // 锚点与 begin 相同(常态)不存,省缓存;不同才有信息量(长篇换档)
       broadcastAt: bc.at !== undefined && bc.at !== begin ? bc.at : undefined,
       origin: it.lang && it.lang !== 'ja' ? it.lang : undefined,

@@ -3,6 +3,8 @@ import { statusLabel, type WatchStatus } from '../lib/collection'
 import { Fragment, useState, type CSSProperties } from 'react'
 import type { FriendsMap, Show, Tracking } from '../types'
 import { airedEps, behindCount, continuity } from '../lib/progress'
+import { eventContinuity } from '../lib/lineup'
+import { releaseMode } from '../lib/release'
 import { epCountable, totalEps, type Occurrence } from '../lib/schedule'
 import { fmtCount, displayName, t } from '../lib/i18n'
 import CachedCover from './CachedCover'
@@ -22,7 +24,7 @@ interface Props {
   selected?: boolean // 侧栏正在显示这部
   premiere?: string // 下季卡片:首播日,如 "1/9"
   coverWidth?: number // 封面的显示宽度,用于选择图片尺寸
-  onOpen: (id: number) => void
+  onOpen: (id: number, occurrence?: Occurrence) => void
 }
 
 type Mark = 'first' | 'final' | null
@@ -136,7 +138,8 @@ export default function ShowCard({
   const status = tracking.status[show.id] ?? 'none'
   const behind = behindCount(show, tracking, now)
   const friendCount = friendsMap.get(show.id)?.size ?? 0
-  const cont = continuity(show, seasonStart) // 跨季分级:新番 / 上季续播 / 长期放送
+  const cont = occ ? eventContinuity(show, occ) : continuity(show, seasonStart)
+  const once = releaseMode(show) === 'once'
   const total = totalEps(show)
   const mark = occ ? epMark(show, occ) : null
   const wish = show.upcoming ? show.wish : undefined
@@ -146,7 +149,7 @@ export default function ShowCard({
   const cls = [
     'show-card',
     `st-${status}`,
-    cont !== 'new' ? `cont-${cont}` : '',
+    cont && cont !== 'new' ? `cont-${cont}` : '',
     airedMark ? 'aired' : '',
     airedMark && behind > 0 ? 'owed' : '', // 播了但还没看:不压暗
     note ? 'offweek' : '',
@@ -163,9 +166,9 @@ export default function ShowCard({
       className={cls}
       data-id={show.id}
       style={prog?.style}
-      onClick={() => onOpen(show.id)}
-      title={[show.nameJp, slot, second, occ && airText(show, occ.ep, false, occ.broadcast), statusText, prog?.tip].filter(Boolean).join('\n')}
-      aria-label={[displayName(show), slot, second, note, statusText, behind > 0 ? t('未观看 {n} 话', { n: behind }) : ''].filter(Boolean).join(' ')}
+      onClick={() => onOpen(show.id, occ ?? undefined)}
+      title={[show.nameJp, slot, second, once && t('一次性放送'), occ && airText(show, occ.ep, false, occ.broadcast), statusText, prog?.tip].filter(Boolean).join('\n')}
+      aria-label={[displayName(show), slot, second, once && t('一次性放送'), note, statusText, behind > 0 ? t('未观看 {n} 话', { n: behind }) : ''].filter(Boolean).join(' ')}
     >
       <Cover show={show} width={coverWidth} />
       <span className="body">
@@ -173,6 +176,7 @@ export default function ShowCard({
         <span className="title"><Name text={displayName(show)} /></span>
         <span className="info">
           {note ? <span>{note}</span> : null}
+          {once && occ && <span className="once-mark">{t('一次性放送')}</span>}
           {occ && <span className="air-proof">{airText(show, occ.ep, true, occ.broadcast)}</span>}
           {mark ? <span className={`mk ${mark}`}>{t(mark === 'final' ? '完结' : '首播')}</span> : second ? <span>{second}</span> : null}
           {behind > 0 ? <span className="todo">{t('未观看 {n} 话', { n: behind })}</span> : null}
@@ -184,7 +188,7 @@ export default function ShowCard({
           {free && show.score ? <span title={few ? t('仅 {n} 人评分，评分仅供参考', { n: show.ratingTotal! }) : undefined}>★{show.score.toFixed(1)}{few ? '?' : ''}</span> : null}
           {friendCount > 0 ? <span>{t('好友 {n}', { n: friendCount })}</span> : null}
           {free && cont === 'carry' ? <span title={t('此前开播，本季继续放送或恢复放送')}>{t('续播')}</span> : null}
-          {free && cont === 'long' ? <span title={t('连续放送进入第三季或更久')}>{t('长期')}</span> : null}
+          {free && cont === 'long' ? <span title={t('有明确长期依据，或持续放送满一年且未定完结，或持续放送超过两年')}>{t('长期')}</span> : null}
           {show.airFix?.advanceEps ? <span title={show.airFix.note ?? undefined}>{show.airFix.advanceAt && show.begin && Date.parse(show.airFix.advanceAt) < show.begin
             ? t('先行 {n} 话', { n: show.airFix.advanceEps })
             : t('首播 {n} 话', { n: show.airFix.advanceEps })}</span> : null}
@@ -197,10 +201,11 @@ export default function ShowCard({
 /** 只有封面的小卡:手机月课表用,悬停看片名和话数 */
 export function MiniCard({ show, tracking, hint, mark, dim, onOpen }: { show: Show; tracking: Tracking; hint: string; mark?: Mark; dim?: boolean; onOpen: (id: number) => void }) {
   const st = tracking.status[show.id]
-  const label = [displayName(show), hint, st ? t(statusLabel(st)) : ''].filter(Boolean).join(' · ')
+  const label = [displayName(show), hint, releaseMode(show) === 'once' && t('一次性放送'), st ? t(statusLabel(st)) : ''].filter(Boolean).join(' · ')
   return (
     <button className={`mini-card st-${tracking.status[show.id] ?? 'none'}${dim ? ' aired' : ''}`} onClick={() => onOpen(show.id)} title={label} aria-label={label}>
       <Cover show={show} mark={mark} />
+      {releaseMode(show) === 'once' && <span className="mini-once" aria-hidden>{t('单次')}</span>}
     </button>
   )
 }

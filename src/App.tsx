@@ -24,8 +24,10 @@ import type { SeasonSource } from './lib/discuss'
 import { buildTimeline, readHistory, watchingShows, type HistoryData } from './lib/timeline'
 import { moveDay, periodFor, quarter, quarterCursor, scopeView, startScope, type Day } from './lib/period'
 import { candidates, quarterIndex, roster, statusCounts } from './lib/roster'
-import { continuity, isTracked, type Continuity } from './lib/progress'
-import { weightedScore } from './lib/score'
+import { isTracked, type Continuity } from './lib/progress'
+import { FORMATS, RELEASES } from './lib/release'
+import { classifyCounts, matchesBroadcast, periodStates, selectedStatus, toggleChoice, toggleStatus } from './lib/filters'
+import type { Occurrence } from './lib/schedule'
 import { addDays, airDay, currentSeason, dayNumber } from './lib/time'
 import { fmtSeason, fmtSeasonShort, seasonStartOf } from './lib/seasons'
 import { buildIcs, downloadIcs } from './lib/ics'
@@ -64,22 +66,19 @@ function useMedia(query: string): boolean {
 
 const NO_SHOWS: Show[] = []
 
-type Filter = 'all' | WatchStatus
+type Filter = 'all' | WatchStatus | 'none'
 
 const FILTERS: { k: Filter; label: string }[] = [
   { k: 'all', label: '全部' },
   ...COLLECTION_STATES,
+  { k: 'none', label: '未收藏' },
 ]
 
 const CONT_OPTS: { k: Continuity; label: string; title: string }[] = [
   { k: 'new', label: '本季新番', title: '本季开播' },
   { k: 'carry', label: '跨季续播', title: '此前开播，本季继续放送或恢复放送' },
-  { k: 'long', label: '长期放送', title: '连续放送进入第三季或更久' },
+  { k: 'long', label: '长期放送', title: '有明确长期依据，或持续放送满一年且未定完结，或持续放送超过两年' },
 ]
-
-/** Show.region → 筛选类:实锤日本 / 中国 / 其他海外 / 拿不准 */
-const regionClass = (r: string | undefined): RegionClass =>
-  r === undefined ? 'jp' : r === 'cn' ? 'cn' : r === 'unknown' ? 'unknown' : 'other'
 
 const REG_OPTS: { k: RegionClass; label: string; title: string }[] = [
   { k: 'jp', label: '日本', title: '已确认产地为日本' },
@@ -102,13 +101,19 @@ const local = new LocalStore()
 const patchSettings = (patch: Partial<Settings>) => local.update({ settings: { ...local.get().settings, ...patch } })
 const patchFilters = (patch: Partial<FilterPrefs>) => local.update({ filters: { ...local.get().filters, ...patch } })
 /** 筛选面板的一行标签按钮 */
-function ChipRow({ label, chips }: { label: string; chips: { key: string; text: string; title?: string; count: number; on: boolean; onClick: () => void }[] }) {
+function ChipRow({ label, chips, all, reset }: {
+  label: string
+  chips: { key: string; text: string; title?: string; count: number; on: boolean; onClick: () => void }[]
+  all?: boolean
+  reset?: () => void
+}) {
   return (
-    <div className="fp-row">
+    <div className="fp-row" role="group" aria-label={label}>
       <span className="fp-t">{label}</span>
       <span className="fp-chips">
+        {reset && <button className={all ? 'chip on' : 'chip'} aria-pressed={all} onClick={reset}>{t('全部')}</button>}
         {chips.map((c) => (
-          <button key={c.key} className={`chip${c.on ? ' on' : ''}`} title={c.title} onClick={c.onClick}>
+          <button key={c.key} className={`chip${!all && c.on ? ' on' : ''}`} title={c.title} aria-pressed={!all && c.on} onClick={c.onClick}>
             {c.text} <i>{c.count}</i>
           </button>
         ))}
@@ -116,9 +121,6 @@ function ChipRow({ label, chips }: { label: string; chips: { key: string; text: 
     </div>
   )
 }
-
-/** 多选项:至少留一类,清空没有意义 */
-const toggled = <T,>(cur: T[], k: T): T[] => (!cur.includes(k) ? [...cur, k] : cur.length > 1 ? cur.filter((x) => x !== k) : cur)
 
 export default function App() {
   const { settings, tracking, overrides, filters } = useSyncExternalStore(local.subscribe, local.get)
@@ -144,14 +146,16 @@ export default function App() {
   const [view, setView] = useState<View>(() => scopeView(scope, settings))
   const personal = scope === 'mine' && !!account
   const filter = filters.status
-  const setFilter = (status: Filter) => patchFilters({ status })
+  const statuses = selectedStatus(filter)
+  const statusKeys = statuses.length ? statuses : ['all']
   const [cursor, setCursor] = useState<Day | null>(null) // 空值跟随今天；手动翻页后固定到所选日期。
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false) // 手机上搜索框平时收起
   // 筛选面板(搜索框左侧):范围多选 / 产地 / 口碑加权分下限 / 来源 / 题材,选择持久化
   const [advOpen, setAdvOpen] = useState(false)
-  const { cont: contSel, reg: regSel, repMin, src: srcSel, tag: tagSel } = filters
+  const { cont: contSel, formats, modes, reg: regSel, repMin, src: srcSel, tag: tagSel } = filters
   const [openId, setOpenId] = useState<number | null>(null)
+  const [openOccurrence, setOpenOccurrence] = useState<Occurrence>()
   const [showSettings, setShowSettings] = useState<boolean | 'account' | 'sync' | 'storage'>(false)
   const [jump, setJump] = useState<{ id: number; from: number; to: number; owner?: string } | null>(null)
   const [showAbout, setShowAbout] = useState(false)
@@ -280,7 +284,7 @@ export default function App() {
             const known = new Map((prev ?? []).map((s) => [s.id, s]))
             return buildShows(cal, bd, enh, Date.now()).map((s) => {
               const k = known.get(s.id) // 换表时留住已经补全的封面和集数
-              return k ? { ...s, image: s.image ?? k.image, epsTotal: s.epsTotal ?? k.epsTotal } : s
+              return k ? { ...s, image: s.image ?? k.image, epsTotal: s.epsTotal ?? k.epsTotal, platform: s.platform ?? k.platform } : s
             })
           })
         if (bd.calendar?.length) put(bd.calendar)
@@ -337,6 +341,7 @@ export default function App() {
       const s = list.find((x) => x.id === info.id)
       if (!s) return list
       const more: Partial<Show> = {
+        platform: info.platform ?? s.platform,
         epsTotal: s.epsTotal ?? info.eps,
         image: s.image ?? info.image,
         score: s.score ?? info.score,
@@ -422,7 +427,9 @@ export default function App() {
     [account?.username, allShows, tracking.status, library, overrides])
   const selected = useMemo(() => {
     if (!index) return null
-    return roster(personal ? watching : candidates(index, period), period, settings, now, personal)
+    if (!personal) return roster(candidates(index, period), period, settings, now, false)
+    const seasonPool = period.view === 'season' ? candidates(index, period) : undefined
+    return roster(watching, period, settings, now, true, seasonPool)
   }, [index, personal, watching, period, settings, now])
   const effShows = selected ? (personal ? watching : selected.main) : null
 
@@ -433,41 +440,38 @@ export default function App() {
     local.update({ overrides })
   }, [])
 
-  // ── 过滤 ──
   // 整季都没有产地资料(归档包)时不按产地筛,否则取消过「未知」的人会看到一张空表
   const hasRegions = useMemo(() => !!effShows?.some((s) => s.region !== 'unknown'), [effShows])
 
   // ── 过滤 ───────────────────────────────────────────────────────
-  const matches = useMemo(() => {
+  const states = useMemo(() => periodStates(personal ? [] : effShows ?? [], period, settings, now),
+    [effShows, period, settings, now, personal])
+  const scoped = useMemo(() => {
     if (!effShows) return []
     const q = query.trim().toLowerCase()
+    const choices: FilterPrefs = { ...filters, status: 'all' }
     return effShows.filter((s) => {
-      if (!personal) {
-        if (filter !== 'all' && tracking.status[s.id] !== filter) return false
-        if (!contSel.includes(continuity(s, seasonStart))) return false
-        if (hasRegions && !regSel.includes(regionClass(s.region))) return false
-        if (repMin > 0) {
-          const w = weightedScore(s.score, s.ratingTotal)
-          if (w === undefined || w < repMin) return false
-        }
-        if (srcSel && s.sourceType !== srcSel) return false
-        if (tagSel && !(s.tags ?? []).includes(tagSel)) return false
-      }
+      if (!personal && !matchesBroadcast(s, choices, tracking, states.get(s.id), hasRegions)) return false
       if (q) {
         const hay = `${s.nameCn} ${s.nameJp} ${s.nameHant ?? ''} ${s.nameEn ?? ''} ${(s.tags ?? []).join(' ')}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
     })
-  }, [effShows, personal, hasRegions, filter, query, tracking.status, seasonStart, contSel, regSel, repMin, srcSel, tagSel])
+  }, [effShows, personal, hasRegions, filters, query, tracking.status, states])
+  const matches = useMemo(() => {
+    const chosen = selectedStatus(filter)
+    return personal || !chosen.length ? scoped : scoped.filter((s) => chosen.includes(tracking.status[s.id] ?? 'none'))
+  }, [scoped, personal, filter, tracking.status])
 
   const filtered = useMemo(() => {
     if (!personal || !selected) return { main: matches, groups: undefined }
     if (!query.trim()) return selected
     const ids = new Set(matches.map((s) => s.id))
     const keep = (s: Show) => ids.has(s.id)
-    const { off, ended, future, unknown } = selected.groups
+    const { other, off, ended, future, unknown } = selected.groups
     return { main: selected.main.filter(keep), groups: {
+      other: other.filter(keep),
       off: off.filter(keep), ended: ended.filter(keep), future: future.filter(keep), unknown: unknown.filter(keep),
     } }
   }, [matches, personal, selected, query])
@@ -475,34 +479,31 @@ export default function App() {
 
   // 筛选面板的 facet 统计(基于未过滤全集,数量不随选择跳动)
   const facets = useMemo(() => {
-    const cont: Record<Continuity, number> = { new: 0, carry: 0, long: 0 }
-    const reg: Record<RegionClass, number> = { jp: 0, cn: 0, other: 0, unknown: 0 }
-    const src = new Map<string, number>()
-    const tags = new Map<string, number>()
-    for (const s of effShows ?? []) {
-      cont[continuity(s, seasonStart)]++
-      reg[regionClass(s.region)]++
-      if (s.sourceType) src.set(s.sourceType, (src.get(s.sourceType) ?? 0) + 1)
-      for (const t of s.tags ?? []) tags.set(t, (tags.get(t) ?? 0) + 1)
+    const counts = classifyCounts(effShows ?? [], states)
+    const choices = (values: Map<string, number>, picked: string[], limit?: number) => {
+      const ordered = [...values].sort((a, b) => b[1] - a[1]).slice(0, limit)
+      for (const key of picked) if (!ordered.some(([k]) => k === key)) ordered.push([key, values.get(key) ?? 0])
+      return ordered
     }
-    const desc = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1])
-    // 选中的一定列出来,哪怕这一季一部都没有、或排在 24 名以外:不然看不出是哪一项挡住了,也没法单独取消
-    const withSel = (list: [string, number][], sel: string | null, all: Map<string, number>) =>
-      sel && !list.some(([k]) => k === sel) ? [...list, [sel, all.get(sel) ?? 0] as [string, number]] : list
-    return { cont, reg, src: withSel(desc(src), srcSel, src), tags: withSel(desc(tags).slice(0, 24), tagSel, tags) }
-  }, [effShows, seasonStart, srcSel, tagSel])
+    return { ...counts, src: choices(counts.src, srcSel), tags: choices(counts.tags, tagSel, 24) }
+  }, [effShows, states, srcSel, tagSel])
 
   const advCount =
     (contSel.length < DEFAULT_FILTERS.cont.length ? 1 : 0) +
     (hasRegions && regSel.length < DEFAULT_FILTERS.reg.length ? 1 : 0) +
     (repMin > 0 ? 1 : 0) +
-    (srcSel ? 1 : 0) +
-    (tagSel ? 1 : 0)
+    (formats.length < DEFAULT_FILTERS.formats.length ? 1 : 0) +
+    (modes.length < DEFAULT_FILTERS.modes.length ? 1 : 0) +
+    (srcSel.length ? 1 : 0) +
+    (tagSel.length ? 1 : 0)
 
   // 点击面板外关闭
   useClickOutside(advOpen, (el) => !!el.closest('.adv-wrap'), () => setAdvOpen(false))
 
-  const stats = useMemo(() => statusCounts(selected?.main ?? [], tracking), [selected, tracking.status])
+  const stats = useMemo(() => {
+    const counts = statusCounts(scoped, tracking)
+    return { ...counts, none: counts.all - COLLECTION_STATES.reduce((n, s) => n + counts[s.k], 0) }
+  }, [scoped, tracking.status])
   const tracked = useMemo(() => [...(allShows?.values() ?? [])].filter((s) => isTracked(tracking, s.id)),
     [allShows, tracking.status])
   const exportIcs = useCallback(() => {
@@ -513,7 +514,7 @@ export default function App() {
 
   const wide = useMedia(WIDE)
   const phone = useMedia(PHONE)
-  const compactFilters = useMedia(settings.lang === 'en' ? '(max-width: 1439px)' : '(max-width: 1199px)')
+  const compactFilters = useMedia(settings.lang === 'en' ? '(max-width: 1579px)' : '(max-width: 1309px)')
   const openShow = openId === null ? null : personal ?
     watching.find((show) => show.id === openId) ?? null : allShows?.get(openId) ?? null
   useEffect(() => {
@@ -522,14 +523,15 @@ export default function App() {
 
   // 点卡片打开详情;侧栏收起时自动展开
   const openDetail = useCallback(
-    (id: number) => {
-      const open = () => setOpenId(id)
+    (id: number, occurrence?: Occurrence) => {
+      const open = () => { setOpenId(id); setOpenOccurrence(occurrence) }
       if (wide && settings.panelOpen) withViewTransition(open, 'panel')
       else open() // 窄屏是弹窗,自带入场;侧栏收着时列宽要变,淡化会叠出两张表
     },
     [wide, settings.panelOpen],
   )
   const jumpToDay = (offset: number) => withViewTransition(() => {
+    setOpenOccurrence(undefined)
     setCursor(offset ? addDays(today, offset) : null)
     setView('day')
   })
@@ -537,8 +539,11 @@ export default function App() {
     setCursor(quarterCursor(key, current.season))
     setOpenId(null)
   })
-  const changeView = (next: View) => withViewTransition(() => setView(next))
-  const changeFilter = (f: Filter) => f !== filter && withViewTransition(() => setFilter(f), 'table')
+  const changeView = (next: View) => withViewTransition(() => {
+    if (view !== next) setOpenOccurrence(undefined)
+    setView(next)
+  })
+  const changeFilter = (f: Filter) => withViewTransition(() => patchFilters({ status: toggleStatus(filter, f) }), 'table')
   const turn = (delta: number) => withViewTransition(() => {
     setCursor((old) => moveDay(old ?? today, view, delta))
     setOpenId(null)
@@ -548,7 +553,7 @@ export default function App() {
   // 点详情页的题材标签 → 落到筛选面板的题材项(精确匹配,筛选按钮亮起计数)
   const searchTag = useCallback(
     (t: string) => {
-      patchFilters({ tag: t })
+      patchFilters({ tag: [t] })
       if (!wide) setOpenId(null)
     },
     [wide],
@@ -576,7 +581,7 @@ export default function App() {
 
   // 侧栏收起时点开番剧,临时展开;关闭详情后收回
   const panelOn = wide && (settings.panelOpen || openShow !== null)
-  const viewProps = { tracking, settings, now, seasonStart, friendsMap, onOpen: openDetail, openId: wide ? openId : null }
+  const viewProps = { tracking, settings, now, seasonStart, friendsMap, continuityFilter: personal ? undefined : contSel, onOpen: openDetail, openId: wide ? openId : null }
   const loadError = errors.live
   findShow.current = (id) => allShows?.get(id) ?? watching.find((s) => s.id === id)
   const libraryNames = useMemo(() => new Map(library.map((item) => [item.id, item.nameCn || item.name])), [library])
@@ -638,6 +643,7 @@ export default function App() {
   }
   const detailProps = {
     period,
+    occurrence: openShow && view !== 'season' ? openOccurrence : undefined,
     tracking,
     settings,
     now,
@@ -748,7 +754,7 @@ export default function App() {
         {personal ? (
           <span className="watch-summary">
             {t('在看 {n} 部', { n: watching.length })}
-            <span>{t('有放送 {n} 部', { n: visibleShows.length })}</span>
+            <span>{t(view === 'season' ? '本季课表 {n} 部' : '有放送 {n} 部', { n: visibleShows.length })}</span>
             {query.trim() && <span>{t('匹配 {n} 部', { n: matches.length })}</span>}
           </span>
         ) : <>
@@ -757,15 +763,17 @@ export default function App() {
             align="right"
             className={`chip chip-dd${filter === 'all' ? '' : ' on'}`}
             title={t('显示范围')}
-            value={filter}
+            value={statusKeys[0]}
+            selected={statusKeys}
+            summary={statuses.length > 1 ? t('已选 {n} 种状态', { n: statuses.length }) : undefined}
             onChange={(v) => changeFilter(v as Filter)}
             groups={[{ options: FILTERS.map((f) => ({ value: f.k, label: stats ? `${t(f.label)} · ${stats[f.k]}` : t(f.label) })) }]}
           />
         ) : (
           <span className="seg who">
             {FILTERS.map((f) => (
-              <button key={f.k} className={filter === f.k ? (f.k === 'all' ? 'on' : 'on sel') : ''} onClick={() => changeFilter(f.k)}>
-                {f.k !== 'all' ? <b className={`sw ${f.k}`} /> : null}
+              <button key={f.k} aria-pressed={statusKeys.includes(f.k)} className={statusKeys.includes(f.k) ? (f.k === 'all' ? 'on' : 'on sel') : ''} onClick={() => changeFilter(f.k)}>
+                {f.k !== 'all' && f.k !== 'none' ? <b className={`sw ${f.k}`} /> : null}
                 {t(f.label)}
                 {stats ? <i>{stats[f.k]}</i> : null}
               </button>
@@ -776,7 +784,8 @@ export default function App() {
         <span className="adv-wrap">
           <button
             className={`chip${advCount > 0 ? ' on' : ''}`}
-            title={t('按范围、产地、评分、来源或题材筛选')}
+            title={t('按连载状态、类型、放送方式等筛选')}
+            aria-expanded={advOpen}
             onClick={() => setAdvOpen((v) => !v)}
           >
             <Icon name="sliders" />
@@ -786,26 +795,38 @@ export default function App() {
           {advOpen && (
             <div className="filter-pop">
               <ChipRow
-                label={t('范围')}
+                label={t('连载状态')}
+                all={contSel.length === DEFAULT_FILTERS.cont.length} reset={() => patchFilters({ cont: DEFAULT_FILTERS.cont })}
                 chips={CONT_OPTS.map((o) => ({
                   key: o.k,
                   text: t(o.label),
                   title: t(o.title),
                   count: facets.cont[o.k],
                   on: contSel.includes(o.k),
-                  onClick: () => patchFilters({ cont: toggled(contSel, o.k) }),
+                  onClick: () => patchFilters({ cont: toggleChoice(contSel, o.k, DEFAULT_FILTERS.cont) }),
                 }))}
               />
+              <ChipRow label={t('作品类型')} all={formats.length === DEFAULT_FILTERS.formats.length}
+                reset={() => patchFilters({ formats: DEFAULT_FILTERS.formats })} chips={DEFAULT_FILTERS.formats.map((key) => ({
+                key, text: t(FORMATS[key]), count: facets.formats[key], on: formats.includes(key),
+                onClick: () => patchFilters({ formats: toggleChoice(formats, key, DEFAULT_FILTERS.formats) }),
+              }))} />
+              <ChipRow label={t('放送方式')} all={modes.length === DEFAULT_FILTERS.modes.length}
+                reset={() => patchFilters({ modes: DEFAULT_FILTERS.modes })} chips={DEFAULT_FILTERS.modes.map((key) => ({
+                key, text: t(RELEASES[key]), count: facets.modes[key], on: modes.includes(key),
+                onClick: () => patchFilters({ modes: toggleChoice(modes, key, DEFAULT_FILTERS.modes) }),
+              }))} />
               {hasRegions && (facets.reg.cn + facets.reg.other + facets.reg.unknown > 0 || regSel.length < DEFAULT_FILTERS.reg.length) && (
                 <ChipRow
                   label={t('产地')}
+                  all={regSel.length === DEFAULT_FILTERS.reg.length} reset={() => patchFilters({ reg: DEFAULT_FILTERS.reg })}
                   chips={REG_OPTS.filter((o) => facets.reg[o.k] > 0 || regSel.length < DEFAULT_FILTERS.reg.length).map((o) => ({
                     key: o.k,
                     text: t(o.label),
                     title: t(o.title),
                     count: facets.reg[o.k],
                     on: regSel.includes(o.k),
-                    onClick: () => patchFilters({ reg: toggled(regSel, o.k) }),
+                    onClick: () => patchFilters({ reg: toggleChoice(regSel, o.k, DEFAULT_FILTERS.reg) }),
                   }))}
                 />
               )}
@@ -823,13 +844,13 @@ export default function App() {
               {facets.src.length > 0 && (
                 <ChipRow
                   label={t('来源')}
-                  chips={facets.src.map(([k, n]) => ({ key: k, text: k, count: n, on: srcSel === k, onClick: () => patchFilters({ src: srcSel === k ? null : k }) }))}
+                  chips={facets.src.map(([k, n]) => ({ key: k, text: k, count: n, on: srcSel.includes(k), onClick: () => patchFilters({ src: srcSel.includes(k) ? srcSel.filter((s) => s !== k) : [...srcSel, k] }) }))}
                 />
               )}
               {facets.tags.length > 0 && (
                 <ChipRow
                   label={t('题材')}
-                  chips={facets.tags.map(([k, n]) => ({ key: k, text: k, count: n, on: tagSel === k, onClick: () => patchFilters({ tag: tagSel === k ? null : k }) }))}
+                  chips={facets.tags.map(([k, n]) => ({ key: k, text: k, count: n, on: tagSel.includes(k), onClick: () => patchFilters({ tag: tagSel.includes(k) ? tagSel.filter((s) => s !== k) : [...tagSel, k] }) }))}
                 />
               )}
               <div className="fp-row">
@@ -837,9 +858,11 @@ export default function App() {
                 {tzSeg}
               </div>
               <div className="fp-row">
-                <button className="iconbtn" disabled={advCount === 0} onClick={() => patchFilters(DEFAULT_FILTERS)}>
+                <button className="iconbtn" disabled={advCount === 0 && filter === 'all'} onClick={() => patchFilters(DEFAULT_FILTERS)}>
                   {t('清除筛选')}
                 </button>
+                <span className="fp-explain">{t('同组可多选，全部含未分类作品')}</span>
+                <span className="fp-result">{t('匹配 {n} 部', { n: visibleShows.length })}</span>
               </div>
             </div>
           )}
@@ -986,10 +1009,11 @@ export default function App() {
                   {...viewProps}
                 />
               )}
-              {!visibleShows.length && !allHidden && view !== 'day' && (
+              {!visibleShows.length && !filtered.groups?.other.length && !allHidden && view !== 'day' && (
                 <div className="empty-range">{t('所选时段暂无放送记录')}</div>
               )}
-              {personal && filtered.groups && <WatchingGroups period={period} groups={filtered.groups} {...viewProps} />}
+              {personal && filtered.groups && <WatchingGroups period={period} groups={filtered.groups}
+                searching={!!query.trim()} {...viewProps} />}
             </>}
           </KeepPlace>
           {wide && (

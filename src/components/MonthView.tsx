@@ -1,4 +1,6 @@
 import { airText } from '../lib/airText'
+import { releaseMode } from '../lib/release'
+import { eventMatches, type Continuity } from '../lib/lineup'
 import { statusLabel } from '../lib/collection'
 import { useMemo, useState } from 'react'
 import type { FriendsMap, Settings, Show, Tracking } from '../types'
@@ -15,6 +17,7 @@ export interface MonthCursor {
 }
 
 interface Props {
+  continuityFilter?: Continuity[]
   shows: Show[]
   tracking: Tracking
   settings: Settings
@@ -25,7 +28,7 @@ interface Props {
   onJumpDay?: (offset: number) => void // 点日期进入当日课表
   phone: boolean
   friendsMap: FriendsMap
-  onOpen: (id: number) => void
+  onOpen: (id: number, occurrence?: Occurrence) => void
 }
 
 interface Entry {
@@ -49,7 +52,7 @@ const TILES = 4
 const LINES = 8 // 桌面每格写几部的片名,其余的点进当天看
 
 /** 月课表:桌面每部番剧一行片名,手机用封面 */
-export default function MonthView({ shows, tracking, settings, now, archive, cursor, onJumpDay, phone, onOpen }: Props) {
+export default function MonthView({ shows, tracking, settings, now, archive, cursor, onJumpDay, phone, onOpen, continuityFilter }: Props) {
   const today = airDay(now, settings) // 凌晨播的归前一天,与周、日课表同一套日界
   const [grown, setGrown] = useState<Set<string>>(new Set())
 
@@ -61,7 +64,10 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
 
     const buckets = new Map<string, Entry[]>()
     const put = (key: string, e: Entry) => buckets.set(key, [...(buckets.get(key) ?? []), e])
-    for (const a of airings(shows, first, days, settings, now)) put(keyOf(a.day), { show: a.show, occ: a.occ, minutes: a.day.minutes, aired: !archive && a.aired })
+    for (const a of airings(shows, first, days, settings, now)) {
+      if (eventMatches(a.show, a.occ, continuityFilter))
+        put(keyOf(a.day), { show: a.show, occ: a.occ, minutes: a.day.minutes, aired: !archive && a.aired })
+    }
     // 只知道首播日、没有时刻的(yuc 有而 bangumi-data 没收录),放在首播那天
     for (const s of shows) {
       const d = hasTime(s) ? null : firstAirDay(s, settings)
@@ -76,7 +82,7 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
       cells.push({ y, mo, d, out, entries, isToday: y === today.y && mo === today.mo && d === today.d })
     }
     return { cells, headWds }
-  }, [cursor, shows, settings, now, today.y, today.mo, today.d, archive])
+  }, [cursor, shows, settings, now, today.y, today.mo, today.d, archive, continuityFilter])
 
   // 日期 → 相对今天的偏移(与日课表同一套深夜日界)
   const offsetOf = (c: Cell) => dayNumber(c) - dayNumber(today)
@@ -92,6 +98,7 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
 
   const episode = ({ show, occ }: Entry) => {
     if (occ.broadcast) return occ.ep === 1 ? 'TV' : '≈TV'
+    if (releaseMode(show) === 'once') return t('单次')
     const mark = epMark(show, occ)
     const label = mark ? t(mark === 'final' ? '完结' : '首播') : epCountable(show, occ.t) ? epLabel(occ) : ''
     const kind = evidence(show, occ.ep)
@@ -114,8 +121,8 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
             key={`${e.show.id}-${e.occ.broadcast ? 'tv-' : ''}${e.occ.ep}`}
             className={`mg-entry${e.aired ? ' aired' : ''} m-${monthMood(e)}`}
             data-id={e.show.id}
-            title={[displayName(e.show), epShort(e.show, e.occ), e.minutes >= 0 && hhmm(e.minutes), airText(e.show, e.occ.ep, false, e.occ.broadcast), tracking.status[e.show.id] && t(statusLabel(tracking.status[e.show.id]))].filter(Boolean).join(' · ')}
-            onClick={() => onOpen(e.show.id)}
+            title={[displayName(e.show), releaseMode(e.show) === 'once' && t('一次性放送'), epShort(e.show, e.occ), e.minutes >= 0 && hhmm(e.minutes), airText(e.show, e.occ.ep, false, e.occ.broadcast), tracking.status[e.show.id] && t(statusLabel(tracking.status[e.show.id]))].filter(Boolean).join(' · ')}
+            onClick={() => onOpen(e.show.id, e.occ)}
           >
             <span className="nm">{displayName(e.show)}</span>
             <span className="ep">{episode(e)}</span>
@@ -154,7 +161,7 @@ export default function MonthView({ shows, tracking, settings, now, archive, cur
               hint={[epShort(e.show, e.occ), airText(e.show, e.occ.ep, false, e.occ.broadcast)].join(' · ')}
               mark={epMark(e.show, e.occ)}
               dim={e.aired}
-              onOpen={onOpen}
+              onOpen={(id) => onOpen(id, e.occ)}
             />
           ))}
           {!full && wall.length > shown.length && (

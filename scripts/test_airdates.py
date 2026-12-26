@@ -84,7 +84,7 @@ class AirDates(unittest.TestCase):
                 "calendar": [{"id": 3, "name": "C"}], "subjects": {}, "episodes": {"2": [A], "3": [B]}}
         enh = {"once": {"1": True}, "upcoming": {"shows": [{"id": 4}]}}
         index = {"seasons": ["202610"], "timeline": {}}
-        self.assertEqual(targets(live, enh, NOW), {3, 4})
+        self.assertEqual(targets(live, enh, NOW), {1, 3, 4})
         live["supplement"] = remember_calendar(live, index, enh, NOW)
         live["calendar"] = []
         self.assertEqual(remember_calendar(live, index, enh, NOW)["3"]["nameCn"], "C")

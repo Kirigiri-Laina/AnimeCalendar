@@ -7,6 +7,7 @@ import { addDays, airDay, airDayStart, dayNumber, dayOrder, slotFor, weekStartDa
 import { airings, firstAirDay } from './airings'
 import { epTime, hasEnded, hasTime, nextEpisode, type Occurrence } from './schedule'
 import { isTracked } from './progress'
+import { eventMatches, type Continuity } from './lineup'
 
 /** 放送时间未定那一行的行号:排在所有时刻之后 */
 export const UNKNOWN = 9999
@@ -32,6 +33,7 @@ export interface OffShow {
 }
 
 export interface WeekOptions {
+  continuityFilter?: Continuity[]
   shows: Show[]
   tracking: Tracking
   settings: Settings
@@ -53,7 +55,7 @@ export function weekDays(now: number, settings: Settings, weekOffset: number) {
   return { first, heads, todayWd: airDay(now, settings).wd }
 }
 
-export function buildWeek({ shows, tracking, settings, now, archive, upcoming, weekOffset }: WeekOptions) {
+export function buildWeek({ shows, tracking, settings, now, archive, upcoming, weekOffset, continuityFilter }: WeekOptions) {
   const live = !archive && !upcoming
   const { first, heads: dayHeads, todayWd } = weekDays(now, settings, weekOffset)
   const hi = airDayStart(addDays(first, 7), settings) - 1
@@ -82,6 +84,7 @@ export function buildWeek({ shows, tracking, settings, now, archive, upcoming, w
     const seen = new Set<Show>()
     for (const { show, occ, day, aired } of airings(shows, first, 7, settings, now)) {
       seen.add(show)
+      if (!eventMatches(show, occ, continuityFilter)) continue
       put(day.minutes < 0 ? UNKNOWN : day.minutes, day.wd, { show, minutes: day.minutes, occ, aired })
     }
     for (const show of shows) {

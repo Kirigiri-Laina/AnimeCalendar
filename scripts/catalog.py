@@ -10,8 +10,59 @@ from hashlib import sha256
 
 from bake_season import OUT_DIR, JST, season_start
 from airdates import MAX_EPISODES, airdate
+from formats import BD_TYPES, PLATFORMS
 
 SEASON = re.compile(r"\d{4}(?:01|04|07|10)")
+
+
+def validate_metadata(record: dict) -> None:
+    for field in ("platform", "taggedFormat"):
+        if field in record and record[field] not in PLATFORMS.values():
+            raise ValueError("作品类型无效")
+    if "bdType" in record and record["bdType"] not in BD_TYPES:
+        raise ValueError("发行类型无效")
+    if "periodKnown" in record and type(record["periodKnown"]) is not bool:
+        raise ValueError("周期依据无效")
+    if "periodDays" in record and (type(record["periodDays"]) is not int or not 0 <= record["periodDays"] <= 365):
+        raise ValueError("放送周期无效")
+    if "lineupSeason" in record and (not isinstance(record["lineupSeason"], str) or not SEASON.fullmatch(record["lineupSeason"])):
+        raise ValueError("季度归属无效")
+
+
+def validate_correction(air: dict) -> None:
+    for key in ("lineupSeason", "longSince", "continuing", "makeup"):
+        if key not in air:
+            continue
+        if not isinstance(air.get("source"), str) or not air["source"].startswith("https://"):
+            raise ValueError("季度校正缺少来源")
+        values = air[key] if key in ("continuing", "makeup") else [air[key]]
+        if not isinstance(values, list) or not values:
+            raise ValueError("季度校正不能为空")
+        if key == "makeup":
+            if any(type(x) is not int or not 1 <= x <= MAX_EPISODES for x in values):
+                raise ValueError("补播集号无效")
+        elif any(not isinstance(x, str) or not SEASON.fullmatch(x) for x in values):
+            raise ValueError("季度校正无效")
+        if len(values) != len(set(values)):
+            raise ValueError("重复的季度校正")
+
+
+def validate_lineup(data: dict) -> None:
+    if not isinstance(data.get("entries"), dict) or not data["entries"]:
+        raise ValueError("作品补录为空")
+    for key, item in data["entries"].items():
+        if not re.fullmatch(r"[1-9][0-9]{0,9}", key) or not isinstance(item, dict):
+            raise ValueError("作品补录编号无效")
+        validate_metadata(item)
+        if "firstAirDate" in item and (not item["firstAirDate"] or airdate(item["firstAirDate"]) != item["firstAirDate"]):
+            raise ValueError("补录首播日期无效")
+        if "epsTotal" in item and (type(item["epsTotal"]) is not int or not 1 <= item["epsTotal"] <= MAX_EPISODES):
+            raise ValueError("补录总话数无效")
+        if "dates" in item:
+            days = item["dates"]
+            if (not isinstance(days, list) or not 0 < len(days) <= MAX_EPISODES or not any(days)
+                    or any(day is not None and airdate(day) != day for day in days)):
+                raise ValueError("补录正片日期无效")
 
 
 def validate_rows(rows: list, key: str) -> None:
@@ -49,6 +100,7 @@ def validate_timeline(index: dict, live: dict, enh: dict, packs: dict[str, set[i
     for k, v in [*timeline.items(), *live.get("supplement", {}).items()]:
         if not isinstance(v, dict):
             raise ValueError(k)
+        validate_metadata(v)
         if "pack" in v:
             if int(k) not in packs.get(v["pack"], set()):
                 raise ValueError("无效的归档引用 " + k)
@@ -59,10 +111,9 @@ def validate_timeline(index: dict, live: dict, enh: dict, packs: dict[str, set[i
         for field in ("begin", "end", "broadcastAt"):
             if field in v:
                 premiere(v[field])
-        if "periodDays" in v and (type(v["periodDays"]) is not int or not 0 <= v["periodDays"] <= 365):
-            raise ValueError("放送周期无效")
     for entry in enh["entries"].values():
         air = entry.get("air", {})
+        validate_correction(air)
         for p in air.get("interruptions", []):
             start = datetime.fromisoformat(p["from"])
             if (not start.tzinfo or not p.get("source", "").startswith("https://") or
@@ -95,6 +146,9 @@ def build(root: Path = OUT_DIR) -> dict:
         if pack["season"] != season:
             raise ValueError(filename)
         validate_rows(pack["shows"], "id")
+        for show in pack["shows"]:
+            validate_metadata(show)
+            validate_correction(show.get("air") or {})
         packs[season] = {s["id"] for s in pack["shows"]}
         files.append(filename)
     if len(files) - 3 != len(list(root.glob("season-*.json"))):
@@ -104,6 +158,8 @@ def build(root: Path = OUT_DIR) -> dict:
         raise ValueError("数据包超过客户端允许的单文件大小")
     validate_rows(live["items"], "bgmId")
     validate_rows(live["calendar"], "id")
+    for item in [*live["items"], *live["subjects"].values()]:
+        validate_metadata(item)
     for group in (live["subjects"], enh["entries"]):
         if not isinstance(group, dict) or any(not re.fullmatch(r"[1-9][0-9]{0,9}", k) for k in group):
             raise ValueError("条目编号无效")
@@ -142,6 +198,13 @@ def build(root: Path = OUT_DIR) -> dict:
                   yucOnly=sorted(yuc - bd), bdOnly=sorted(bd - yuc), conflicts=conflicts, pending=pending)
     manifest = dict(version=1, generated=live["generated_at"], report=report,
                     files={f: sha256((root / f).read_bytes()).hexdigest() for f in files})
+    # 2.1 客户端严格检查季度文件数量。新增的补录包使用独立摘要，旧版仍可更新原有课表。
+    extra = root / "lineup.json"
+    if extra.exists():
+        if extra.stat().st_size > 5_000_000:
+            raise ValueError("补录数据超过客户端单文件上限")
+        validate_lineup(load(extra.name))
+        manifest["lineup"] = sha256(extra.read_bytes()).hexdigest()
     print(f"归档 {len(seasons)} 季。{season} 新番候选的两个来源分别为 {len(bd)}、{len(yuc)} 部，合并为 {len(bd | yuc)} 部。")
     return manifest
 

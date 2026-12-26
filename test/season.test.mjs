@@ -34,10 +34,13 @@ test('下季收录够多就自动有前瞻;到了那一季自动并入当季', (
   assert.equal(buildShows([], bd, noEnhance, at('2027-01-10T00:00:00Z')).filter((x) => x.id <= 8).length, 8)
 })
 
-test('只放一次的内容(剧场版、纪念曲影像)不进每周课表', () => {
+test('单次放送提示保留条目，缺少日期时不产生虚假周更', () => {
   const cal = [1, 2].map((id) => ({ id, name: `jp${id}`, nameCn: `番${id}`, weekday: 6 }))
   const ids = (once) => buildShows(cal, bundle([]), { ...noEnhance, once }, at('2026-12-24T00:00:00Z')).map((s) => s.id)
-  assert.deepEqual(ids({ 2: { by: 'ai' } }), [1])
+  assert.deepEqual(ids({ 2: { by: 'ai' } }), [1, 2])
+  const single = buildShows(cal, bundle([]), { ...noEnhance, once: { 2: true } }, at('2026-12-24T00:00:00Z'))[1]
+  assert.equal(single.singleDay, true)
+  assert.equal(single.begin, undefined)
   assert.deepEqual(ids(undefined), [1, 2])
 })
 
