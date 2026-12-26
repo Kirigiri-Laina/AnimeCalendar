@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated": "2026-12-26T07:51:07Z",
+  "generated": "2026-12-26T22:25:12Z",
   "report": {
     "season": "202701",
     "bangumiData": 66,
@@ -21,7 +21,7 @@
     "pending": []
   },
   "files": {
-    "live.json": "b768ef2e254ab2f9ddabf146b1b0cdab070acc12f5cc25fd9dcd01a747c62080",
+    "live.json": "300d0c3efe1f2fb9f6095ab0a43c11b228addaac25e82679f21637af71508596",
     "enhance.json": "1cd062f55c69c412a72b3294ae11b9c451e234876753f66b795985ea2a65753b",
     "seasons.json": "85e4ef2c1314650619d87b62025216901157b3eae83511cf17e1d90f34d3ca65",
     "season-202607.json": "36831393d25e2c6c94b329bcb651d35844ee1b7fbc4db5fc1c4b054103bf4a34",
