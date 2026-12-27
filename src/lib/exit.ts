@@ -14,7 +14,7 @@ export async function prepareExit(engine: SyncEngine, mode: Settings['exitSync']
   try {
     await flushDisk()
     const first = engine.get()
-    if (mode === 'off' || !first.account || (mode === 'auto' && !hasPending(first) && !first.busy)) return 'ready'
+    if (mode === 'off' || !first.account || first.account.kind === 'local' || (mode === 'auto' && !hasPending(first) && !first.busy)) return 'ready'
     if (!first.account.token || first.account.invalid || navigator.onLine === false)
       return mode === 'auto' && !hasPending(first) ? 'ready' : 'pending'
     let timer: ReturnType<typeof setTimeout> | undefined

@@ -9,6 +9,20 @@ use tauri::Manager;
 #[cfg(desktop)]
 use tauri_plugin_window_state::StateFlags;
 
+#[derive(serde::Serialize)]
+struct NativeInfo {
+    os: &'static str,
+    arch: &'static str,
+}
+
+#[tauri::command]
+fn native_info() -> NativeInfo {
+    NativeInfo {
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let client = reqwest::Client::builder()
@@ -57,7 +71,11 @@ pub fn run() {
             database::load_local,
             database::save_local,
             database::select_profile,
+            database::select_local_profile,
+            database::local_profile_data,
+            database::set_local_avatar,
             database::leave_profile,
+            native_info,
             database::disk_usage,
             #[cfg(desktop)]
             database::show_directory,

@@ -1,7 +1,7 @@
 import Icon from './Icon'
 import StoragePanel from './StoragePanel'
 import { android, nativeApp } from '../lib/native'
-import { getDisk, subscribeDisk } from '../lib/persistence'
+import { getDisk, readLocalProfile, subscribeDisk } from '../lib/persistence'
 import { hasPending } from '../lib/exit'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getPublicState, subscribePublic } from '../lib/publicData'
@@ -42,6 +42,9 @@ interface Props {
   sync: SyncState
   nameOf: (id: number) => string
   onLogin: (token: string, remember: boolean) => Promise<void>
+  onUseLocal: (remember: boolean) => Promise<void>
+  onChangeLocalAvatar: (avatar: string | undefined) => Promise<void>
+  onImportLocal: () => void
   onRefreshPublic: (rebuild?: boolean) => Promise<void>
   onLogout: (erase: boolean) => Promise<void>
   onSyncNow: () => void
@@ -50,6 +53,7 @@ interface Props {
   onChange: (patch: Partial<Settings>) => void
   onExportIcs: (share?: boolean) => Promise<void>
   onAbout: () => void
+  onHelp: () => void
   onClose: () => void
 }
 
@@ -61,6 +65,9 @@ export default function SettingsPanel({
   sync,
   nameOf,
   onLogin,
+  onUseLocal,
+  onChangeLocalAvatar,
+  onImportLocal,
   onRefreshPublic,
   onLogout,
   onSyncNow,
@@ -69,6 +76,7 @@ export default function SettingsPanel({
   onChange,
   onExportIcs,
   onAbout,
+  onHelp,
   onClose,
 }: Props) {
   useEscape(() => confirm ? setConfirm(null) : onClose())
@@ -76,7 +84,10 @@ export default function SettingsPanel({
   const report = catalog?.report
   const [section, setSection] = useState<Section>(initial)
   const [remember, setRemember] = useState(!!account?.remember)
+  const [localRemember, setLocalRemember] = useState(false)
+  const [hasLocalProfile, setHasLocalProfile] = useState(false)
   const [confirm, setConfirm] = useState<'leave' | 'erase' | null>(null)
+  const [localConfirm, setLocalConfirm] = useState(false)
   const [failure, setFailure] = useState(false)
   const [exporting, setExporting] = useState(false)
   const exportCalendar = async (share: boolean) => {
@@ -84,9 +95,22 @@ export default function SettingsPanel({
     try { await onExportIcs(share) } finally { setExporting(false) }
   }
   const disk = useSyncExternalStore(subscribeDisk, getDisk)
-  const onlineAccount = !!account?.token && !account.invalid
+  const localAccount = account?.kind === 'local'
+  const onlineAccount = account?.kind !== 'local' && !!account?.token && !account.invalid
   const locked = sync.busy || sync.switching
   useEffect(() => { setSection(initial) }, [initial])
+  useEffect(() => { setRemember(!!account?.remember) }, [account?.id, account?.remember])
+  useEffect(() => { setConfirm(null); setLocalConfirm(false) }, [account?.id, account?.kind])
+  useEffect(() => {
+    if (!nativeApp || section !== 'account') return
+    let alive = true
+    void readLocalProfile().then((profile) => {
+      if (!alive) return
+      setHasLocalProfile(!!profile)
+      setLocalRemember(!!profile?.profile.remember)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [section, account?.id])
   useEffect(() => {
     setConfirm(null); setToken(''); setLoginErr(''); setFailure(false)
     document.querySelector('.prefs-page')?.scrollTo(0, 0)
@@ -146,10 +170,54 @@ export default function SettingsPanel({
       setFailure(true)
     }
   }
+  const useLocal = async (keep: boolean) => {
+    setFailure(false)
+    setVerifying(true)
+    try {
+      await onUseLocal(keep)
+      setHasLocalProfile(true)
+      setLocalRemember(keep)
+      setRemember(keep)
+      setLocalConfirm(false)
+    } catch {
+      setFailure(true)
+    } finally {
+      setVerifying(false)
+    }
+  }
+  const chooseAvatar = async (file?: File) => {
+    if (!file || !file.type.startsWith('image/')) return
+    setVerifying(true)
+    try {
+      const image = await createImageBitmap(file)
+      const side = 256
+      const scale = Math.min(1, side / Math.max(image.width, image.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(image.width * scale))
+      canvas.height = Math.max(1, Math.round(image.height * scale))
+      const context = canvas.getContext('2d')
+      if (!context) throw Error('Canvas unavailable')
+      context.drawImage(image, 0, 0, canvas.width, canvas.height)
+      image.close()
+      const data = canvas.toDataURL('image/webp', 0.82)
+      await onChangeLocalAvatar(data)
+    } catch {
+      setFailure(true)
+    } finally {
+      setVerifying(false)
+    }
+  }
+  const restoreAvatar = async () => {
+    setFailure(false)
+    setVerifying(true)
+    try { await onChangeLocalAvatar(undefined) }
+    catch { setFailure(true) }
+    finally { setVerifying(false) }
+  }
   const status = <>
     {account && <div className="profile-card">
-      {account.avatar && <img src={account.avatar} alt="" />}
-      <div><b>{account.nickname}</b><small>@{account.username} · {onlineAccount ? t('已登录') : t('本机模式')}</small></div>
+      <img src={account.avatar || './icon.svg'} alt="" />
+      <div><b>{localAccount ? t('本机账号') : account.nickname}</b><small>{localAccount ? t('仅此设备') : `@${account.username} · ${onlineAccount ? t('已登录') : t('本机模式')}`}</small></div>
       {onlineAccount && <button className="iconbtn" disabled={locked} onClick={onSyncNow}>
         {t(sync.busy ? '正在同步…' : '立即同步')}
       </button>}
@@ -242,6 +310,9 @@ export default function SettingsPanel({
           </button>
           {android && <button className="iconbtn" disabled={exporting} onClick={() => void exportCalendar(true)}>{t('分享日历')}</button>}
         </div>
+        {nativeApp && <Check label={t('启动时检查新版本')} checked={settings.checkUpdates}
+          change={(checkUpdates) => onChange({ checkUpdates })} />}
+        <button className="iconbtn" onClick={onHelp}>{t('应用使用说明')}</button>
 
         </>}
         {section === 'timetable' && <>
@@ -292,6 +363,7 @@ export default function SettingsPanel({
 
         </>}
         {section === 'friends' && <>
+        {localAccount && <p className="set-note">{t('本机账号暂不提供好友功能。')}</p>}
         {!account && <p className="set-note">{t('登录后添加的好友会保存在当前账号下。')}</p>}
         <div className="set-row">
           <span className="lbl">{t('用户名')}</span>
@@ -300,10 +372,11 @@ export default function SettingsPanel({
               value={name}
               placeholder={t('Bangumi 用户名')}
               title={t('用户名为个人主页链接的末段')}
+              disabled={localAccount}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && addFriend()}
             />
-            <button className="iconbtn" onClick={addFriend}>
+            <button className="iconbtn" disabled={localAccount} onClick={addFriend}>
               {t('添加')}
             </button>
           </span>
@@ -352,6 +425,7 @@ export default function SettingsPanel({
           <button className="iconbtn" onClick={onAbout}>
             {t('关于')}
           </button>
+          <button className="iconbtn" onClick={onHelp}>{t('应用使用说明')}</button>
           {BGM_DOMAINS.map((d) => (
             <a key={d} className="iconbtn" href={`https://${d}`} target="_blank" rel="noreferrer">
               {d}
@@ -372,6 +446,7 @@ export default function SettingsPanel({
         </>}
         {section === 'sync' && <>
         {status}
+        {localAccount && <p className="set-note">{t('本机账号同步说明')}</p>}
         {account && !onlineAccount && <button className="iconbtn" onClick={() => setSection('account')}>{t('登录后同步')}</button>}
         {!!sync.pending?.length && <details className="queue-list">
           <summary>{t('查看待上传条目')} · {sync.pending.length}</summary>
@@ -406,6 +481,7 @@ export default function SettingsPanel({
             </div>
           </div>
         )}
+        {!localAccount && <>
         <h3 className="set-h">{t('自动同步')}</h3>
         {([
           ['syncStartup', '启动时同步'], ['syncEdits', '修改后自动上传'],
@@ -427,11 +503,23 @@ export default function SettingsPanel({
         </label>}
         <p className="set-note">{t('同一字段在两端改成不同值时，由你决定保留哪一边。离线退出会保留队列和冲突。')}</p>
         </>}
+        </>}
         {section === 'account' && <>
         {status}
+        {localAccount && <>
+          <p className="set-note">{t('本机账号说明')}</p>
+          {nativeApp && <Check label={t('记住本机账号')} checked={localRemember} disabled={locked || verifying}
+            change={(value) => void useLocal(value)} />}
+          {nativeApp && <div className="set-row local-avatar-row">
+            <span className="lbl">{t('头像')}</span>
+            <label className="iconbtn">{t('选择头像')}<input type="file" accept="image/*" disabled={verifying}
+              onChange={(event) => { void chooseAvatar(event.currentTarget.files?.[0]); event.currentTarget.value = '' }} /></label>
+            {account.avatar && <button className="iconbtn" disabled={locked || verifying} onClick={() => void restoreAvatar()}>{t('恢复默认头像')}</button>}
+          </div>}
+        </>}
         {!onlineAccount && <>
-          {account && <p className="set-note">{t('可离线查看和修改本机记录。重新登录同一账号后才能同步。')}</p>}
-          <h3 className="set-h">Bangumi · {t('访问令牌')}</h3>
+          {account && !localAccount && <p className="set-note">{t('可离线查看和修改本机记录。重新登录同一账号后才能同步。')}</p>}
+          <h3 className="set-h">{localAccount ? t('切换到 Bangumi 账号') : `Bangumi · ${t('访问令牌')}`}</h3>
           <div className="friend-add login-form">
             <input type="password" autoComplete="off" spellCheck={false} autoCapitalize="none"
               value={token} placeholder={t('访问令牌')} aria-label={t('访问令牌')}
@@ -446,6 +534,13 @@ export default function SettingsPanel({
           {nativeApp && <Check label={t('记住登录')} checked={remember} change={setRemember} disabled={verifying} />}
           {disk.locked && <p className="set-sub err">{t('系统凭据库不可用，请解锁后重试或重新登录。')}</p>}
           {loginErr && <p role="alert" className="set-sub err">{loginErr}</p>}
+          {hasLocalProfile && <p className="set-sub">{t('登录 Bangumi 后使用说明')}</p>}
+          {nativeApp && !localAccount && <>
+            <div className="set-row local-choice"><span className="lbl">{t('没有 Bangumi 账号？')}</span>
+              <button className="iconbtn" disabled={verifying || disk.unavailable} onClick={() => setLocalConfirm(true)}>{t('使用本机账号')}</button>
+            </div>
+            <p className="set-sub">{t('本机账号简短提示')}</p>
+          </>}
         </>}
         {nativeApp && onlineAccount && <Check label={t('记住登录')} checked={!!account?.remember} disabled={locked || verifying || !!account?.verifyOnUse}
           change={async (value) => {
@@ -455,26 +550,44 @@ export default function SettingsPanel({
             catch { setFailure(true) }
             finally { setVerifying(false) }
           }} />}
+        {nativeApp && onlineAccount && <>
+          {hasLocalProfile && <div className="set-row">
+            <span className="lbl">{t('本机账号')}</span>
+            <button className="iconbtn" disabled={locked || verifying} onClick={onImportLocal}>{t('从本机账号导入追番记录')}</button>
+          </div>}
+          <div className="set-row local-choice">
+            <span className="lbl">{t('也可使用本机账号')}</span>
+            <button className="iconbtn" disabled={locked || verifying || disk.unavailable} onClick={() => setLocalConfirm(true)}>{t('切换到本机账号')}</button>
+          </div>
+        </>}
         {nativeApp && <p className="set-note">{t(android
           ? '勾选后，令牌由 Android 密钥库加密保护。未勾选时，令牌仅在当前进程中有效，切到后台不会自动退出登录。'
           : '勾选后，访问令牌由 Windows 凭据管理器或 macOS 钥匙串保存。未勾选时，关闭应用会清除令牌，个人记录仍保留在本机。')}</p>}
-        <p className="set-note">{t('取消追番仅在本机隐藏记录，不会删除 Bangumi 收藏。')}</p>
         {account && <>
           <div className="set-row">
-            <button className="iconbtn" disabled={sync.switching || verifying} onClick={() => setConfirm('leave')}>{t('退出登录')}</button>
+            <button className="iconbtn" disabled={sync.switching || verifying} onClick={() => setConfirm('leave')}>{t(localAccount ? '退出本机账号' : '退出登录')}</button>
             {nativeApp && <button className="iconbtn danger" disabled={locked || verifying || hasPending(sync)}
               onClick={() => setConfirm('erase')}>{t('删除本机账号数据')}</button>}
           </div>
           {hasPending(sync) && <p className="set-sub">{t('有待处理的改动。完成同步并解决冲突后才能删除数据。')}</p>}
           {confirm && <div className="confirm-action">
-            <p>{confirm === 'erase' ? t('永久删除当前账号在本机的记录和登录凭据？Bangumi 上的数据不受影响。') :
-              t('退出登录将清除登录凭据并隐藏个人记录。重新登录同一账号可恢复本机记录。')}</p>
+            <p>{confirm === 'erase' ? t(localAccount ? '永久删除本机账号的数据？' : '永久删除当前账号在本机的记录和登录凭据？Bangumi 上的数据不受影响。') :
+              t(localAccount ? '退出本机账号说明' : '退出登录将清除登录凭据并隐藏个人记录。重新登录同一账号可恢复本机记录。')}</p>
             <button className="iconbtn" onClick={() => setConfirm(null)}>{t('取消')}</button>
             <button className="iconbtn danger" disabled={sync.switching} onClick={() => void leave(confirm === 'erase')}>
               {t(confirm === 'erase' ? '确认删除' : '确认退出')}
             </button>
           </div>}
         </>}
+        {localConfirm && <div className="confirm-action local-account-confirm">
+          <p>{t('本机账号说明')}</p>
+          {account && !localAccount && <p className="set-sub">{t('切换账号时保留原账号')}</p>}
+          {nativeApp && <Check label={t('记住本机账号')} checked={localRemember} change={setLocalRemember} disabled={verifying} />}
+          <button className="iconbtn" disabled={verifying} onClick={() => setLocalConfirm(false)}>{t('取消')}</button>
+          <button className="iconbtn accent" disabled={verifying || disk.unavailable} onClick={() => void useLocal(localRemember)}>
+            {t(verifying ? '正在切换…' : '继续使用本机账号')}
+          </button>
+        </div>}
         {failure && <p role="alert" className="set-sub err">{t('账号操作失败，请检查网络、系统凭据库和本地存储。')}</p>}
         </>}
         </section>

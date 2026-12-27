@@ -10,6 +10,7 @@ import type { AirFix, FriendsMap, Scope, Settings, Show, View } from './types'
 import { fetchCalendar, fillSubjects, type CalItem, type SubjectInfo } from './lib/api'
 import { cachedLibrary, verifyToken } from './lib/bgm'
 import { SyncEngine } from './lib/sync'
+import { setLocalAvatar } from './lib/persistence'
 import { FriendError, fetchFriendWatching } from './lib/friends'
 import { useEscape, useKeys } from './lib/keys'
 import { useClickOutside } from './lib/useClickOutside'
@@ -43,6 +44,11 @@ import DetailModal from './components/DetailModal'
 import SidePanel, { MiniCal } from './components/SidePanel'
 import KeepPlace from './components/KeepPlace'
 import SettingsPanel from './components/SettingsPanel'
+import LocalImportDialog from './components/LocalImportDialog'
+import type { PushPatch } from './lib/outbox'
+import UpdateDialog from './components/UpdateDialog'
+import HelpModal from './components/HelpModal'
+import { checkLatestRelease, type UpdateRelease } from './lib/update'
 
 const lazyPage = lazy
 const StatsPage = lazyPage(() => import('./components/StatsPage'))
@@ -50,6 +56,7 @@ const AboutModal = lazyPage(() => import('./components/AboutModal'))
 
 const WIDE = '(min-width: 1000px)' // 详情走右侧常驻面板而非弹窗
 const PHONE = '(max-width: 720px)' // 与 styles.css 的手机断点一致
+declare const __APP_VERSION__: string
 
 function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => window.matchMedia(query).matches)
@@ -161,6 +168,11 @@ export default function App() {
   const [showSettings, setShowSettings] = useState<boolean | 'account' | 'sync' | 'storage'>(false)
   const [jump, setJump] = useState<{ id: number; from: number; to: number; owner?: string } | null>(null)
   const [showAbout, setShowAbout] = useState(false)
+  const [showLocalImport, setShowLocalImport] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
+  const [updateRelease, setUpdateRelease] = useState<UpdateRelease | null>(null)
+  const updateCheckedAt = useRef(0)
+  const updateRetryAt = useRef(0)
   // 顶层页面:日历 / 统计(#stats),浏览器后退可回日历
   const [page, setPage] = useState<Page>(() => pageOfHash())
   // 下季首播资料只用于补齐时间轴，浏览范围始终由日期决定。
@@ -235,8 +247,21 @@ export default function App() {
   const bgmLogin = useCallback(async (token: string, remember: boolean) => {
     const me = await verifyToken(token.trim())
     const previous = engine.get().account
-    if (previous && previous.id !== me.id) throw Error('Account mismatch')
+    if (previous?.kind !== 'local' && previous && previous.id !== me.id) throw Error('Account mismatch')
     await engine.switchProfile({ token: token.trim(), ...me, remember })
+  }, [engine])
+
+  const useLocalAccount = useCallback(async (remember: boolean) => {
+    await engine.switchProfile({ kind: 'local', token: '', id: 'local:default', username: 'local:default', nickname: '本机账号', remember })
+  }, [engine])
+
+  const changeLocalAvatar = useCallback(async (avatar: string | undefined) => {
+    await setLocalAvatar(avatar)
+    engine.follow()
+  }, [engine])
+
+  const importLocalRecords = useCallback(async (changes: { id: number; patch: PushPatch }[]) => {
+    await engine.importSelected(changes)
   }, [engine])
 
   useEffect(() => {
@@ -272,6 +297,34 @@ export default function App() {
       document.removeEventListener('visibilitychange', resume)
     }
   }, [refreshPublic, settings.publicUpdates])
+
+  useEffect(() => {
+    if (!settings.checkUpdates) return
+    let alive = true
+    const check = async () => {
+      if (document.hidden || navigator.onLine === false || Date.now() < updateRetryAt.current || Date.now() - updateCheckedAt.current < 6 * 3600_000) return
+      try {
+        const release = await checkLatestRelease(__APP_VERSION__)
+        updateCheckedAt.current = Date.now()
+        updateRetryAt.current = 0
+        if (alive && release && release.version !== settings.skippedVersion) setUpdateRelease(release)
+      } catch {
+        updateRetryAt.current = Date.now() + 5 * 60_000
+      }
+    }
+    void check()
+    const interval = window.setInterval(() => void check(), 60_000)
+    const online = () => void check()
+    const visible = () => { if (!document.hidden) void check() }
+    window.addEventListener('online', online)
+    document.addEventListener('visibilitychange', visible)
+    return () => {
+      alive = false
+      clearInterval(interval)
+      window.removeEventListener('online', online)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [settings.checkUpdates, settings.skippedVersion])
 
   const sourceSeason = currentSeason(now).yyyymm
   // 先用随站点发布的放送表快照出图,实时的到了再换上:首屏不等 bgm,bgm 接口挂了日历也照常。
@@ -1078,10 +1131,18 @@ export default function App() {
       {showAbout && (
         <ErrorBoundary onBack={() => setShowAbout(false)}>
           <Suspense>
-            <AboutModal onClose={() => setShowAbout(false)} />
+            <AboutModal onClose={() => setShowAbout(false)} onHelp={() => { setShowAbout(false); setShowHelp(true) }} />
           </Suspense>
         </ErrorBoundary>
       )}
+      {showHelp && <HelpModal onClose={() => setShowHelp(false)} />}
+      {showLocalImport && account && account.kind !== 'local' && account.token && (
+        <LocalImportDialog account={account} nameOf={nameOf} onClose={() => setShowLocalImport(false)} onImport={importLocalRecords} />
+      )}
+      {updateRelease && <UpdateDialog release={updateRelease} onLater={() => setUpdateRelease(null)} onSkip={() => {
+        patchSettings({ skippedVersion: updateRelease.version })
+        setUpdateRelease(null)
+      }} />}
 
       {jump && <ProgressCheck name={nameOf(jump.id)} from={jump.from} to={jump.to}
         cancel={() => setJump(null)}
@@ -1102,6 +1163,10 @@ export default function App() {
           nameOf={nameOf}
           onRefreshPublic={(rebuild = false) => refreshPublic(true, rebuild)}
           onLogin={bgmLogin}
+          onUseLocal={useLocalAccount}
+          onChangeLocalAvatar={changeLocalAvatar}
+          onImportLocal={() => setShowLocalImport(true)}
+          onHelp={() => { setShowSettings(false); setShowHelp(true) }}
           onLogout={endSession}
           onSyncNow={() => void engine.sync(true)}
           onResolve={(c, side) => engine.resolve(c, side)}

@@ -137,6 +137,8 @@ export interface Settings {
   expandWatchingGroups: boolean
   rememberFilters: boolean
   publicUpdates: boolean
+  checkUpdates: boolean
+  skippedVersion: string
   imageLimit: number
   syncStartup: boolean
   syncEdits: boolean
@@ -159,7 +161,7 @@ export interface BgmAccount {
   avatar?: string
   mergedOnce?: boolean // 旧版的标记:本机记录和这个账号合并过
   invalid?: boolean // 令牌已失效(401),等用户重新登录
-  kind?: 'token' | 'oauth' // 缺省 = 'token'(手动粘贴的个人令牌)
+  kind?: 'token' | 'oauth' | 'local' // local 是仅存于本机、不创建同步队列的独立账号
   refreshToken?: string // 仅 oauth:用于到期前静默续期
   expiresAt?: number // 仅 oauth:access_token 过期时刻(epoch ms)
 }

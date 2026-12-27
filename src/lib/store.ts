@@ -82,6 +82,8 @@ export const DEFAULT_SETTINGS: Settings = {
   expandWatchingGroups: false,
   rememberFilters: true,
   publicUpdates: true,
+  checkUpdates: true,
+  skippedVersion: '',
   imageLimit: 256,
   syncStartup: true,
   syncEdits: true,

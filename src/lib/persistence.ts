@@ -6,7 +6,7 @@ import { STATUS_TO_TYPE } from './collection'
 import { memory } from './memory'
 import { DATA_KEY, DEFAULT_SETTINGS, sanitizePersisted } from './store'
 
-interface Profile { id: string; username: string; nickname: string; avatar?: string; remember: boolean }
+interface Profile { id: string; username: string; nickname: string; avatar?: string; remember: boolean; kind: 'bangumi' | 'local' }
 interface Local {
   profile: Profile | null
   prefs: string
@@ -64,7 +64,7 @@ function prepare(key: string) {
     lastPrefs = shared
     Object.assign(sections, parts)
   } else {
-    if (!profile) return
+    if (!profile || profile.kind !== 'bangumi') return
     const entry = Object.entries(profileKeys(profile.username)).find(([, k]) => k === key)
     if (!entry) return
     const raw = memory.getItem(key)
@@ -128,7 +128,7 @@ function hydrate(local: Local, token?: string) {
   const collections = parse(parts.collections)
   const saved = sanitizePersisted({
     ...prefs,
-    settings: { ...prefs.settings, friends: account ? collections.friends ?? [] : [] },
+    settings: { ...prefs.settings, friends: account?.kind === 'bangumi' ? collections.friends ?? [] : [] },
     tracking: account ? { ...collections, watched: parse(parts.episodes), owner: account.username } : {},
   })
   if (account && !collections.format && parts.remote_pull) restoreHolds(saved.tracking, parts.remote_pull)
@@ -144,7 +144,12 @@ function hydrate(local: Local, token?: string) {
     for (const [section, key] of Object.entries(profileKeys(account.username))) {
       if (parts[section]) memory.setItem(key, parts[section])
     }
-    const acc: BgmAccount = { ...account, token: token ?? local.token ?? '', verifyOnUse: !token }
+    const acc: BgmAccount = {
+      ...account,
+      kind: account.kind === 'local' ? 'local' : 'token',
+      token: token ?? local.token ?? '',
+      verifyOnUse: account.kind === 'bangumi' && !token,
+    }
     memory.setItem('btt:bgm', JSON.stringify(acc))
   }
   memory.listen(prepare)
@@ -169,10 +174,28 @@ export async function initPersistence() {
 export async function selectProfile(acc: BgmAccount) {
   await flushDisk()
   if (!nativeApp) return
+  if (acc.kind === 'local') {
+    const local = await invoke<Local>('select_local_profile', { remember: !!acc.remember })
+    hydrate(local)
+    return
+  }
   if (!acc.id) throw Error('Missing account ID')
-  const profile: Profile = { id: acc.id, username: acc.username, nickname: acc.nickname, avatar: acc.avatar, remember: !!acc.remember }
+  const profile: Profile = { id: acc.id, username: acc.username, nickname: acc.nickname, avatar: acc.avatar, remember: !!acc.remember, kind: 'bangumi' }
   const local = await invoke<Local>('select_profile', { profile, token: acc.remember ? acc.token : null })
   hydrate(local, acc.token)
+}
+
+export async function readLocalProfile() {
+  if (!nativeApp) return null
+  return invoke<{ profile: Profile; parts: Record<string, string> } | null>('local_profile_data')
+}
+
+export async function setLocalAvatar(avatar: string | undefined) {
+  if (!nativeApp || profile?.kind !== 'local') throw Error('No local account')
+  await invoke('set_local_avatar', { avatar: avatar ?? null })
+  profile = { ...profile, avatar }
+  const raw = memory.getItem('btt:bgm')
+  if (raw) memory.setItem('btt:bgm', JSON.stringify({ ...JSON.parse(raw), avatar }))
 }
 
 export async function leaveProfile(erase: boolean) {

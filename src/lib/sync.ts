@@ -11,7 +11,7 @@ import { clearAccountCaches, invalidateRequests, verifyToken, fetchRow, lastPull
 import { refreshIfNeeded } from './oauth'
 import { Outbox, adoptLegacyQueue, type PushPatch, type PushSummary } from './outbox'
 import { BgmAuthError } from './p1'
-import { STATUS_TO_TYPE } from './collection'
+import { STATUS_TO_TYPE, TYPE_TO_STATUS } from './collection'
 import { FIELDS, Ledger, NO_PROBE, choose, localRow, reconcile, type Conflict, type Field, type Probe } from './reconcile'
 import { swapTracking, type LocalStore } from './store'
 
@@ -86,6 +86,12 @@ export class SyncEngine {
 
   private open(account: BgmAccount) {
     const { username } = account
+    if (account.kind === 'local') {
+      clearTimeout(this.timer)
+      this.session = null
+      this.state = { account, busy: false, waiting: 0, failed: [], conflicts: [] }
+      return
+    }
     const s: Session = {
       box: new Outbox(username,
         (id, state, sent) => this.session === s && this.confirmed(username, id, state, sent),
@@ -346,6 +352,39 @@ export class SyncEngine {
   resolveAll(side: 'local' | 'remote') {
     this.settle(this.state.conflicts, side)
   }
+
+  /** 用户逐字段确认后导入本机账号记录，只修改目标 Bangumi 账号并复用常规同步队列。 */
+  async importSelected(changes: { id: number; patch: PushPatch }[]) {
+    const account = this.state.account
+    if (!account || account.kind === 'local' || !account.token || !this.session || this.state.switching) throw Error('Bangumi account required')
+    for (const { id, patch } of changes) {
+      if (!Number.isSafeInteger(id) || id <= 0) throw Error('Invalid subject ID')
+      const fields = FIELDS.filter((field) => patch[field] !== undefined)
+      if (!fields.length) continue
+      if (patch.type !== undefined && !TYPE_TO_STATUS[patch.type]) throw Error('Invalid collection status')
+      if (!this.local.get().tracking.status[id] && patch.type === undefined) throw Error('A collection status is required to create a Bangumi collection')
+      this.edit(id, [...fields], (tracking) => {
+        const next = { ...tracking }
+        if (patch.type !== undefined) {
+          next.status = put(next.status, id, TYPE_TO_STATUS[patch.type])
+          next.cancelled = put(next.cancelled, id, undefined)
+        }
+        if (patch.ep !== undefined) next.watched = put(next.watched, id, patch.ep)
+        if (patch.rate !== undefined) next.rates = put(next.rates, id, patch.rate || undefined)
+        if (patch.tags !== undefined || patch.comment !== undefined || patch.private !== undefined) {
+          const memo = { ...next.memos[id] }
+          if (patch.tags !== undefined) memo.tags = patch.tags
+          if (patch.comment !== undefined) memo.comment = patch.comment
+          if (patch.private !== undefined) memo.private = patch.private
+          next.memos = put(next.memos, id, Object.keys(memo).length ? memo : undefined)
+        }
+        return next
+      })
+      this.push(id, patch)
+    }
+    await this.sync(true)
+  }
+
   private settle(list: Conflict[], side: 'local' | 'remote') {
     const s = this.session
     const username = this.state.account?.username

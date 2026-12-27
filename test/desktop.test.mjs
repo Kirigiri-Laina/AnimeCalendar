@@ -23,7 +23,10 @@ function device() {
       const r = await bgm.fetch(url, { method: args.method, headers: { Authorization: args.authorization ?? '' }, body: args.body })
       return { status: r.status, body: await r.text() }
     }
-    if (cmd === 'load_local') return snapshot()
+    if (cmd === 'load_local') {
+      if (d.current?.kind === 'local' && !d.current.remember) d.current = null
+      return snapshot()
+    }
     if (cmd === 'cover_policy') return
     if (cmd === 'select_profile') {
       d.current = args.profile
@@ -32,6 +35,27 @@ function device() {
       if (!profiles.has(d.current.id)) profiles.set(d.current.id, {})
       return snapshot()
     }
+    if (cmd === 'select_local_profile') {
+      d.current = { id: 'local:default', username: 'local:default', nickname: '本机账号', kind: 'local', remember: args.remember, avatar: d.profiles.get('local:default')?.avatar }
+      if (!profiles.has(d.current.id)) profiles.set(d.current.id, {})
+      return snapshot()
+    }
+    if (cmd === 'local_profile_data') {
+      if (!profiles.has('local:default')) return null
+      return { profile: { id: 'local:default', username: 'local:default', nickname: '本机账号', kind: 'local', remember: d.current?.id === 'local:default' && d.current.remember, avatar: profiles.get('local:default').avatar }, parts: profiles.get('local:default') }
+    }
+    if (cmd === 'set_local_avatar') {
+      assert.equal(d.current?.kind, 'local')
+      profiles.get('local:default').avatar = args.avatar
+      d.current.avatar = args.avatar
+      return
+    }
+    if (cmd === 'set_local_remember') {
+      assert.equal(d.current?.kind, 'local')
+      d.current.remember = args.remember
+      return
+    }
+    if (cmd === 'native_info') return { os: 'windows', arch: 'x86_64' }
     if (cmd === 'leave_profile') {
       assert.equal(d.current.id, args.owner)
       vault.delete(d.current.id)
@@ -250,4 +274,77 @@ test('2.0.0 离线升级只还原当前账号缺失的搁置，不覆盖隐藏�
   await b.disk.flushDisk()
   assert.equal(JSON.parse(saved.collections).status[1], 'hold')
   assert.deepEqual((await d.open()).rec().status, b.rec().status)
+})
+
+test('本机账号独立保存追番记录，不建 Bangumi 队列，切换账号不会复制记录', async () => {
+  const d = device()
+  const a = await d.open()
+  await a.e.switchProfile({ kind: 'local', id: 'local:default', username: 'local:default', nickname: '本机账号', token: '', remember: true })
+  a.e.setStatus(2, 'watching')
+  a.e.setWatched(2, 4)
+  a.e.setRate(2, 8)
+  await a.disk.flushDisk()
+  assert.equal(a.e.get().account.kind, 'local')
+  assert.equal(a.e.get().account.username, 'local:default')
+  assert.equal(a.e.get().waiting, 0)
+  assert.equal(JSON.parse(d.profiles.get('local:default').collections).status[2], 'watching')
+  assert.equal(d.profiles.get('local:default').outbox, undefined)
+  assert.equal(d.profiles.get('local:default').sync_base, undefined)
+  assert.deepEqual(d.bgm.log.filter((row) => row.method !== 'GET'), [])
+
+  await a.e.switchProfile(account(1))
+  await a.e.sync()
+  assert.deepEqual(a.rec().status, { 1: 'watching' })
+  await a.e.switchProfile({ kind: 'local', id: 'local:default', username: 'local:default', nickname: '本机账号', token: '', remember: true })
+  assert.deepEqual(a.rec().status, { 2: 'watching' })
+  assert.equal(a.rec().watched[2], 4)
+  assert.equal(a.rec().rates[2], 8)
+})
+
+test('从 Bangumi 切换到本机账号时，未同步更改仍留在原 Bangumi 账号', async () => {
+  const d = device()
+  const a = await d.open()
+  await a.e.switchProfile(account(1))
+  await a.e.sync()
+  a.e.setRate(1, 9)
+  await a.disk.flushDisk()
+  const queued = JSON.parse(d.profiles.get('1').outbox)
+  assert.equal(queued.items[1].rate, 9)
+
+  await a.e.switchProfile({ kind: 'local', id: 'local:default', username: 'local:default', nickname: '本机账号', token: '', remember: true })
+  assert.equal(a.e.get().account.kind, 'local')
+  assert.equal(a.e.get().waiting, 0)
+  assert.equal(d.profiles.get('local:default').outbox, undefined)
+  assert.equal(JSON.parse(d.profiles.get('1').outbox).items[1].rate, 9)
+  assert.deepEqual(d.bgm.log.filter((row) => row.method !== 'GET'), [])
+})
+
+test('本机账号未勾选记住登录时，下次启动要求重新选择，但保留档案', async () => {
+  const d = device()
+  const a = await d.open()
+  await a.e.switchProfile({ kind: 'local', id: 'local:default', username: 'local:default', nickname: '本机账号', token: '', remember: false })
+  a.e.setStatus(6, 'wish')
+  await a.disk.flushDisk()
+  const b = await d.open()
+  assert.equal(b.e.get().account, null)
+  assert.deepEqual(b.rec().status, {})
+  await b.e.switchProfile({ kind: 'local', id: 'local:default', username: 'local:default', nickname: '本机账号', token: '', remember: true })
+  assert.deepEqual(b.rec().status, { 6: 'wish' })
+})
+
+test('经用户确认的本机字段导入写到目标 Bangumi 账号，来源档案不变', async () => {
+  const d = device()
+  const a = await d.open()
+  await a.e.switchProfile({ kind: 'local', id: 'local:default', username: 'local:default', nickname: '本机账号', token: '', remember: true })
+  a.e.setStatus(1, 'watching')
+  a.e.setWatched(1, 6)
+  a.e.setRate(1, 9)
+  await a.disk.flushDisk()
+  await a.e.switchProfile({ ...account(1), kind: 'token' })
+  await a.e.sync()
+  await a.e.importSelected([{ id: 1, patch: { ep: 6, rate: 9 } }])
+  const remote = d.bgm.row(account(1).token, 1)
+  assert.deepEqual([remote.ep, remote.rate], [6, 9])
+  await a.e.switchProfile({ kind: 'local', id: 'local:default', username: 'local:default', nickname: '本机账号', token: '', remember: true })
+  assert.deepEqual([a.rec().status[1], a.rec().watched[1], a.rec().rates[1]], ['watching', 6, 9])
 })

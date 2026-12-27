@@ -14,7 +14,8 @@ use tauri::State;
 use tauri_plugin_opener::OpenerExt;
 
 pub type Result<T> = std::result::Result<T, String>;
-const DB_VERSION: i64 = 2;
+const DB_VERSION: i64 = 3;
+const LOCAL_PROFILE_ID: &str = "local:default";
 const TABLES: [&str; 9] = [
     "collections",
     "episodes",
@@ -67,9 +68,20 @@ fn migrate(db: &mut Connection) -> Result<()> {
     let tx = db.transaction().map_err(sqlite)?;
     if version < 1 {
         tx.execute_batch("
-          CREATE TABLE profiles(id TEXT PRIMARY KEY, username TEXT NOT NULL, nickname TEXT NOT NULL, avatar TEXT, remember INTEGER NOT NULL DEFAULT 0);
+          CREATE TABLE profiles(id TEXT PRIMARY KEY, username TEXT NOT NULL, nickname TEXT NOT NULL, avatar TEXT, remember INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'bangumi');
           CREATE TABLE device(id INTEGER PRIMARY KEY CHECK(id=1), active TEXT REFERENCES profiles(id) ON DELETE SET NULL, prefs TEXT NOT NULL DEFAULT '{}');
           INSERT INTO device(id) VALUES(1);").map_err(sqlite)?;
+    }
+    let has_kind: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('profiles') WHERE name='kind')",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(sqlite)?;
+    if (1..3).contains(&version) && !has_kind {
+        tx.execute_batch("ALTER TABLE profiles ADD COLUMN kind TEXT NOT NULL DEFAULT 'bangumi';")
+            .map_err(sqlite)?;
     }
     // 各模块独立写入，修改评分不重写历史时间线和统计资料。
     for table in TABLES {
@@ -117,6 +129,18 @@ pub struct Profile {
     nickname: String,
     avatar: Option<String>,
     remember: bool,
+    #[serde(default = "bangumi_kind")]
+    kind: String,
+}
+
+fn bangumi_kind() -> String {
+    "bangumi".into()
+}
+
+#[derive(Serialize)]
+pub struct ProfileData {
+    profile: Profile,
+    parts: Parts,
 }
 #[derive(Serialize)]
 pub struct Local {
@@ -136,8 +160,8 @@ fn snapshot(db: &Connection) -> Result<Local> {
     let prefs: String = db
         .query_row("SELECT prefs FROM device WHERE id=1", [], |r| r.get(0))
         .map_err(sqlite)?;
-    let profile=db.query_row("SELECT p.id,username,nickname,avatar,remember FROM profiles p JOIN device d ON p.id=d.active",[],|r|
-        Ok(Profile{id:r.get(0)?,username:r.get(1)?,nickname:r.get(2)?,avatar:r.get(3)?,remember:r.get(4)?})).optional().map_err(sqlite)?;
+    let profile=db.query_row("SELECT p.id,username,nickname,avatar,remember,kind FROM profiles p JOIN device d ON p.id=d.active",[],|r|
+        Ok(Profile{id:r.get(0)?,username:r.get(1)?,nickname:r.get(2)?,avatar:r.get(3)?,remember:r.get(4)?,kind:r.get(5)?})).optional().map_err(sqlite)?;
     let mut parts = Parts::new();
     if let Some(ref p) = profile {
         for table in TABLES {
@@ -166,9 +190,19 @@ fn snapshot(db: &Connection) -> Result<Local> {
 #[tauri::command(async)]
 pub fn load_local(storage: State<'_, Storage>, vault: State<'_, Vault>) -> Result<Local> {
     let _lock = storage.session.lock().map_err(|_| UNAVAILABLE)?;
-    let mut local = snapshot(&storage.db()?)?;
+    let mut db = storage.db()?;
+    let mut local = snapshot(&db)?;
+    // 本机账号只有勾选「记住登录」后才跨进程保留当前身份。
+    if let Some(p) = local
+        .profile
+        .as_ref()
+        .filter(|p| p.kind == "local" && !p.remember)
+    {
+        detach(&mut db, &p.id, false)?;
+        local = snapshot(&db)?;
+    }
     if let Some(ref p) = local.profile {
-        if p.remember {
+        if p.kind == "bangumi" && p.remember {
             local.token = vault.read(&p.id).unwrap_or_default();
             local.locked = local.token.is_none();
         }
@@ -241,9 +275,9 @@ pub async fn save_local(
 
 fn select(db: &mut Connection, p: &Profile) -> Result<Local> {
     let tx = db.transaction().map_err(sqlite)?;
-    tx.execute("INSERT INTO profiles(id,username,nickname,avatar,remember) VALUES(?1,?2,?3,?4,?5)
-        ON CONFLICT(id) DO UPDATE SET username=excluded.username,nickname=excluded.nickname,avatar=excluded.avatar,remember=excluded.remember",
-        params![p.id,p.username,p.nickname,p.avatar,p.remember]).map_err(sqlite)?;
+    tx.execute("INSERT INTO profiles(id,username,nickname,avatar,remember,kind) VALUES(?1,?2,?3,?4,?5,?6)
+        ON CONFLICT(id) DO UPDATE SET username=excluded.username,nickname=excluded.nickname,avatar=excluded.avatar,remember=excluded.remember,kind=excluded.kind",
+        params![p.id,p.username,p.nickname,p.avatar,p.remember,p.kind]).map_err(sqlite)?;
     tx.execute("UPDATE device SET active=?1 WHERE id=1", [&p.id])
         .map_err(sqlite)?;
     let local = snapshot(&tx)?;
@@ -259,7 +293,8 @@ pub fn select_profile(
     token: Option<String>,
 ) -> Result<Local> {
     let _lock = storage.session.lock().map_err(|_| UNAVAILABLE)?;
-    if profile.id.parse::<u64>().unwrap_or(0) == 0
+    if profile.kind != "bangumi"
+        || profile.id.parse::<u64>().unwrap_or(0) == 0
         || profile.username.is_empty()
         || profile.username.len() > 64
         || !profile
@@ -283,6 +318,89 @@ pub fn select_profile(
         let _ = vault.remove(&profile.id);
     }
     result
+}
+
+fn select_local(db: &mut Connection, remember: bool) -> Result<Local> {
+    let tx = db.transaction().map_err(sqlite)?;
+    tx.execute("INSERT INTO profiles(id,username,nickname,avatar,remember,kind) VALUES(?1,?1,'本机账号',NULL,?2,'local')
+        ON CONFLICT(id) DO UPDATE SET remember=excluded.remember,kind='local'",
+        params![LOCAL_PROFILE_ID, remember]).map_err(sqlite)?;
+    tx.execute("UPDATE device SET active=?1 WHERE id=1", [LOCAL_PROFILE_ID])
+        .map_err(sqlite)?;
+    let local = snapshot(&tx)?;
+    tx.commit().map_err(sqlite)?;
+    Ok(local)
+}
+
+#[tauri::command(async)]
+pub fn select_local_profile(storage: State<'_, Storage>, remember: bool) -> Result<Local> {
+    let _lock = storage.session.lock().map_err(|_| UNAVAILABLE)?;
+    select_local(&mut storage.db()?, remember)
+}
+
+#[tauri::command(async)]
+pub fn local_profile_data(storage: State<'_, Storage>) -> Result<Option<ProfileData>> {
+    let _lock = storage.session.lock().map_err(|_| UNAVAILABLE)?;
+    let db = storage.db()?;
+    let profile = db
+        .query_row(
+            "SELECT id,username,nickname,avatar,remember,kind FROM profiles WHERE id=?1",
+            [LOCAL_PROFILE_ID],
+            |r| {
+                Ok(Profile {
+                    id: r.get(0)?,
+                    username: r.get(1)?,
+                    nickname: r.get(2)?,
+                    avatar: r.get(3)?,
+                    remember: r.get(4)?,
+                    kind: r.get(5)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(sqlite)?;
+    let Some(profile) = profile else {
+        return Ok(None);
+    };
+    let mut parts = Parts::new();
+    for table in TABLES {
+        if let Some(text) = db
+            .query_row(
+                &format!("SELECT payload FROM {table} WHERE owner=?1"),
+                [LOCAL_PROFILE_ID],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(sqlite)?
+        {
+            parts.insert(table.to_string(), text);
+        }
+    }
+    Ok(Some(ProfileData { profile, parts }))
+}
+
+#[tauri::command(async)]
+pub fn set_local_avatar(storage: State<'_, Storage>, avatar: Option<String>) -> Result<()> {
+    let _lock = storage.session.lock().map_err(|_| UNAVAILABLE)?;
+    if let Some(ref image) = avatar {
+        if image.len() > 1_400_000
+            || !(image.starts_with("data:image/png;base64,")
+                || image.starts_with("data:image/jpeg;base64,")
+                || image.starts_with("data:image/webp;base64,"))
+        {
+            return Err("Invalid avatar".into());
+        }
+    }
+    let db = storage.db()?;
+    if active(&db)?.as_deref() != Some(LOCAL_PROFILE_ID) {
+        return Err("Account changed".into());
+    }
+    db.execute(
+        "UPDATE profiles SET avatar=?1 WHERE id=?2 AND kind='local'",
+        params![avatar, LOCAL_PROFILE_ID],
+    )
+    .map_err(sqlite)?;
+    Ok(())
 }
 
 fn remembered(db: &Connection, id: &str) -> Result<bool> {
@@ -328,7 +446,13 @@ pub fn leave_profile(
     if active(&db)?.as_ref() != Some(&owner) {
         return Err("Account changed".into());
     }
-    if remembered(&db, &owner)? {
+    let kind = db
+        .query_row("SELECT kind FROM profiles WHERE id=?1", [&owner], |r| {
+            r.get::<_, String>(0)
+        })
+        .optional()
+        .map_err(sqlite)?;
+    if kind.as_deref() == Some("bangumi") && remembered(&db, &owner)? {
         vault.remove(&owner)?;
     }
     detach(&mut db, &owner, erase)
@@ -378,6 +502,7 @@ mod tests {
             nickname: "Name".into(),
             avatar: None,
             remember: false,
+            kind: "bangumi".into(),
         }
     }
     fn changes() -> Parts {
@@ -447,5 +572,43 @@ mod tests {
             .unwrap();
         migrate(&mut db).unwrap();
         assert_eq!(snapshot(&db).unwrap().parts, changes());
+    }
+
+    #[test]
+    fn local_profile_is_separate_and_can_be_reselected() {
+        let mut db = Connection::open_in_memory().unwrap();
+        migrate(&mut db).unwrap();
+        select(&mut db, &profile("9")).unwrap();
+        save(&mut db, Some("9".into()), None, changes()).unwrap();
+        let local = select_local(&mut db, true).unwrap();
+        assert_eq!(local.profile.unwrap().kind, "local");
+        assert!(local.parts.is_empty());
+        save(&mut db, Some(LOCAL_PROFILE_ID.into()), None, changes()).unwrap();
+        let bgm = select(&mut db, &profile("9")).unwrap();
+        assert_eq!(bgm.parts, changes());
+        let local = select_local(&mut db, false).unwrap();
+        assert_eq!(local.parts, changes());
+    }
+
+    #[test]
+    fn v2_migration_adds_kind_without_changing_existing_profiles() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE profiles(id TEXT PRIMARY KEY, username TEXT NOT NULL, nickname TEXT NOT NULL, avatar TEXT, remember INTEGER NOT NULL DEFAULT 0); CREATE TABLE device(id INTEGER PRIMARY KEY CHECK(id=1), active TEXT REFERENCES profiles(id) ON DELETE SET NULL, prefs TEXT NOT NULL DEFAULT '{}'); CREATE TABLE outbox(owner TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE, payload TEXT NOT NULL CHECK(json_valid(payload))); INSERT INTO device(id) VALUES(1); INSERT INTO profiles(id,username,nickname,remember) VALUES('42','user42','Existing',1); INSERT INTO outbox(owner,payload) VALUES('42','{\"items\":{\"7\":{\"rate\":9}}}'); UPDATE device SET active='42'; PRAGMA user_version=2;").unwrap();
+        migrate(&mut db).unwrap();
+        let p = db
+            .query_row(
+                "SELECT kind,remember FROM profiles WHERE id='42'",
+                [],
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?)),
+            )
+            .unwrap();
+        assert_eq!(p, ("bangumi".into(), true));
+        assert_eq!(active(&db).unwrap().as_deref(), Some("42"));
+        let queue: String = db
+            .query_row("SELECT payload FROM outbox WHERE owner='42'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(queue, r#"{"items":{"7":{"rate":9}}}"#);
     }
 }

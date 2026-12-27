@@ -29,8 +29,8 @@ export function detectLang(): Lang {
   return 'en'
 }
 
-// value = [繁中, 日本語, EN]
-const DICT: Record<string, [string, string, string]> = {
+// 三项为 [繁中, 日本語, EN]，四项为 [简中, 繁中, 日本語, EN]。
+const DICT: Record<string, [string, string, string] | [string, string, string, string]> = {
   '分享日历': ['分享日曆', 'カレンダーを共有', 'Share calendar'],
   '无法导出日历，请检查可用空间或选择其他应用。': ['無法匯出日曆，請檢查可用空間或選擇其他應用程式。', 'カレンダーを書き出せません。空き容量を確認するか、別のアプリを選んでください。', 'Could not export the calendar. Check your storage or choose a different app.'],
   '本机保存失败，切到后台可能丢失改动。仍要继续吗？': ['本機儲存失敗，切到背景可能遺失變更。仍要繼續嗎？', '保存できません。バックグラウンドに移ると変更が失われることがあります。続けますか？', 'Could not save. Leaving the app may lose your changes. Continue?'],
@@ -73,6 +73,88 @@ const DICT: Record<string, [string, string, string]> = {
   "存储异常": ["儲存異常","保存エラー","Storage error"],
   "待选择 {n}": ["待選擇 {n}","要確認 {n}","Review {n}"],
   "本机模式": ["本機模式","ローカル","Local only"],
+  "本机账号": ["本機帳號", "ローカルアカウント", "Local account"],
+  "本机账号暂不提供好友功能。": ["本機帳號暫不提供好友功能。", "ローカルアカウントではフレンド機能を利用できません。", "Friends are not available with a local account."],
+  "本机账号同步说明": ["本机账号只把追番记录保存在这台设备，不会跨设备同步。要在多台设备使用同一份记录，请改用 Bangumi 账号。", "本機帳號只把追番紀錄保存在這台裝置，不會連線同步。要在多台裝置使用同一份紀錄，請改用 Bangumi 帳號。", "ローカルアカウントの記録はこの端末にのみ保存され、同期されません。複数の端末で同じ記録を使うには、Bangumi アカウントを利用してください。", "A local account keeps records on this device and does not sync. Use a Bangumi account to share records across devices."],
+  "本机账号统计说明": ["本机账号可根据本机记录统计收藏和评分，但不含 Bangumi 时间线与好友数据。登录 Bangumi 可使用更多账号统计功能。", "本機帳號可依本機紀錄計算收藏和評分統計，但不含 Bangumi 時間軸與好友資料。登入 Bangumi 可取得更多帳號統計。", "ローカルアカウントでは端末の記録からコレクションと評価の統計を表示します。Bangumi のタイムラインやフレンド情報は含まれません。Bangumi にログインすると、より多くの統計を利用できます。", "A local account can show collection and rating statistics from this device, but has no Bangumi timeline or friend data. Sign in to Bangumi for more account statistics."],
+  "本机账号简短提示": ["记录仅保存在这台设备，不支持跨设备同步。", "記錄僅保存在這台裝置，不支援跨裝置同步。", "記録はこの端末にのみ保存され、端末間では同期されません。", "Records stay on this device and do not sync across devices."],
+  "本机账号说明": [
+    "本机账号适合没有 Bangumi 账号，或只想在当前设备记录追番的用户，无需密码。记录只保存在这台设备，不支持跨设备同步。Bangumi 账号可同步追番记录，并提供时间线统计、好友等更多功能。如果你已有 Bangumi 账号，建议优先使用它。",
+    "本機帳號適合沒有 Bangumi 帳號，或只想在目前裝置記錄追番的使用者，無需密碼。紀錄只保存在這台裝置，不支援跨裝置同步。Bangumi 帳號可同步追番紀錄，並提供時間軸統計、好友等更多功能。若你已有 Bangumi 帳號，建議優先使用它。",
+    "ローカルアカウントは、Bangumi アカウントを持たない方や、この端末だけで記録したい方に向いています。パスワードは不要です。記録はこの端末にのみ保存され、端末間では同期されません。Bangumi アカウントでは記録の同期に加え、タイムライン統計やフレンドなどの機能を利用できます。すでに Bangumi アカウントをお持ちの場合は、そちらの利用をおすすめします。",
+    "A local account is for people without a Bangumi account or those who want to keep records on this device only. It needs no password. Records stay on this device and do not sync across devices. A Bangumi account can sync watch records and unlock timeline statistics, friends, and other features. If you already have a Bangumi account, we recommend using it.",
+  ],
+  "记住本机账号": ["記住本機帳號", "ローカルアカウントを記憶", "Remember local account"],
+  "仅此设备": ["僅此裝置", "この端末のみ", "This device only"],
+  "没有 Bangumi 账号？": ["沒有 Bangumi 帳號？", "Bangumi アカウントをお持ちでない方", "No Bangumi account?"],
+  "使用本机账号": ["使用本機帳號", "ローカルアカウントを使う", "Use a local account"],
+  "也可使用本机账号": ["也可使用本機帳號", "ローカルアカウントも利用できます", "You can also use a local account"],
+  "切换到本机账号": ["切換到本機帳號", "ローカルアカウントに切り替える", "Switch to local account"],
+  "切换账号时保留原账号": [
+    "切换不会合并账号：当前 Bangumi 账号及未同步更改仍保留在原账号，本机账号另行保存。",
+    "切換不會合併帳號：目前 Bangumi 帳號及未同步變更仍保留在原帳號，本機帳號另行保存。",
+    "切り替えてもアカウントは統合されません。Bangumi アカウントと未同期の変更はそのまま残り、ローカルアカウントには別に保存されます。",
+    "Switching does not merge accounts. The current Bangumi account and its unsynced changes stay with that account. Local-account records remain separate.",
+  ],
+  "登录 Bangumi 后使用说明": [
+    "登录后会打开该 Bangumi 账号单独保存的记录，不会自动导入本机账号内容。需要转入时，可在登录后手动预览并选择导入字段。",
+    "登入後會開啟該 Bangumi 帳號獨立保存的紀錄，不會自動匯入本機帳號內容。需要轉入時，可在登入後手動預覽並選擇匯入欄位。",
+    "ログインすると、その Bangumi アカウントの記録が開きます。ローカルアカウントの内容は自動で取り込まれません。取り込む場合は、ログイン後に項目を確認して手動で選択してください。",
+    "Signing in opens that Bangumi account’s separate records. Local-account data is not imported automatically. To transfer records, review and select fields manually after signing in.",
+  ],
+  "切换到 Bangumi 账号": ["切換到 Bangumi 帳號", "Bangumi アカウントに切り替える", "Switch to Bangumi account"],
+  "正在切换…": ["正在切換…", "切り替え中…", "Switching…"],
+  "继续使用本机账号": ["繼續使用本機帳號", "ローカルアカウントを使い続ける", "Continue with local account"],
+  "退出本机账号": ["退出本機帳號", "ローカルアカウントを終了", "Sign out of local account"],
+  "退出本机账号说明": ["退出后，本机记录仍保留在这台设备。下次可重新选择本机账号继续使用。", "退出後，本機紀錄仍會保留在這台裝置。下次可重新選擇本機帳號繼續使用。", "Signing out keeps your records on this device. Select the local account again to continue later."],
+  "头像": ["頭像", "アバター", "Avatar"],
+  "选择头像": ["選擇頭像", "画像を選ぶ", "Choose avatar"],
+  "恢复默认头像": ["還原預設頭像", "既定の画像に戻す", "Restore default avatar"],
+  "从本机账号导入追番记录": ["從本機帳號匯入追番紀錄", "ローカルアカウントから視聴記録を取り込む", "Import watch records from local account"],
+  "导入本机账号记录": ["匯入本機帳號紀錄", "ローカルアカウントの記録を取り込む", "Import local account records"],
+  "导入规则说明": [
+    "この操作では、選択した項目だけを現在の Bangumi アカウントに書き込みます。コレクション全体を置き換えず、本機アカウントも変更しません。空欄やゼロは削除指示として扱いません。遠端データが不完全で確認できない作品はプレビューから除外します。",
+    "選んだ項目だけを現在の Bangumi アカウントに書き込みます。コレクション全体の置き換えやローカルアカウントの変更は行いません。空欄やゼロを削除指示として扱わず、遠隔データが不完全で確認できない作品は対象外にします。",
+    "Only the fields you select are written to the current Bangumi account. This does not replace its collections or modify the local account. Blank and zero values are not treated as deletion requests. Items whose remote state cannot be verified are excluded from the preview.",
+  ],
+  "正在核对本机账号和 Bangumi 收藏…": ["正在核對本機帳號和 Bangumi 收藏…", "ローカルアカウントと Bangumi のコレクションを確認中…", "Checking local records against Bangumi collections…"],
+  "尚未创建本机账号": ["尚未建立本機帳號", "ローカルアカウントはまだありません", "No local account has been created"],
+  "没有可导入的差异": ["沒有可匯入的差異", "取り込める差分はありません", "No differences to import"],
+  "有 {n} 条本机收藏无法确认远端状态，已从导入预览中排除。": ["有 {n} 筆本機收藏無法確認遠端狀態，已從匯入預覽中排除。", "ローカルのコレクション {n} 件は遠隔状態を確認できないため、プレビューから除外しました。", "{n} local collections could not be verified remotely and were excluded from the preview."],
+  "Bangumi 尚未收藏此作品，选择收藏状态后才会创建收藏。": ["Bangumi 尚未收藏此作品，選擇收藏狀態後才會建立收藏。", "Bangumi に未登録です。収蔵状態を選ぶと新規登録します。", "This show is not in Bangumi yet. A collection is created only if you select a status."],
+  "收藏状态": ["收藏狀態", "コレクション状態", "Collection status"],
+  "本机": ["本機", "ローカル", "Local"],
+  "尚无收藏": ["尚無收藏", "未登録", "Not collected"],
+  "导入选中字段": ["匯入選取欄位", "選択項目を取り込む", "Import selected fields"],
+  "正在导入…": ["正在匯入…", "取り込み中…", "Importing…"],
+  "启动时检查新版本": ["啟動時檢查新版本", "起動時に新しいバージョンを確認", "Check for updates at startup"],
+  "发现新版本 {v}": ["發現新版本 {v}", "新しいバージョン {v} があります", "Version {v} is available"],
+  "下载更新": ["下載更新", "更新をダウンロード", "Download update"],
+  "跳过此版本": ["跳過此版本", "このバージョンをスキップ", "Skip this version"],
+  "稍后": ["稍後", "後で", "Later"],
+  "可下载适用于当前设备的更新。": ["可下載適用於目前裝置的更新。", "この端末向けの更新をダウンロードできます。", "An update for this device is ready to download."],
+  "请打开 GitHub 发布页面下载适用于当前设备的安装包。": ["請開啟 GitHub 發布頁面下載適用於目前裝置的安裝套件。", "GitHub のリリースページを開き、この端末向けのインストーラーをダウンロードしてください。", "Open the GitHub release page to download an installer for this device."],
+  "查看更新内容": ["查看更新內容", "更新内容を見る", "View release notes"],
+  "应用使用说明": ["應用程式使用說明", "アプリの使い方", "How to use the app"],
+  "使用说明开场": ["追番日历将公开放送信息与个人追番记录分开管理。公开数据可离线查看，个人记录由当前选择的账号决定。", "追番日曆會分開管理公開放送資訊和個人追番紀錄。公開資料可離線查看，個人紀錄則依目前選擇的帳號而定。", "追番カレンダーは公開放送情報と個人の視聴記録を分けて管理します。公開データはオフラインでも確認でき、個人記録は選択中のアカウントに保存されます。", "The app keeps public broadcast data separate from personal watch records. Public data remains available offline, while personal records belong to the selected account."],
+  "动画数据": ["動畫資料", "番組データ", "Anime data"],
+  "使用说明公开数据": ["放送日历和季度动画资料属于公开数据。应用会定期从项目 GitHub 仓库检查更新并保存在本机。联网时获取变化的数据，更新失败仍可使用已保存的数据。", "放送日曆和季度動畫資料是公開資料，會從專案的 GitHub 儲存庫定期核對更新，並保存在本機。連線時嘗試取得增量，失敗時繼續使用已有副本。", "放送カレンダーとシーズン情報は公開データです。プロジェクトの GitHub リポジトリから定期的に更新し、端末にも保存します。接続時に差分を確認し、失敗しても保存済みのデータを使えます。", "Broadcast schedules and season lineups are public data. The app periodically checks the project’s GitHub repository and keeps a local copy. It downloads changes when online and continues using the saved copy if an update fails."],
+  "账号和个人记录": ["帳號和個人紀錄", "アカウントと個人記録", "Accounts and personal records"],
+  "使用说明个人记录": ["我的追番记录按账号分别保存在设备上的应用数据库中。切换账号只会切换当前使用的账号记录，不会自动复制到另一个账号。", "我的追番紀錄會依帳號分開保存在裝置上的應用程式資料庫。切換帳號只會切換目前使用的帳號紀錄，不會自動複製到另一個帳號。", "マイリストはアカウントごとに端末上のデータベースへ保存されます。アカウントを切り替えると表示対象が変わりますが、別のアカウントへ記録が自動コピーされることはありません。", "Watch records are stored per account in the app’s database on this device. Switching accounts changes which account is active and does not copy records into another account."],
+  "收藏状态和我的追番": ["收藏狀態和我的追番", "コレクション状態とマイリスト", "Collection status and My Watchlist"],
+  "使用说明追番状态": [
+    "在作品详情中标记为「在看」，作品就会加入「我的追番」。本机账号再次点选当前状态会将作品从本机追番列表中隐藏。Bangumi 账号也只能在应用内隐藏作品，因为 Bangumi API 没有删除收藏的接口。若要在 Bangumi 取消收藏，请到 Bangumi 网站操作，之后应用同步时会更新本机显示。",
+    "在作品詳情中標記為「在看」，作品就會加入「我的追番」。本機帳號再次點選目前狀態會將作品從本機追番清單中隱藏。Bangumi 帳號也只能在應用程式內隱藏作品，因為 Bangumi API 沒有刪除收藏的介面。若要在 Bangumi 取消收藏，請前往 Bangumi 網站操作，之後應用程式同步時會更新本機顯示。",
+    "作品詳細画面で「視聴中」にすると、「マイリスト」に追加されます。ローカルアカウントで現在の状態をもう一度選ぶと、作品はローカルのリストから非表示になります。Bangumi アカウントでもアプリ内で非表示にするだけです。Bangumi API にコレクション削除の機能がないためです。Bangumi からコレクションを削除する場合は、Bangumi のサイトで操作してください。次回同期時にアプリの表示も更新されます。",
+    "Mark a show as Watching in its details to add it to My Watchlist. With a local account, selecting the current status again hides the show from that local list. With a Bangumi account, the app can only hide it locally because the Bangumi API has no collection-delete endpoint. To remove it from Bangumi, use the Bangumi website. The app will reflect that change after syncing.",
+  ],
+  "Bangumi 同步": ["Bangumi 同步", "Bangumi 同期", "Bangumi sync"],
+  "使用说明同步": ["登录 Bangumi 后，应用会读取并定期核对该账号的收藏。应用内的修改先保存在本机，再逐字段比较并通过 Bangumi 接口写回。同一字段在两边都被修改时，需要由你选择保留哪一边。断网时，未完成的写入会留在队列中。", "Bangumi 登入後，應用會讀取並定期核對該帳號的收藏。應用內的修改先保存在本機，再逐欄位比較並透過 Bangumi 介面寫回。同一欄位在兩邊都被修改時，需要由你選擇保留哪一邊。斷線時，未完成的寫入會留在佇列中。", "Bangumi にログインすると、コレクションを読み込み定期的に照合します。アプリでの変更はまず端末に保存し、項目ごとに比較して Bangumi API に反映します。同じ項目が両側で変更された場合は選択が必要です。接続が切れた場合、未送信分はキューに残ります。", "After sign-in, the app reads and periodically checks that account’s collections. App edits are saved locally first, compared field by field and sent through the Bangumi API. If the same field changes on both sides, you choose which value to keep. Unsent edits remain queued while offline."],
+  "导入记录": ["匯入紀錄", "記録の取り込み", "Import records"],
+  "使用说明导入": ["可在 Bangumi 账号设置中主动导入本机账号记录。应用会先核对 Bangumi 当前收藏，再让你逐字段选择要写入的差异。导入只修改目标 Bangumi 账号，本机账号中的记录保持不变。", "你可以從 Bangumi 帳號設定中主動匯入本機帳號紀錄。先核對 Bangumi 目前的收藏，再逐欄位勾選要寫入的差異。操作只影響目標 Bangumi 帳號，本機帳號中的紀錄保持不變。", "Bangumi アカウントの設定から、ローカルアカウントの記録を明示的に取り込めます。Bangumi の現在のコレクションを確認してから、書き込む差分を項目ごとに選択します。対象の Bangumi アカウントだけが変更され、ローカルアカウントの記録はそのまま残ります。", "From the Bangumi account settings, you can explicitly import local-account records. The app checks current Bangumi collections first, then lets you select differences field by field. Only the target Bangumi account changes. The local account’s records stay intact."],
+  "版本更新": ["版本更新", "アプリの更新", "App updates"],
+  "使用说明更新": ["应用只从 GitHub 读取新版本信息。点击“下载更新”会打开适用于当前设备的安装包或发布页面，不会静默安装。“跳过此版本”会记住该版本，“稍后”则会在之后的检查中再次提醒。", "應用只會從 GitHub 讀取新版本資訊。按下「下載更新」會開啟適用於目前裝置的安裝套件或發布頁面，不會在背景自動安裝。「跳過此版本」會記住該版本，「稍後」則會在之後的檢查中再次提醒。", "新しいバージョンの確認では GitHub のリリース情報のみを読み込みます。ダウンロードボタンは対応するインストーラーまたはリリースページを開き、自動インストールは行いません。スキップしたバージョンは記録され、後で選ぶと次回の確認時に再度通知されます。", "Update checks read release information from GitHub. Download opens the matching installer or release page and never installs silently. Skip remembers that version. Later allows the next check to show it again."],
+  "知道了": ["知道了", "了解", "Got it"],
   "上传失败": ["上傳失敗","送信失敗","Upload failed"],
   "同步未完成": ["同步未完成","同期未完了","Sync incomplete"],
   "待上传": ["待上傳","送信待ち","Pending"],
@@ -129,8 +211,8 @@ const DICT: Record<string, [string, string, string]> = {
   "记住登录": ["記住登入","ログインを保持","Remember sign-in"],
   "系统凭据库不可用，请解锁后重试或重新登录。": ["系統憑證庫不可用，請解鎖後重試或重新登入。","資格情報を読み取れません。ロックを解除するか再ログインしてください。","Unlock the system credential store or sign in again."],
   "勾选后，访问令牌由 Windows 凭据管理器或 macOS 钥匙串保存。未勾选时，关闭应用会清除令牌，个人记录仍保留在本机。": ["勾選後，存取權杖由 Windows 認證管理員或 macOS 鑰匙圈儲存。未勾選時，關閉應用程式會清除權杖，個人紀錄仍保留在本機。","有効にすると Windows 資格情報マネージャーまたは macOS キーチェーンに保存します。無効の場合、終了時にトークンは消去され、記録は端末に残ります。","Save the token in Windows Credential Manager or macOS Keychain. Leave unchecked to forget it on exit while retaining your records locally."],
-  "取消追番仅在本机隐藏记录，不会删除 Bangumi 收藏。": ["取消追番僅在本機隱藏紀錄，不會刪除 Bangumi 收藏。","追跡を解除するとこの端末でのみ非表示になります。Bangumi の記録は残ります。","Removing a show hides it on this device and leaves your Bangumi collection intact."],
   "删除本机账号数据": ["刪除本機帳號資料","端末のアカウントデータを削除","Delete local account data"],
+  "永久删除本机账号的数据？": ["永久刪除本機帳號的資料？","ローカルアカウントのデータを完全に削除しますか？","Permanently delete the local account’s data?"],
   "有待处理的改动。完成同步并解决冲突后才能删除数据。": ["有待處理的變更。完成同步並解決衝突後才能刪除資料。","同期と競合の解決を済ませてからデータを削除してください。","Finish syncing and resolve conflicts before deleting local data."],
   "永久删除当前账号在本机的记录和登录凭据？Bangumi 上的数据不受影响。": ["永久刪除目前帳號在本機的紀錄和登入憑證？Bangumi 上的資料不受影響。","端末上の記録と資格情報を完全に削除しますか？Bangumi のデータには影響しません。","Permanently delete this account’s local records and credentials? Data on Bangumi will remain unchanged."],
   "退出登录将清除登录凭据并隐藏个人记录。重新登录同一账号可恢复本机记录。": ["登出將清除登入憑證並隱藏個人紀錄。重新登入同一帳號可恢復本機紀錄。","ログアウトすると資格情報が削除され、記録は非表示になります。同じアカウントでログインすると再表示できます。","Signing out removes credentials and hides your records. Sign in with the same account to restore them."],
@@ -760,9 +842,11 @@ export const dictKeys = () => Object.keys(DICT)
 /** 取译文;缺译回落简中。{k} 占位符统一替换。 */
 export function t(key: string, vars?: Record<string, string | number>): string {
   let s = key
-  if (cur !== 'zh-Hans') {
-    const e = DICT[key]
-    if (e) s = e[cur === 'zh-Hant' ? 0 : cur === 'ja' ? 1 : 2]
+  const e = DICT[key]
+  if (e?.length === 4) {
+    s = e[cur === 'zh-Hans' ? 0 : cur === 'zh-Hant' ? 1 : cur === 'ja' ? 2 : 3]
+  } else if (cur !== 'zh-Hans' && e) {
+    s = e[cur === 'zh-Hant' ? 0 : cur === 'ja' ? 1 : 2]
   }
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v))
   return s

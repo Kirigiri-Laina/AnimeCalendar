@@ -50,6 +50,7 @@ export default function StatsPage({ account, tracking, lookup, onSync, loading, 
   const [tlLoading, setTlLoading] = useState(false)
   const [tlFailed, setTlFailed] = useState<string | null>(null)
   const live = !!account
+  const localOnly = account?.kind === 'local'
   const connected = !!account?.token && !account.invalid && !account.verifyOnUse
   const refresh = () => { void onSync(); setRefreshN((n) => n + 1) }
 
@@ -86,11 +87,11 @@ export default function StatsPage({ account, tracking, lookup, onSync, loading, 
           </button>
           <h2>{t('追番统计')}</h2>
           <span className="sub">
-            {live && account ? `@${account.nickname || account.username}${unread ? '' : ' · '}` : ''}
+            {live && account ? `${localOnly ? t('本机账号') : `@${account.nickname || account.username}`}${unread ? '' : ' · '}` : ''}
             {unread ? '' : t('共 {n} 部', { n: st.total })}
             {live && lib?.fetchedAt ? ` · ${t('更新于 {t}', { t: fmtWhen(lib.fetchedAt) })}` : ''}
           </span>
-          {live && (
+          {connected && (
             <button className="iconbtn st-refresh" disabled={loading || tlLoading} onClick={refresh}>
               ↻ {t('刷新')}
             </button>
@@ -104,8 +105,8 @@ export default function StatsPage({ account, tracking, lookup, onSync, loading, 
           </div>
         )}
         {live && !connected && <div className="set-note st-notice st-notice-row">
-          <span>{t('可离线查看和修改本机记录。重新登录同一账号后才能同步。')}</span>
-          <button className="iconbtn" onClick={onLogin}>{t('登录后同步')}</button>
+          <span>{t(localOnly ? '本机账号统计说明' : '可离线查看和修改本机记录。重新登录同一账号后才能同步。')}</span>
+          <button className="iconbtn" onClick={onLogin}>{t(localOnly ? '切换到 Bangumi 账号' : '登录后同步')}</button>
         </div>}
         {error && (
           <div className="set-note st-notice st-notice-row">

@@ -45,7 +45,7 @@ fn verify(name: &str, hash: Option<&str>, bytes: &[u8]) -> Result<(), String> {
 
 // 与账号请求隔离。桌面端从固定仓库读取公开 JSON，不依赖 WebView 的跨域和摘要接口。
 async fn download(client: &Client, name: &str, hash: Option<&str>) -> Result<Vec<u8>, String> {
-    if !supported(&name) {
+    if !supported(name) {
         return Err("Unsupported public file".into());
     }
     let mut response = client

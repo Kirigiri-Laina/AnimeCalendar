@@ -20,6 +20,21 @@ test('t() 用到的文字都有繁中、日文、英文', async () => {
   assert.deepEqual([...new Set(missing)], [])
 })
 
+test('长说明在简体中文中显示正文，不显示词条短名称', async () => {
+  const { setLang, t } = await load('/src/lib/i18n.ts')
+  setLang('zh-Hans')
+  for (const key of [
+    '本机账号说明', '本机账号同步说明', '本机账号统计说明',
+    '切换账号时保留原账号', '登录 Bangumi 后使用说明', '使用说明开场',
+    '使用说明公开数据', '使用说明个人记录', '使用说明追番状态', '使用说明同步', '使用说明导入', '使用说明更新',
+  ]) assert.notEqual(t(key), key, key)
+  assert.match(t('本机账号说明'), /只保存在这台设备，不支持跨设备同步/)
+  assert.match(t('使用说明追番状态'), /标记为「在看」.*「我的追番」/)
+  assert.match(t('使用说明追番状态'), /Bangumi API 没有删除收藏的接口/)
+  assert.notEqual(t('本机账号简短提示'), t('本机账号说明'))
+  assert.ok(t('本机账号简短提示').length < t('本机账号说明').length)
+})
+
 /** 去掉注释:注释里引号括起来的文字不算引用 */
 const code = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '$1')
 
