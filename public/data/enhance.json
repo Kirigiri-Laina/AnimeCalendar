@@ -94,7 +94,27 @@
   "season": "202701",
   "source": "yuc.wiki",
   "sourceUrl": "https://yuc.wiki/202701",
-  "scrapedAt": "2026-12-25T19:20:15.202700Z",
+  "scrapedAt": "2026-12-29T22:24:46.093092Z",
+  "pending": [
+   "乱世千金 倪亚‧利斯顿",
+   "战斗之魂 [Re] 绝界之空",
+   "怪物弹珠 梅拉×死神",
+   "新 魔法骑士 Rayearth",
+   "世界顶尖暗杀者转生为异世界贵族 第2期",
+   "一式小姐 想要知晓恋爱",
+   "超凡出租屋 CHARISMA",
+   "恶魔纹章",
+   "新 Keroro军曹",
+   "七叶树王国的 七名骑士",
+   "幻想水浒传",
+   "小鲨鱼去郊游 第2期",
+   "名侦探 光之美少女",
+   "拜托了偶像公主",
+   "龙珠超 比鲁斯",
+   "来自远方",
+   "我这个真正的圣女 遭到放逐 所以 这个国家要完蛋了",
+   "虽然我是不完美 恶女 Part.2"
+  ],
   "shows": [
    {
     "id": 524988,
@@ -117,10 +137,10 @@
    },
    {
     "id": 718694,
-    "title": "魂环",
+    "title": "魂环 (#1~7)",
     "titleJp": "スピリットサークル",
     "startDate": "2026-12-27",
-    "dayOfWeek": 5,
+    "dayOfWeek": null,
     "time": null,
     "broadcast": "12/27播#1~7 #8变为1/8起 每周五深夜",
     "web": false,
@@ -136,11 +156,11 @@
    },
    {
     "id": 609035,
-    "title": "转生精灵精通魔法后踏上旅程 因为长寿而成为活生生的传说",
+    "title": "转生精灵精通魔法后 踏上旅程 因为长寿而成为活生生的传说",
     "titleJp": "魔術を極めて旅に出た転生エルフ、 持て余した寿命で生ける伝説となる",
     "startDate": "2026-12-30",
     "dayOfWeek": 3,
-    "time": null,
+    "time": "23:00",
     "broadcast": "12/30周三深夜",
     "web": false,
     "sourceType": "小说改编动画",
@@ -159,7 +179,7 @@
     "titleJp": "すだちの魔王城",
     "startDate": "2026-12-31",
     "dayOfWeek": 4,
-    "time": null,
+    "time": "22:30",
     "broadcast": "12/31周四深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -178,7 +198,7 @@
     "titleJp": "ゾンビのあふれた世界で俺だけが襲われない",
     "startDate": "2027-01-01",
     "dayOfWeek": 5,
-    "time": null,
+    "time": "24:00",
     "broadcast": "1/1周五深夜",
     "web": false,
     "sourceType": "小说改编动画",
@@ -193,11 +213,11 @@
    },
    {
     "id": 627283,
-    "title": "转生为胖恶女后不知为何 被最终BOSS王子大人迷恋",
+    "title": "转生为胖恶女后 不知为何被最终BOSS 王子大人迷恋",
     "titleJp": "おデブ悪女に転生したら、なぜかラスボス王子様に執着されています",
     "startDate": "2027-01-01",
     "dayOfWeek": 5,
-    "time": null,
+    "time": "21:30",
     "broadcast": "1/1周五晚间",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -215,7 +235,7 @@
     "titleJp": "猫と竜 第2期",
     "startDate": "2027-01-02",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "20:30",
     "broadcast": "1/2周六晚间",
     "web": false,
     "sourceType": "小说改编动画",
@@ -229,30 +249,12 @@
     "cover": null
    },
    {
-    "id": 694505,
-    "title": "小红帽在旅途中偶遇尸体",
-    "titleJp": "赤ずきん、旅の途中で死体と出会う。",
-    "startDate": "2027-01-03",
-    "dayOfWeek": 3,
-    "time": null,
-    "broadcast": "1/3深夜首播 #2变为1/13起 每周三深夜",
-    "web": false,
-    "sourceType": "小说改编动画",
-    "tags": [
-     "童话魔改",
-     "悬疑"
-    ],
-    "pv": "https://www.bilibili.com/video/BV1rJaS6sEhf/",
-    "official": "https://akazukin-anime.com/",
-    "cover": null
-   },
-   {
     "id": 622045,
     "title": "与可爱剑圣女师傅的幸福同居生活",
     "titleJp": "同居している剣聖の女師匠が可愛すぎて毎日幸せです",
     "startDate": "2027-01-03",
     "dayOfWeek": 7,
-    "time": null,
+    "time": "24:05",
     "broadcast": "1/3周日深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -271,7 +273,7 @@
     "titleJp": "姫騎士様のヒモ",
     "startDate": "2027-01-03",
     "dayOfWeek": 7,
-    "time": null,
+    "time": "22:30",
     "broadcast": "1/3周日深夜",
     "web": false,
     "sourceType": "小说改编动画",
@@ -285,12 +287,30 @@
     "cover": null
    },
    {
+    "id": 694505,
+    "title": "小红帽在旅途中 偶遇尸体",
+    "titleJp": "赤ずきん、旅の途中で死体と出会う。",
+    "startDate": "2027-01-03",
+    "dayOfWeek": 7,
+    "time": "22:00",
+    "broadcast": "1/3深夜首播 #2变为1/13起 每周三深夜",
+    "web": false,
+    "sourceType": "小说改编动画",
+    "tags": [
+     "童话魔改",
+     "悬疑"
+    ],
+    "pv": "https://www.bilibili.com/video/BV1rJaS6sEhf/",
+    "official": "https://akazukin-anime.com/",
+    "cover": null
+   },
+   {
     "id": 625669,
-    "title": "悠久愚者阿兹利的贤者之道",
+    "title": "悠久愚者 阿兹利的贤者之道",
     "titleJp": "悠久の愚者アズリーの、賢者のすゝめ",
     "startDate": "2027-01-03",
     "dayOfWeek": 7,
-    "time": null,
+    "time": "21:00",
     "broadcast": "1/3周日晚间",
     "web": false,
     "sourceType": "小说改编动画",
@@ -309,7 +329,7 @@
     "titleJp": "はぐれアイドル地獄変",
     "startDate": "2027-01-03",
     "dayOfWeek": 7,
-    "time": null,
+    "time": "24:05",
     "broadcast": "1/3周日深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -328,7 +348,7 @@
     "titleJp": "魔入りました！入間くん if Episode of 魔フィア",
     "startDate": "2027-01-04",
     "dayOfWeek": 1,
-    "time": null,
+    "time": "22:00",
     "broadcast": "1/4周一深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -347,7 +367,7 @@
     "titleJp": "新 美味しんぼ",
     "startDate": "2027-01-04",
     "dayOfWeek": 1,
-    "time": null,
+    "time": "25:00",
     "broadcast": "1/4周一深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -365,7 +385,7 @@
     "titleJp": "雑用付与術師が自分の最強に気付くまで 〜迷惑をかけないようにしてきましたが、追放されたので好きに生きることにしました～",
     "startDate": "2027-01-04",
     "dayOfWeek": 1,
-    "time": null,
+    "time": "21:00",
     "broadcast": "1/4周一晚间",
     "web": false,
     "sourceType": "小说改编动画",
@@ -379,12 +399,31 @@
     "cover": null
    },
    {
+    "id": 642052,
+    "title": "笔、手铐和事实婚",
+    "titleJp": "ペンと手錠と事実婚",
+    "startDate": "2027-01-04",
+    "dayOfWeek": 1,
+    "time": "23:00",
+    "broadcast": "1/9周六深夜",
+    "web": false,
+    "sourceType": "漫画改编动画",
+    "tags": [
+     "恋爱",
+     "悬疑",
+     "推理"
+    ],
+    "pv": "https://www.bilibili.com/video/BV1nuyWz8Ek3/",
+    "official": "https://pentowappa-anime.com/",
+    "cover": null
+   },
+   {
     "id": 643349,
-    "title": "贤者大叔的异世界生活日记",
+    "title": "贤者大叔的 异世界生活日记",
     "titleJp": "アラフォー賢者の異世界生活日記",
     "startDate": "2027-01-04",
     "dayOfWeek": 1,
-    "time": null,
+    "time": "20:30",
     "broadcast": "1/4周一晚间",
     "web": false,
     "sourceType": "小说改编动画",
@@ -403,7 +442,7 @@
     "titleJp": "マリッジトキシン 第2期",
     "startDate": "2027-01-05",
     "dayOfWeek": 2,
-    "time": null,
+    "time": "22:00",
     "broadcast": "1/5周二深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -417,31 +456,12 @@
     "cover": null
    },
    {
-    "id": 708167,
-    "title": "怪物弹珠 梅拉×死神 死神与我的异常之恋",
-    "titleJp": "モンスターストライク メラ×デス 死神と僕の異常な恋",
-    "startDate": "2027-01-05",
-    "dayOfWeek": 2,
-    "time": null,
-    "broadcast": "1/5周二晚间",
-    "web": false,
-    "sourceType": "游戏改编动画",
-    "tags": [
-     "架空",
-     "恋爱",
-     "扭曲"
-    ],
-    "pv": "https://www.bilibili.com/video/BV1tGkkzWE78/",
-    "official": "https://anime.monster-strike.com/meradeath/",
-    "cover": null
-   },
-   {
     "id": 547036,
     "title": "我的可爱对黑岩目高不管用 第2期",
     "titleJp": "黒岩メダカに私の可愛いが通じない Season2",
     "startDate": "2027-01-05",
     "dayOfWeek": 2,
-    "time": null,
+    "time": "23:30",
     "broadcast": "1/5周二深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -456,11 +476,11 @@
    },
    {
     "id": 663533,
-    "title": "用锅子挡子弹的同时",
+    "title": "用锅子挡子弹 的同时",
     "titleJp": "鍋に弾丸を受けながら",
     "startDate": "2027-01-05",
     "dayOfWeek": 2,
-    "time": null,
+    "time": "24:29",
     "broadcast": "1/5周二深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -479,7 +499,7 @@
     "titleJp": "茉莉花官吏伝",
     "startDate": "2027-01-05",
     "dayOfWeek": 2,
-    "time": null,
+    "time": "21:30",
     "broadcast": "1/5周二晚间",
     "web": false,
     "sourceType": "小说改编动画",
@@ -498,7 +518,7 @@
     "titleJp": "死して生きるSSS級ハンター",
     "startDate": "2027-01-06",
     "dayOfWeek": 3,
-    "time": null,
+    "time": "23:45",
     "broadcast": "1/6周三深夜",
     "web": false,
     "sourceType": "小说改编动画",
@@ -512,11 +532,11 @@
    },
    {
     "id": 635060,
-    "title": "异世界转生骚动记",
+    "title": "异世界 转生骚动记",
     "titleJp": "異世界転生騒動記",
     "startDate": "2027-01-06",
     "dayOfWeek": 3,
-    "time": null,
+    "time": "21:30",
     "broadcast": "1/6周三晚间",
     "web": false,
     "sourceType": "小说改编动画",
@@ -534,7 +554,7 @@
     "titleJp": "結界師の一輪華",
     "startDate": "2027-01-06",
     "dayOfWeek": 3,
-    "time": null,
+    "time": "22:30",
     "broadcast": "1/6周三深夜",
     "web": false,
     "sourceType": "小说改编动画",
@@ -548,48 +568,12 @@
     "cover": null
    },
    {
-    "id": 611884,
-    "title": "CHARISMA",
-    "titleJp": "カリスマ",
-    "startDate": "2027-01-07",
-    "dayOfWeek": 4,
-    "time": null,
-    "broadcast": "1/7周四深夜",
-    "web": false,
-    "sourceType": "原创动画",
-    "tags": [
-     "音乐",
-     "群像"
-    ],
-    "pv": "https://www.bilibili.com/video/BV1bmxW6UERC/",
-    "official": "https://anime.charisma-house.com/",
-    "cover": null
-   },
-   {
-    "id": 598013,
-    "title": "一式小姐想要知晓恋爱",
-    "titleJp": "一式さんは恋を知りたい。",
-    "startDate": "2027-01-07",
-    "dayOfWeek": 4,
-    "time": null,
-    "broadcast": "1/7周四晚间",
-    "web": false,
-    "sourceType": "漫画改编动画",
-    "tags": [
-     "恋爱",
-     "警察×侦探"
-    ],
-    "pv": "https://www.bilibili.com/video/BV1ajxC6rEYo/",
-    "official": "https://isshikisan-anime.com/",
-    "cover": null
-   },
-   {
     "id": 617493,
     "title": "你是地雷吗 地原同学",
     "titleJp": "地雷なんですか？地原さん",
     "startDate": "2027-01-07",
     "dayOfWeek": 4,
-    "time": null,
+    "time": "23:26",
     "broadcast": "1/7周四深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -607,7 +591,7 @@
     "titleJp": "異世界マンチキン HP1のままで最強最速ダンジョン攻略",
     "startDate": "2027-01-07",
     "dayOfWeek": 4,
-    "time": null,
+    "time": "23:30",
     "broadcast": "1/7周四深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -626,7 +610,7 @@
     "titleJp": "虎鶫",
     "startDate": "2027-01-07",
     "dayOfWeek": 4,
-    "time": null,
+    "time": "22:30",
     "broadcast": "1/7周四深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -641,11 +625,11 @@
    },
    {
     "id": 619614,
-    "title": "被吊销冒险者执照的大叔 与爱女一起歌颂悠闲人生",
+    "title": "被吊销冒险者执照的 大叔 与爱女一起 歌颂悠闲人生",
     "titleJp": "冒険者ライセンスを剥奪されたおっさんだけど、愛娘ができたのでのんびり人生を謳歌する",
     "startDate": "2027-01-07",
     "dayOfWeek": 4,
-    "time": null,
+    "time": "23:00",
     "broadcast": "1/7周四深夜",
     "web": false,
     "sourceType": "小说改编动画",
@@ -664,7 +648,7 @@
     "titleJp": "ガチャを回して仲間を増やす 最強の美少女軍団を作り上げろ",
     "startDate": "2027-01-07",
     "dayOfWeek": 4,
-    "time": null,
+    "time": "20:25",
     "broadcast": "1/7周四晚间",
     "web": false,
     "sourceType": "小说改编动画",
@@ -683,7 +667,7 @@
     "titleJp": "BanG Dream! It's MyGO!!!!! // Ave Mujica",
     "startDate": "2027-01-08",
     "dayOfWeek": 5,
-    "time": null,
+    "time": "22:30",
     "broadcast": "1/8周五深夜",
     "web": false,
     "sourceType": "原创动画",
@@ -702,7 +686,7 @@
     "titleJp": "ヒストリエ",
     "startDate": "2027-01-08",
     "dayOfWeek": 5,
-    "time": null,
+    "time": "24:23",
     "broadcast": "1/8周五深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -721,7 +705,7 @@
     "titleJp": "気になってる人が男じゃなかった",
     "startDate": "2027-01-08",
     "dayOfWeek": 5,
-    "time": null,
+    "time": "22:00",
     "broadcast": "1/8周五深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -736,11 +720,11 @@
    },
    {
     "id": 609634,
-    "title": "既然要画恋爱漫画",
+    "title": "既然要画 恋爱漫画",
     "titleJp": "描くなるうえは",
     "startDate": "2027-01-08",
     "dayOfWeek": 5,
-    "time": null,
+    "time": "23:30",
     "broadcast": "1/8周五深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -754,11 +738,11 @@
    },
    {
     "id": 633697,
-    "title": "祝福",
+    "title": "祝福 BLESS",
     "titleJp": "ブレス/BLESS",
     "startDate": "2027-01-08",
     "dayOfWeek": 5,
-    "time": null,
+    "time": "22:30",
     "broadcast": "1/8周五深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -777,7 +761,7 @@
     "titleJp": "ワンパンマン 第3期 第2クール",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "22:00",
     "broadcast": "1/9周六深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -796,7 +780,7 @@
     "titleJp": "傷口と包帯",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "25:00",
     "broadcast": "1/9周六深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -815,7 +799,7 @@
     "titleJp": "カードファイト!! ヴァンガード ベールリフト",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "07:00",
     "broadcast": "1/9周六早间",
     "web": false,
     "sourceType": "原创动画",
@@ -833,7 +817,7 @@
     "titleJp": "ひらやすみ",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "22:45",
     "broadcast": "1/9周六深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -852,7 +836,7 @@
     "titleJp": "真•侍伝 YAIBA",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "16:30",
     "broadcast": "1/9周六下午",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -871,7 +855,7 @@
     "titleJp": "あかね噺 第2期",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "23:00",
     "broadcast": "1/9周六深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -890,7 +874,7 @@
     "titleJp": "ザ・ファブル 第2期",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "23:55",
     "broadcast": "1/9周六深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -909,7 +893,7 @@
     "titleJp": "電撃デイジー",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "22:30",
     "broadcast": "1/9周六深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -928,7 +912,7 @@
     "titleJp": "マッシュル-MASHLE- 三魔対争神覚者最終試験編",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "23:00",
     "broadcast": "1/9周六深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -942,31 +926,12 @@
     "cover": null
    },
    {
-    "id": 642052,
-    "title": "笔、手铐和事实婚",
-    "titleJp": "ペンと手錠と事実婚",
-    "startDate": "2027-01-09",
-    "dayOfWeek": 6,
-    "time": null,
-    "broadcast": "1/9周六深夜",
-    "web": false,
-    "sourceType": "漫画改编动画",
-    "tags": [
-     "恋爱",
-     "悬疑",
-     "推理"
-    ],
-    "pv": "https://www.bilibili.com/video/BV1nuyWz8Ek3/",
-    "official": "https://pentowappa-anime.com/",
-    "cover": null
-   },
-   {
     "id": 665415,
     "title": "蝙蝠杀手",
     "titleJp": "MURCIÉLAGO ムルシエラゴ",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "21:30",
     "broadcast": "1/9周六晚间",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -984,7 +949,7 @@
     "titleJp": "ゲーム世界転生〈ダン活〉～ゲーマーは【ダンジョン就活のススメ】を〈はじめから〉プレイする～",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "25:30",
     "broadcast": "1/9周六深夜",
     "web": false,
     "sourceType": "小说改编动画",
@@ -1003,7 +968,7 @@
     "titleJp": "アルカナディア",
     "startDate": "2027-01-09",
     "dayOfWeek": 6,
-    "time": null,
+    "time": "24:30",
     "broadcast": "1/9周六深夜",
     "web": false,
     "sourceType": "原创动画",
@@ -1017,11 +982,11 @@
    },
    {
     "id": 638773,
-    "title": "LoveLive！莲之空女学院 学园偶像俱乐部",
+    "title": "LoveLive！ 莲之空女学院 学园偶像俱乐部",
     "titleJp": "ラブライブ！蓮ノ空女学院スクールアイドルクラブ",
     "startDate": "2027-01-10",
     "dayOfWeek": 7,
-    "time": null,
+    "time": "21:30",
     "broadcast": "1/10周日晚间",
     "web": false,
     "sourceType": "原创动画",
@@ -1040,7 +1005,7 @@
     "titleJp": "俺と悠兄！",
     "startDate": "2027-01-10",
     "dayOfWeek": 7,
-    "time": null,
+    "time": "21:00",
     "broadcast": "1/10周日晚间",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -1053,31 +1018,12 @@
     "cover": null
    },
    {
-    "id": 677162,
-    "title": "我这个真正的圣女遭到放逐 所以这个国家要完蛋了",
-    "titleJp": "真の聖女である私は追放されました。 だからこの国はもう終わりです。",
-    "startDate": "2027-01-10",
-    "dayOfWeek": 7,
-    "time": null,
-    "broadcast": "1/10周日深夜",
-    "web": false,
-    "sourceType": "小说改编动画",
-    "tags": [
-     "退婚",
-     "恋爱",
-     "逆袭"
-    ],
-    "pv": "https://www.bilibili.com/video/BV1grkSz2EjN/",
-    "official": "https://www.shinnoseijo-anime.com/",
-    "cover": null
-   },
-   {
     "id": 529756,
     "title": "拉面赤猫 第2期",
     "titleJp": "ラーメン赤猫 其の二",
     "startDate": "2027-01-10",
     "dayOfWeek": 7,
-    "time": null,
+    "time": "16:30",
     "broadcast": "1/10周日下午",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -1096,7 +1042,7 @@
     "titleJp": "欠けた月のメルセデス",
     "startDate": "2027-01-10",
     "dayOfWeek": 7,
-    "time": null,
+    "time": "15:30",
     "broadcast": "1/10周日下午",
     "web": false,
     "sourceType": "小说改编动画",
@@ -1111,11 +1057,11 @@
    },
    {
     "id": 584910,
-    "title": "继承风之人",
+    "title": "风之继承者",
     "titleJp": "風を継ぐもの",
     "startDate": "2027-01-10",
     "dayOfWeek": 7,
-    "time": null,
+    "time": "23:00",
     "broadcast": "1/10周日深夜",
     "web": false,
     "sourceType": "原创动画",
@@ -1128,30 +1074,12 @@
     "cover": null
    },
    {
-    "id": 705345,
-    "title": "虽然我是不完美恶女 Part.2",
-    "titleJp": "ふつつかな悪女ではございますが ～雛宮蝶鼠とりかえ伝～ 第二幕 はじめての外遊編",
-    "startDate": "2027-01-10",
-    "dayOfWeek": 7,
-    "time": null,
-    "broadcast": "1/10周日深夜",
-    "web": false,
-    "sourceType": "小说改编动画",
-    "tags": [
-     "灵魂互换",
-     "反差架空中华风"
-    ],
-    "pv": "https://www.bilibili.com/video/BV1Dbnt6UE9W/",
-    "official": "https://futsutsuka.net/",
-    "cover": null
-   },
-   {
     "id": 548905,
     "title": "香格里拉边境 第3期",
     "titleJp": "シャングリラ・フロンティア ～クソゲーハンター、神ゲーに挑まんとす～ 3rd Season",
     "startDate": "2027-01-10",
     "dayOfWeek": 7,
-    "time": null,
+    "time": "16:00",
     "broadcast": "1/10周日下午",
     "web": false,
     "sourceType": "小说改编动画",
@@ -1170,7 +1098,7 @@
     "titleJp": "ジャイアントお嬢様",
     "startDate": "2027-01-11",
     "dayOfWeek": 1,
-    "time": null,
+    "time": "24:30",
     "broadcast": "1/11周一深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -1189,7 +1117,7 @@
     "titleJp": "異世界でチート能力を手にした俺は、 現実世界をも無双する～レベルアップは人生を変えた～ 2nd Season",
     "startDate": "2027-01-11",
     "dayOfWeek": 1,
-    "time": null,
+    "time": "23:30",
     "broadcast": "1/11周一深夜",
     "web": false,
     "sourceType": "小说改编动画",
@@ -1203,31 +1131,12 @@
     "cover": null
    },
    {
-    "id": 456077,
-    "title": "世界顶尖暗杀者 转生为异世界贵族 第2期",
-    "titleJp": "世界最高の暗殺者、異世界貴族に転生する 第2期",
-    "startDate": "2027-01-13",
-    "dayOfWeek": 3,
-    "time": null,
-    "broadcast": "1/13周三深夜",
-    "web": false,
-    "sourceType": "小说改编动画",
-    "tags": [
-     "转生",
-     "奇幻",
-     "傲天"
-    ],
-    "pv": "https://www.bilibili.com/video/BV1Cfti62ELc/",
-    "official": "https://ansatsu-kizoku.jp/",
-    "cover": null
-   },
-   {
     "id": 514926,
     "title": "新 狼与香辛料 第2期",
     "titleJp": "狼と香辛料 MERCHANT MEETS THE WISE WOLF 第2期",
     "startDate": "2027-01-13",
     "dayOfWeek": 3,
-    "time": null,
+    "time": "23:00",
     "broadcast": "1/13周三深夜",
     "web": false,
     "sourceType": "小说改编动画",
@@ -1246,7 +1155,7 @@
     "titleJp": "SAKAMOTO DAYS 第2期",
     "startDate": "2027-01-18",
     "dayOfWeek": 1,
-    "time": null,
+    "time": "23:00",
     "broadcast": "1/18周一深夜",
     "web": false,
     "sourceType": "漫画改编动画",
@@ -1307,27 +1216,8 @@
   }
  },
  "season": "202701",
- "generated_at": "2026-12-25T19:20:15.708903Z",
+ "generated_at": "2026-12-29T22:24:46.268539Z",
  "entries": {
-  "411247": {
-   "air": {
-    "interruptions": [
-     {
-      "from": "2026-12-24T15:00:00Z",
-      "kind": "paused",
-      "source": "https://www.tv-tokyo.co.jp/anime/pocketmonster2023/news/index.html#243457"
-     }
-    ]
-   }
-  },
-  "607929": {
-   "air": {
-    "broadcast": {
-     "start": "2027-01-06T16:15:00Z",
-     "source": "https://100nichi-o.com/"
-    }
-   }
-  },
   "255209": {
    "tags": [
     "蒸汽朋克",
@@ -1449,6 +1339,17 @@
      "12": "2026-12-23T12:30:00Z"
     },
     "source": "https://bgm.wiki"
+   }
+  },
+  "411247": {
+   "air": {
+    "interruptions": [
+     {
+      "from": "2026-12-24T15:00:00Z",
+      "kind": "paused",
+      "source": "https://www.tv-tokyo.co.jp/anime/pocketmonster2023/news/index.html#243457"
+     }
+    ]
    }
   },
   "412008": {
@@ -1673,6 +1574,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/1",
+    "time": "24:00",
     "broadcast_text": "1/1周五深夜"
    }
   },
@@ -1742,6 +1644,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "23:00",
     "broadcast_text": "1/9周六深夜"
    }
   },
@@ -1950,6 +1853,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/13",
+    "time": "23:00",
     "broadcast_text": "1/13周三深夜"
    }
   },
@@ -2038,6 +1942,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/7",
+    "time": "23:30",
     "broadcast_text": "1/7周四深夜"
    }
   },
@@ -2107,6 +2012,7 @@
    "sourceType": "原创动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "24:30",
     "broadcast_text": "1/9周六深夜"
    }
   },
@@ -2140,6 +2046,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/10",
+    "time": "16:30",
     "broadcast_text": "1/10周日下午"
    }
   },
@@ -2302,6 +2209,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/3",
+    "time": "22:30",
     "broadcast_text": "1/3周日深夜"
    }
   },
@@ -2343,6 +2251,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/8",
+    "time": "22:00",
     "broadcast_text": "1/8周五深夜"
    }
   },
@@ -2442,6 +2351,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/11",
+    "time": "24:30",
     "broadcast_text": "1/11周一深夜"
    }
   },
@@ -2624,6 +2534,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/10",
+    "time": "21:00",
     "broadcast_text": "1/10周日晚间"
    }
   },
@@ -2637,6 +2548,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/5",
+    "time": "23:30",
     "broadcast_text": "1/5周二深夜"
    }
   },
@@ -2660,6 +2572,7 @@
    "sourceType": "原创动画",
    "yuc": {
     "start_date": "1/8",
+    "time": "22:30",
     "broadcast_text": "1/8周五深夜"
    }
   },
@@ -2686,6 +2599,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/10",
+    "time": "16:00",
     "broadcast_text": "1/10周日下午"
    }
   },
@@ -2839,6 +2753,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/7",
+    "time": "20:25",
     "broadcast_text": "1/7周四晚间"
    }
   },
@@ -3189,6 +3104,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "22:45",
     "broadcast_text": "1/9周六深夜"
    }
   },
@@ -3231,6 +3147,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/10",
+    "time": "15:30",
     "broadcast_text": "1/10周日下午"
    }
   },
@@ -3266,6 +3183,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/6",
+    "time": "22:30",
     "broadcast_text": "1/6周三深夜"
    },
    "air": {
@@ -3436,6 +3354,7 @@
    "sourceType": "原创动画",
    "yuc": {
     "start_date": "1/10",
+    "time": "23:00",
     "broadcast_text": "1/10周日深夜"
    }
   },
@@ -3536,6 +3455,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "16:30",
     "broadcast_text": "1/9周六下午"
    }
   },
@@ -3561,6 +3481,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/5",
+    "time": "21:30",
     "broadcast_text": "1/5周二晚间"
    },
    "air": {
@@ -3810,6 +3731,14 @@
     "source": "https://bgm.wiki"
    }
   },
+  "607929": {
+   "air": {
+    "broadcast": {
+     "start": "2027-01-06T16:15:00Z",
+     "source": "https://100nichi-o.com/"
+    }
+   }
+  },
   "609035": {
    "tags": [
     "转生",
@@ -3820,6 +3749,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "12/30",
+    "time": "23:00",
     "broadcast_text": "12/30周三深夜"
    },
    "air": {
@@ -3863,6 +3793,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/8",
+    "time": "23:30",
     "broadcast_text": "1/8周五深夜"
    }
   },
@@ -4070,6 +4001,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/18",
+    "time": "23:00",
     "broadcast_text": "1/18周一深夜"
    }
   },
@@ -4148,6 +4080,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/7",
+    "time": "23:26",
     "broadcast_text": "1/7周四深夜"
    }
   },
@@ -4182,6 +4115,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "22:00",
     "broadcast_text": "1/9周六深夜"
    }
   },
@@ -4212,6 +4146,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/8",
+    "time": "24:23",
     "broadcast_text": "1/8周五深夜"
    },
    "air": {
@@ -4233,6 +4168,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/7",
+    "time": "23:00",
     "broadcast_text": "1/7周四深夜"
    }
   },
@@ -4306,6 +4242,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/3",
+    "time": "24:05",
     "broadcast_text": "1/3周日深夜"
    }
   },
@@ -4468,6 +4405,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/4",
+    "time": "22:00",
     "broadcast_text": "1/4周一深夜"
    }
   },
@@ -4481,6 +4419,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/3",
+    "time": "21:00",
     "broadcast_text": "1/3周日晚间"
    },
    "air": {
@@ -4534,6 +4473,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/1",
+    "time": "21:30",
     "broadcast_text": "1/1周五晚间"
    }
   },
@@ -4649,6 +4589,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/8",
+    "time": "22:30",
     "broadcast_text": "1/8周五深夜"
    }
   },
@@ -4694,6 +4635,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "25:30",
     "broadcast_text": "1/9周六深夜"
    }
   },
@@ -4757,6 +4699,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/6",
+    "time": "21:30",
     "broadcast_text": "1/6周三晚间"
    },
    "air": {
@@ -4845,6 +4788,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/4",
+    "time": "21:00",
     "broadcast_text": "1/4周一晚间"
    },
    "air": {
@@ -4974,6 +4918,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/11",
+    "time": "23:30",
     "broadcast_text": "1/11周一深夜"
    }
   },
@@ -5039,6 +4984,7 @@
    "sourceType": "原创动画",
    "yuc": {
     "start_date": "1/10",
+    "time": "21:30",
     "broadcast_text": "1/10周日晚间"
    }
   },
@@ -5071,6 +5017,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "23:55",
     "broadcast_text": "1/9周六深夜"
    }
   },
@@ -5137,6 +5084,7 @@
    "sourceType": "原创动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "07:00",
     "broadcast_text": "1/9周六早间"
    }
   },
@@ -5149,7 +5097,8 @@
    "pv": "https://www.bilibili.com/video/BV1nuyWz8Ek3/",
    "sourceType": "漫画改编动画",
    "yuc": {
-    "start_date": "1/9",
+    "start_date": "1/4",
+    "time": "23:00",
     "broadcast_text": "1/9周六深夜"
    }
   },
@@ -5163,6 +5112,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/4",
+    "time": "20:30",
     "broadcast_text": "1/4周一晚间"
    }
   },
@@ -5338,6 +5288,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "22:30",
     "broadcast_text": "1/9周六深夜"
    }
   },
@@ -5392,6 +5343,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "23:00",
     "broadcast_text": "1/9周六深夜"
    }
   },
@@ -5405,6 +5357,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "12/31",
+    "time": "22:30",
     "broadcast_text": "12/31周四深夜"
    },
    "air": {
@@ -5425,6 +5378,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/5",
+    "time": "24:29",
     "broadcast_text": "1/5周二深夜"
    }
   },
@@ -5483,6 +5437,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/5",
+    "time": "22:00",
     "broadcast_text": "1/5周二深夜"
    },
    "air": {
@@ -5514,6 +5469,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "21:30",
     "broadcast_text": "1/9周六晚间"
    }
   },
@@ -5527,6 +5483,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/9",
+    "time": "25:00",
     "broadcast_text": "1/9周六深夜"
    }
   },
@@ -5540,6 +5497,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/7",
+    "time": "22:30",
     "broadcast_text": "1/7周四深夜"
    }
   },
@@ -5599,6 +5557,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/3",
+    "time": "22:00",
     "broadcast_text": "1/3深夜首播 #2变为1/13起 每周三深夜"
    }
   },
@@ -5686,6 +5645,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/6",
+    "time": "23:45",
     "broadcast_text": "1/6周三深夜"
    }
   },
@@ -5737,6 +5697,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/4",
+    "time": "25:00",
     "broadcast_text": "1/4周一深夜"
    },
    "air": {
@@ -5756,6 +5717,7 @@
    "sourceType": "小说改编动画",
    "yuc": {
     "start_date": "1/2",
+    "time": "20:30",
     "broadcast_text": "1/2周六晚间"
    },
    "air": {
@@ -5823,6 +5785,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/3",
+    "time": "24:05",
     "broadcast_text": "1/3周日深夜"
    },
    "air": {
