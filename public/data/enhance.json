@@ -1,5 +1,5 @@
 {
- "bgmwiki_synced_at": "2026-12-30T02:47:52.376205Z",
+ "bgmwiki_synced_at": "2026-12-30T22:24:55.637712Z",
  "regions": {
   "390200": "cn",
   "449346": "cn",
@@ -94,15 +94,14 @@
   "season": "202701",
   "source": "yuc.wiki",
   "sourceUrl": "https://yuc.wiki/202701",
-  "scrapedAt": "2026-12-29T22:24:46.093092Z",
+  "scrapedAt": "2026-12-30T22:24:55.346237Z",
   "pending": [
    "乱世千金 倪亚‧利斯顿",
-   "战斗之魂 [Re] 绝界之空",
    "怪物弹珠 梅拉×死神",
    "新 魔法骑士 Rayearth",
    "世界顶尖暗杀者转生为异世界贵族 第2期",
    "一式小姐 想要知晓恋爱",
-   "超凡出租屋 CHARISMA",
+   "超凡合租屋 CHARISMA",
    "恶魔纹章",
    "新 Keroro军曹",
    "七叶树王国的 七名骑士",
@@ -112,8 +111,11 @@
    "拜托了偶像公主",
    "龙珠超 比鲁斯",
    "来自远方",
+   "小红帽在旅途中 偶遇尸体(#1)",
    "我这个真正的圣女 遭到放逐 所以 这个国家要完蛋了",
-   "虽然我是不完美 恶女 Part.2"
+   "虽然我是不完美 恶女 Part.2",
+   "FUNtasic 光之美少女",
+   "魂环 (#1~7)"
   ],
   "shows": [
    {
@@ -133,25 +135,6 @@
     ],
     "pv": "https://www.bilibili.com/video/BV1DGyfz5EYj/",
     "official": "https://www.disneyplus.com/ja-jp/explore/twisted-wonderland-the-animation-savanaclaw",
-    "cover": null
-   },
-   {
-    "id": 718694,
-    "title": "魂环 (#1~7)",
-    "titleJp": "スピリットサークル",
-    "startDate": "2026-12-27",
-    "dayOfWeek": null,
-    "time": null,
-    "broadcast": "12/27播#1~7 #8变为1/8起 每周五深夜",
-    "web": false,
-    "sourceType": "漫画改编动画",
-    "tags": [
-     "轮回",
-     "转世",
-     "恩怨"
-    ],
-    "pv": "https://www.bilibili.com/video/BV1grCczjE7k/",
-    "official": "https://www.spiritcircle.jp/",
     "cover": null
    },
    {
@@ -284,24 +267,6 @@
     ],
     "pv": "https://www.bilibili.com/video/BV1zry6zkEyo/",
     "official": "https://himehimo.jp/",
-    "cover": null
-   },
-   {
-    "id": 694505,
-    "title": "小红帽在旅途中 偶遇尸体",
-    "titleJp": "赤ずきん、旅の途中で死体と出会う。",
-    "startDate": "2027-01-03",
-    "dayOfWeek": 7,
-    "time": "22:00",
-    "broadcast": "1/3深夜首播 #2变为1/13起 每周三深夜",
-    "web": false,
-    "sourceType": "小说改编动画",
-    "tags": [
-     "童话魔改",
-     "悬疑"
-    ],
-    "pv": "https://www.bilibili.com/video/BV1rJaS6sEhf/",
-    "official": "https://akazukin-anime.com/",
     "cover": null
    },
    {
@@ -531,6 +496,25 @@
     "cover": null
    },
    {
+    "id": 707262,
+    "title": "只狼 永不言败",
+    "titleJp": "SEKIRO: NO DEFEAT",
+    "startDate": "2027-01-06",
+    "dayOfWeek": 3,
+    "time": "21:30",
+    "broadcast": "1/6周三晚间",
+    "web": false,
+    "sourceType": "游戏改编动画",
+    "tags": [
+     "架空",
+     "忍者",
+     "战斗"
+    ],
+    "pv": "https://www.bilibili.com/video/BV1dg756CEMh/",
+    "official": "https://sekiro-anime.jp/",
+    "cover": null
+   },
+   {
     "id": 635060,
     "title": "异世界 转生骚动记",
     "titleJp": "異世界転生騒動記",
@@ -753,6 +737,25 @@
     ],
     "pv": "https://www.bilibili.com/video/BV1yDkfzhEKS/",
     "official": "https://bless-anime.com/",
+    "cover": null
+   },
+   {
+    "id": 718694,
+    "title": "魂环 (#8~)",
+    "titleJp": "スピリットサークル",
+    "startDate": "2027-01-08",
+    "dayOfWeek": 5,
+    "time": "22:30",
+    "broadcast": "12/27播#1~7 #8变为1/8起 每周五深夜",
+    "web": false,
+    "sourceType": "漫画改编动画",
+    "tags": [
+     "轮回",
+     "转世",
+     "恩怨"
+    ],
+    "pv": "https://www.bilibili.com/video/BV1grCczjE7k/",
+    "official": "https://www.spiritcircle.jp/",
     "cover": null
    },
    {
@@ -1131,6 +1134,24 @@
     "cover": null
    },
    {
+    "id": 694505,
+    "title": "小红帽在旅途中 偶遇尸体(#2~)",
+    "titleJp": "赤ずきん、旅の途中で死体と出会う。",
+    "startDate": "2027-01-13",
+    "dayOfWeek": 3,
+    "time": "22:00",
+    "broadcast": "1/3深夜首播 #2变为1/13起 每周三深夜",
+    "web": false,
+    "sourceType": "小说改编动画",
+    "tags": [
+     "童话魔改",
+     "悬疑"
+    ],
+    "pv": "https://www.bilibili.com/video/BV1rJaS6sEhf/",
+    "official": "https://akazukin-anime.com/",
+    "cover": null
+   },
+   {
     "id": 514926,
     "title": "新 狼与香辛料 第2期",
     "titleJp": "狼と香辛料 MERCHANT MEETS THE WISE WOLF 第2期",
@@ -1216,7 +1237,7 @@
   }
  },
  "season": "202701",
- "generated_at": "2026-12-29T22:24:46.268539Z",
+ "generated_at": "2026-12-30T22:24:55.533274Z",
  "entries": {
   "255209": {
    "tags": [
@@ -3757,6 +3778,14 @@
     "broadcast_text": "1/7周四深夜"
    }
   },
+  "611890": {
+   "air": {
+    "epDates": {
+     "1": "2027-01-13T15:26:00Z"
+    },
+    "source": "https://bgm.wiki"
+   }
+  },
   "612608": {
    "tags": [
     "网游",
@@ -4114,6 +4143,15 @@
     "broadcast_text": "1/7周四深夜"
    }
   },
+  "620916": {
+   "air": {
+    "epDates": {
+     "1": "2027-01-09T22:00:00Z",
+     "2": "2027-01-16T22:00:00Z"
+    },
+    "source": "https://bgm.wiki"
+   }
+  },
   "621073": {
    "tags": [
     "穿越",
@@ -4146,6 +4184,14 @@
      "10": "2026-06-04T16:00:00Z",
      "11": "2026-06-11T16:00:00Z",
      "12": "2026-06-18T16:00:00Z"
+    },
+    "source": "https://bgm.wiki"
+   }
+  },
+  "621449": {
+   "air": {
+    "epDates": {
+     "23": "2026-09-16T16:26:00Z"
     },
     "source": "https://bgm.wiki"
    }
@@ -4605,7 +4651,8 @@
      "6": "2026-11-02T13:00:00Z",
      "7": "2026-11-09T13:00:00Z",
      "8": "2026-11-16T13:00:00Z",
-     "9": "2026-11-23T13:00:00Z"
+     "9": "2026-11-23T13:00:00Z",
+     "12": "2026-12-28T13:00:00Z"
     },
     "source": "https://bgm.wiki"
    }
@@ -5341,6 +5388,24 @@
     "broadcast_text": "1/5周二深夜"
    }
   },
+  "664276": {
+   "air": {
+    "epDates": {
+     "1": "2027-01-10T01:00:00Z",
+     "2": "2027-01-17T01:00:00Z"
+    },
+    "source": "https://bgm.wiki"
+   }
+  },
+  "664283": {
+   "air": {
+    "epDates": {
+     "1": "2027-01-10T01:00:00Z",
+     "2": "2027-01-17T01:00:00Z"
+    },
+    "source": "https://bgm.wiki"
+   }
+  },
   "664389": {
    "tags": [
     "异能",
@@ -5527,7 +5592,7 @@
    "pv": "https://www.bilibili.com/video/BV1rJaS6sEhf/",
    "sourceType": "小说改编动画",
    "yuc": {
-    "start_date": "1/3",
+    "start_date": "1/13",
     "time": "22:00",
     "broadcast_text": "1/3深夜首播 #2变为1/13起 每周三深夜"
    },
@@ -5558,10 +5623,28 @@
     "source": "https://bgm.wiki"
    }
   },
+  "695996": {
+   "air": {
+    "epDates": {
+     "1": "2027-01-09T22:00:00Z",
+     "2": "2027-01-16T22:00:00Z"
+    },
+    "source": "https://bgm.wiki"
+   }
+  },
   "697060": {
    "air": {
     "epDates": {
      "1": "2026-09-27T13:30:00Z"
+    },
+    "source": "https://bgm.wiki"
+   }
+  },
+  "697602": {
+   "air": {
+    "epDates": {
+     "1": "2027-01-09T22:00:00Z",
+     "2": "2027-01-16T22:00:00Z"
     },
     "source": "https://bgm.wiki"
    }
@@ -5577,6 +5660,15 @@
      "6": "2026-11-08T15:00:00Z",
      "7": "2026-11-15T15:00:00Z",
      "8": "2026-11-22T15:00:00Z"
+    },
+    "source": "https://bgm.wiki"
+   }
+  },
+  "699064": {
+   "air": {
+    "epDates": {
+     "1": "2027-01-07T17:00:00Z",
+     "2": "2027-01-14T17:00:00Z"
     },
     "source": "https://bgm.wiki"
    }
@@ -5729,6 +5821,20 @@
     "source": "https://bgm.wiki"
    }
   },
+  "707262": {
+   "tags": [
+    "架空",
+    "忍者",
+    "战斗"
+   ],
+   "pv": "https://www.bilibili.com/video/BV1dg756CEMh/",
+   "sourceType": "游戏改编动画",
+   "yuc": {
+    "start_date": "1/6",
+    "time": "21:30",
+    "broadcast_text": "1/6周三晚间"
+   }
+  },
   "708167": {
    "tags": [
     "架空",
@@ -5751,7 +5857,8 @@
    "pv": "https://www.bilibili.com/video/BV1grCczjE7k/",
    "sourceType": "漫画改编动画",
    "yuc": {
-    "start_date": "12/27",
+    "start_date": "1/8",
+    "time": "22:30",
     "broadcast_text": "12/27播#1~7 #8变为1/8起 每周五深夜"
    },
    "air": {
@@ -5815,76 +5922,6 @@
     "epDates": {
      "1": "2027-01-07T12:55:00Z",
      "2": "2027-01-14T12:55:00Z"
-    },
-    "source": "https://bgm.wiki"
-   }
-  },
-  "611890": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-13T15:26:00Z"
-    },
-    "source": "https://bgm.wiki"
-   }
-  },
-  "620916": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-09T22:00:00Z",
-     "2": "2027-01-16T22:00:00Z"
-    },
-    "source": "https://bgm.wiki"
-   }
-  },
-  "621449": {
-   "air": {
-    "epDates": {
-     "23": "2026-09-16T16:26:00Z"
-    },
-    "source": "https://bgm.wiki"
-   }
-  },
-  "664276": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-10T01:00:00Z",
-     "2": "2027-01-17T01:00:00Z"
-    },
-    "source": "https://bgm.wiki"
-   }
-  },
-  "664283": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-10T01:00:00Z",
-     "2": "2027-01-17T01:00:00Z"
-    },
-    "source": "https://bgm.wiki"
-   }
-  },
-  "695996": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-09T22:00:00Z",
-     "2": "2027-01-16T22:00:00Z"
-    },
-    "source": "https://bgm.wiki"
-   }
-  },
-  "697602": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-09T22:00:00Z",
-     "2": "2027-01-16T22:00:00Z"
-    },
-    "source": "https://bgm.wiki"
-   }
-  },
-  "699064": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-07T17:00:00Z",
-     "2": "2027-01-14T17:00:00Z"
     },
     "source": "https://bgm.wiki"
    }

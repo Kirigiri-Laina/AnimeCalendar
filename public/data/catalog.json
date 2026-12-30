@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "generated": "2026-12-30T02:48:45Z",
+  "generated": "2026-12-30T22:25:03Z",
   "report": {
     "season": "202701",
     "bangumiData": 66,
-    "yuc": 57,
+    "yuc": 58,
     "union": 68,
     "yucOnly": [
       470667,
@@ -20,18 +20,16 @@
       677162,
       699329,
       705345,
-      707262,
       708167
     ],
     "conflicts": [],
     "pending": [
       "乱世千金 倪亚‧利斯顿",
-      "战斗之魂 [Re] 绝界之空",
       "怪物弹珠 梅拉×死神",
       "新 魔法骑士 Rayearth",
       "世界顶尖暗杀者转生为异世界贵族 第2期",
       "一式小姐 想要知晓恋爱",
-      "超凡出租屋 CHARISMA",
+      "超凡合租屋 CHARISMA",
       "恶魔纹章",
       "新 Keroro军曹",
       "七叶树王国的 七名骑士",
@@ -41,13 +39,16 @@
       "拜托了偶像公主",
       "龙珠超 比鲁斯",
       "来自远方",
+      "小红帽在旅途中 偶遇尸体(#1)",
       "我这个真正的圣女 遭到放逐 所以 这个国家要完蛋了",
-      "虽然我是不完美 恶女 Part.2"
+      "虽然我是不完美 恶女 Part.2",
+      "FUNtasic 光之美少女",
+      "魂环 (#1~7)"
     ]
   },
   "files": {
-    "live.json": "607b333c8e0a7da47b4f058f3f9b49d3778a295604d5c695ce8083a6491b0930",
-    "enhance.json": "f41f3af3b96bf691542fb744f3ed680c5fc415508d9d4141883d2379c5f97ede",
+    "live.json": "4cd4dfe7202cb4ac73e34c97314eff3b908188110b4119719fcd83ca84ce2f95",
+    "enhance.json": "964af279fab5dee479948aa3e3cd3a0983c110533c3df1cf80ab3eee69358656",
     "seasons.json": "85e4ef2c1314650619d87b62025216901157b3eae83511cf17e1d90f34d3ca65",
     "season-202607.json": "36831393d25e2c6c94b329bcb651d35844ee1b7fbc4db5fc1c4b054103bf4a34",
     "season-202604.json": "78d78252c73e5137da5850098578a1d7928755e504a2584f0aa2b34627ef4bd8",
