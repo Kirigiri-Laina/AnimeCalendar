@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated": "2026-12-29T22:24:47Z",
+  "generated": "2026-12-30T02:48:45Z",
   "report": {
     "season": "202701",
     "bangumiData": 66,
@@ -46,8 +46,8 @@
     ]
   },
   "files": {
-    "live.json": "0df00000dd26d3da5ed86528328c3e1408387e6d58e63cf52c30d5fa154f63c5",
-    "enhance.json": "c361aaf9b0ffa273a1c168ce17b1bc5b4a5f8f985144d0a62001da9a5ac2eac2",
+    "live.json": "607b333c8e0a7da47b4f058f3f9b49d3778a295604d5c695ce8083a6491b0930",
+    "enhance.json": "f41f3af3b96bf691542fb744f3ed680c5fc415508d9d4141883d2379c5f97ede",
     "seasons.json": "85e4ef2c1314650619d87b62025216901157b3eae83511cf17e1d90f34d3ca65",
     "season-202607.json": "36831393d25e2c6c94b329bcb651d35844ee1b7fbc4db5fc1c4b054103bf4a34",
     "season-202604.json": "78d78252c73e5137da5850098578a1d7928755e504a2584f0aa2b34627ef4bd8",
