@@ -138,6 +138,7 @@ export interface Settings {
   rememberFilters: boolean
   publicUpdates: boolean
   checkUpdates: boolean
+  autoDownload: boolean
   skippedVersion: string
   imageLimit: number
   syncStartup: boolean

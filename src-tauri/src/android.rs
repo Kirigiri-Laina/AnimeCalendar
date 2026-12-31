@@ -1,4 +1,4 @@
-//! Android 系统接口。网页只能导出日历或将任务移至后台，凭据由账号事务管理。
+//! Android 系统接口。凭据由账号事务管理，安装包由更新模块校验后交给系统安装器。
 use crate::vault::Vault;
 use serde_json::json;
 use tauri::{

@@ -102,6 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rememberFilters: true,
   publicUpdates: true,
   checkUpdates: true,
+  autoDownload: false,
   skippedVersion: '',
   imageLimit: 256,
   syncStartup: true,

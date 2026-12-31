@@ -2327,11 +2327,21 @@ button.m-title:hover, button.m-title[aria-expanded='true'] { background: var(--h
 .help-section h3 { margin: 0 0 5px; font-size: 14px; }
 .help-section p { margin: 0; color: var(--text-soft); line-height: 1.65; }
 .help-actions { justify-content: flex-end; margin-top: 12px; }
-.update-modal { max-width: 460px; }
-.update-modal .modal-t { padding-right: 32px; }
-.update-modal > p { color: var(--text-soft); line-height: 1.6; }
-.update-notes { display: inline-block; margin: 6px 0 12px; }
-.update-actions { justify-content: flex-end; flex-wrap: wrap; }
+.update-history .changelog { max-height: min(64vh, 550px); }
+.app-version .lbl { width: auto; margin-right: auto; }
+.app-version + .set-sub:empty { display: none; }
+.update-overlay { z-index: 950; }
+.update-modal { max-width: 480px; max-height: 90vh; overflow-y: auto; overflow-wrap: anywhere; }
+.update-modal .modal-t { min-height: 56px; height: auto; padding-block: 12px; }
+.update-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 14px 0; color: var(--text-soft); font-size: 13px; }
+.update-meta a { margin-left: auto; }
+.update-meta a, .update-manual { color: var(--pink-strong); font-size: 13px; }
+.update-summary { padding: 12px 14px; background: var(--fill); border-radius: 10px; max-height: 26vh; overflow: auto; line-height: 1.7; }
+.update-modal > p { margin: 14px 0; color: var(--text-soft); line-height: 1.6; }
+.update-progress { display: flex; align-items: center; gap: 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.update-progress progress { flex: 1; min-width: 0; height: 10px; accent-color: var(--pink); }
+.update-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
+.update-actions .iconbtn { min-height: 36px; max-width: 100%; height: auto; white-space: normal; }
 .update-actions a { text-decoration: none; }
 .queue-list { font-size: 13px; max-height: 154px; overflow: auto; color: var(--text-soft); }
 .queue-list summary { padding: 6px 0; cursor: pointer; }

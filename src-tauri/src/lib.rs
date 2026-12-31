@@ -4,6 +4,7 @@ mod bangumi;
 mod catalog;
 mod covers;
 mod database;
+mod update;
 mod vault;
 use tauri::Manager;
 #[cfg(desktop)]
@@ -25,6 +26,10 @@ fn native_info() -> NativeInfo {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(any(windows, target_os = "macos"))]
+    if !update::desktop::resume() {
+        return;
+    }
     let client = reqwest::Client::builder()
         .user_agent(concat!(
             "Kirigiri-Laina/AnimeCalendar/",
@@ -59,8 +64,10 @@ pub fn run() {
         .setup(|app| {
             let root = app.path().app_local_data_dir()?.join("offline");
             app.manage(database::Storage::new(root));
+            update::cleanup(app.handle());
             Ok(())
         })
+        .manage(update::UpdateLock::default())
         .manage(client)
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
@@ -76,6 +83,9 @@ pub fn run() {
             database::set_local_avatar,
             database::leave_profile,
             native_info,
+            update::cached_update,
+            update::download_update,
+            update::install_update,
             database::disk_usage,
             #[cfg(desktop)]
             database::show_directory,
@@ -92,6 +102,9 @@ pub fn run() {
             // macOS 菜单退出和 Cmd+Q 也走窗口的保存与同步流程。
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::ExitRequested { api, .. } = _event {
+                if update::restarting(_app) {
+                    return;
+                }
                 if let Some(window) = _app.get_webview_window("main") {
                     api.prevent_exit();
                     let _ = window.close();

@@ -182,3 +182,9 @@
   .prefs-modal .prefs-nav { margin-right: 42px; padding: 4px; }
   .notices { max-height: 16dvh; }
 }
+
+@media (max-width: 720px) {
+  .update-overlay { align-items: center; padding: 12px; }
+  .update-overlay .update-modal { border-radius: 16px; max-height: calc(100dvh - 24px); }
+  .update-actions .iconbtn { min-height: 44px; flex: 1 1 auto; }
+}

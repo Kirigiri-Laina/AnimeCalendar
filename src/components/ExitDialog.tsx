@@ -6,7 +6,9 @@ import type { SyncEngine } from '../lib/sync'
 import type { LocalStore } from '../lib/store'
 import { t } from '../lib/i18n'
 
-export default function ExitDialog({ engine, local }: { engine: SyncEngine; local: LocalStore }) {
+export default function ExitDialog({ engine, local, blocked }: { engine: SyncEngine; local: LocalStore; blocked: boolean }) {
+  const installing = useRef(blocked)
+  installing.current = blocked
   const [status, setStatus] = useState<ExitResult | 'saving' | 'error' | null>(null)
   const open = useRef(false)
   const attempt = useRef(0)
@@ -43,7 +45,7 @@ export default function ExitDialog({ engine, local }: { engine: SyncEngine; loca
     const dispose = getCurrentWindow().onCloseRequested((e) => {
       if (!active) return
       e.preventDefault()
-      if (!open.current) void close()
+      if (!open.current && !installing.current) void close()
     })
     return () => { active = false; void dispose.then((stop) => stop()) }
   }, [engine, local])

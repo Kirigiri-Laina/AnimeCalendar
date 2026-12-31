@@ -66,9 +66,12 @@ jobs:
           Copy-Item -LiteralPath "src-tauri/target/$env:TARGET/release/anime-calendar.exe" -Destination 'release/AnimeCalendar.exe'
           Copy-Item -LiteralPath LICENSE,NOTICE.md -Destination release
           Compress-Archive -Path release/* -DestinationPath "AnimeCalendar-$env:PLATFORM.zip"
-      - name: Verify native API routes
+      - name: Verify portable package, updates and native API routes
         if: runner.os == 'Windows'
-        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml --target ${{ matrix.target }}
+        shell: pwsh
+        run: |
+          $env:CALENDAR_VERIFY_PACKAGE = (Resolve-Path "AnimeCalendar-$env:PLATFORM.zip").Path
+          cargo test --release --locked --manifest-path src-tauri/Cargo.toml --target $env:TARGET
       - name: macOS disk image
         if: runner.os == 'macOS'
         shell: bash
@@ -86,6 +89,13 @@ jobs:
           cp LICENSE NOTICE.md release/
           hdiutil create -volname "Anime Calendar" -srcfolder release -format UDZO "AnimeCalendar-$PLATFORM.dmg"
           hdiutil verify "AnimeCalendar-$PLATFORM.dmg"
+      - name: Test macOS update extraction and rollback
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          export CALENDAR_VERIFY_PACKAGE="$PWD/AnimeCalendar-$PLATFORM.dmg"
+          host="$(rustc -vV | sed -n 's/^host: //p')"
+          cargo test --release --locked --manifest-path src-tauri/Cargo.toml --target "$host" --lib update::
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
@@ -127,6 +137,7 @@ jobs:
           grep -F "package: name='io.github.kirigirilaina.animecalendar'" package-info.txt
           grep -F "versionName='$(node -p 'require("./package.json").version')'" package-info.txt
           grep -Fx "native-code: 'arm64-v8a'" package-info.txt
+          grep -F "android.permission.REQUEST_INSTALL_PACKAGES" package-info.txt
           if grep -q 'application-debuggable' package-info.txt; then exit 1; fi
           unzip -tq "$apk"
   draft:

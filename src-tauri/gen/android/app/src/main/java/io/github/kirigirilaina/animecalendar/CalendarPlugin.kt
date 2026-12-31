@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -120,6 +123,65 @@ class CalendarPlugin(private val host: Activity) : Plugin(host) {
     fun backgroundApp(invoke: Invoke) = present(invoke) {
         host.moveTaskToBack(true)
         invoke.resolve()
+    }
+
+    @Command
+    fun installUpdate(invoke: Invoke) = present(invoke) {
+        if (host.packageManager.canRequestPackageInstalls()) {
+            verifyUpdate(invoke)
+        } else {
+            val uri = Uri.fromParts("package", host.packageName, null)
+            val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, uri)
+            startActivityForResult(invoke, settings, "afterInstallPermission")
+        }
+    }
+
+    @ActivityCallback
+    fun afterInstallPermission(invoke: Invoke, result: ActivityResult) {
+        if (host.packageManager.canRequestPackageInstalls()) {
+            verifyUpdate(invoke)
+        } else {
+            invoke.resolveObject("permission")
+        }
+    }
+
+    // Android 8 也支持 GET_SIGNATURES。仅接受同包名、同发布证书且版本号递增的安装包。
+    @Suppress("DEPRECATION")
+    private fun verifyUpdate(invoke: Invoke) {
+        worker.execute {
+            try {
+                val apk = File(host.cacheDir, "updates/AnimeCalendar-Android-arm64.apk")
+                val pm = host.packageManager
+                val flags = PackageManager.GET_SIGNATURES
+                val installed = pm.getPackageInfo(host.packageName, flags)
+                val next = requireNotNull(pm.getPackageArchiveInfo(apk.absolutePath, flags))
+                require(next.packageName == installed.packageName)
+                require(next.versionName == invoke.getArgs().getString("version"))
+                require(next.versionCode > installed.versionCode)
+                val trusted = requireNotNull(installed.signatures)
+                require(trusted.isNotEmpty() && trusted.contentEquals(next.signatures))
+                val uri = FileProvider.getUriForFile(host, host.packageName + ".fileprovider", apk)
+                present(invoke) {
+                    val install = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        putExtra(Intent.EXTRA_RETURN_RESULT, true)
+                    }
+                    startActivityForResult(invoke, install, "afterInstall")
+                }
+            } catch (_: Exception) {
+                invoke.reject("Update package unavailable")
+            }
+        }
+    }
+
+    @ActivityCallback
+    fun afterInstall(invoke: Invoke, result: ActivityResult) {
+        when (result.resultCode) {
+            Activity.RESULT_OK -> invoke.resolveObject("started")
+            Activity.RESULT_CANCELED -> invoke.resolveObject("cancelled")
+            else -> invoke.reject("Update installation failed")
+        }
     }
 
     @Command

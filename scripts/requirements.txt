@@ -1,2 +1,3 @@
-# 仅 scripts/yuc_scrape.py 需要;其余脚本只用标准库
+# 页面解析和发行签名校验
 beautifulsoup4>=4.12,<5
+cryptography>=42

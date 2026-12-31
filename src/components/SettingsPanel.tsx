@@ -1,3 +1,4 @@
+import type { AppUpdate } from '../lib/useAppUpdate'
 import Icon from './Icon'
 import StoragePanel from './StoragePanel'
 import { android, nativeApp } from '../lib/native'
@@ -35,6 +36,7 @@ function Check({ label, checked, change, disabled }: {
 }
 
 interface Props {
+  appUpdate: AppUpdate
   settings: Settings
   friendErrors: Record<string, FriendError['kind']>
   account: BgmAccount | null
@@ -52,12 +54,13 @@ interface Props {
   onResolveAll: (side: 'local' | 'remote') => void
   onChange: (patch: Partial<Settings>) => void
   onExportIcs: (share?: boolean) => Promise<void>
-  onAbout: () => void
+  onAbout: (historyOnly?: boolean) => void
   onHelp: () => void
   onClose: () => void
 }
 
 export default function SettingsPanel({
+  appUpdate,
   settings,
   friendErrors,
   account,
@@ -310,8 +313,25 @@ export default function SettingsPanel({
           </button>
           {android && <button className="iconbtn" disabled={exporting} onClick={() => void exportCalendar(true)}>{t('分享日历')}</button>}
         </div>
-        {nativeApp && <Check label={t('启动时检查新版本')} checked={settings.checkUpdates}
-          change={(checkUpdates) => onChange({ checkUpdates })} />}
+        {nativeApp && <>
+          <h3 className="set-h">{t('版本更新')}</h3>
+          <div className="set-row app-version">
+            <span className="lbl">{t('当前版本 {v}', { v: __APP_VERSION__ })}</span>
+            <button className="iconbtn" disabled={appUpdate.status === 'checking' || appUpdate.locked}
+              onClick={() => void appUpdate.check(true)}>
+              {appUpdate.status === 'checking' ? t('正在检查更新…')
+                : appUpdate.status === 'downloading' ? t('正在下载更新…') : t('检查更新')}
+            </button>
+            <button className="iconbtn" onClick={() => onAbout(true)}>{t('更新记录')}</button>
+          </div>
+          <div role="status" className="set-sub">{appUpdate.status === 'current' ? t('已是最新版本')
+            : appUpdate.status === 'offline' ? t('检查失败，请检查网络连接后重试。') : null}</div>
+          <Check label={t('自动检查新版本')} checked={settings.checkUpdates}
+            change={(checkUpdates) => onChange({ checkUpdates })} />
+          <Check label={t('自动在后台下载更新')} checked={settings.checkUpdates && settings.autoDownload}
+            disabled={!settings.checkUpdates} change={(autoDownload) => onChange({ autoDownload })} />
+          <p className="set-sub">{t('仅在确认后安装。关闭自动检查不影响公开数据更新。')}</p>
+        </>}
         <button className="iconbtn" onClick={onHelp}>{t('应用使用说明')}</button>
 
         </>}
@@ -422,7 +442,7 @@ export default function SettingsPanel({
         </div>
         <div className="set-row">
           <span className="lbl">{t('更多')}</span>
-          <button className="iconbtn" onClick={onAbout}>
+          <button className="iconbtn" onClick={() => onAbout()}>
             {t('关于')}
           </button>
           <button className="iconbtn" onClick={onHelp}>{t('应用使用说明')}</button>
