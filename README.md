@@ -5,8 +5,8 @@
 <h1 align="center">追番日历 Anime&nbsp;Calendar</h1>
 
 <p align="center">
-  <strong>在同一条时间轴上查放送、追新番、记进度</strong><br>
-  免费开源，支持本机记录和 Bangumi 同步。
+  <strong>在同一条时间轴上查放送、记进度</strong><br>
+  免费开源 · 本机追番 · Bangumi 同步
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
   <a href="#下载与使用"><b>下载</b></a> ·
   <a href="docs/usage.md">使用指南</a> ·
   <a href="https://github.com/Kirigiri-Laina/AnimeCalendar/releases">更新日志</a> ·
-  <a href="https://github.com/Kirigiri-Laina/AnimeCalendar/issues">反馈问题</a>
+  <a href="https://github.com/Kirigiri-Laina/AnimeCalendar/issues">反馈</a>
 </p>
 
 ![桌面端按题材和评分筛选当季动画，Android 端在月历上查看当天的放送安排](docs/images/overview.webp)
