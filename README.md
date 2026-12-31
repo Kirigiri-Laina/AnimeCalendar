@@ -1,145 +1,111 @@
-<img src="public/icon.svg" width="86" height="86" align="right" alt="追番日历" />
+<p align="center">
+  <img src="public/icon.svg" width="76" height="76" alt="追番日历的猫咪日历图标">
+</p>
 
-# 追番日历 · Anime Calendar
+<h1 align="center">追番日历 Anime&nbsp;Calendar</h1>
 
-在 Windows、macOS 和 Android 上查放送时间、记录追番进度、查看个人统计。无需登录即可浏览放送日历。个人记录可使用本机账号，或连接 Bangumi 账号同步。日常使用免费，无需部署网站或租用服务器。
+<p align="center">
+  <strong>在同一条时间轴上查放送、追新番、记进度</strong><br>
+  免费开源，支持本机记录和 Bangumi 同步。
+</p>
 
-Kirigiri-Laina 独立维护此项目，代码改编自 [Miint-Sunny 的番组课表](https://github.com/Miint-Sunny/Bangumi_ClassTimeTable)。本应用与原站分别维护，与 Bangumi 官方无关。
+<p align="center">
+  <a href="#下载与使用"><img src="docs/images/platforms.svg" width="284" alt="支持 Windows、macOS 和 Android，点击查看下载选项"></a>
+</p>
+
+<p align="center">
+  <a href="#下载与使用"><b>下载</b></a> ·
+  <a href="docs/usage.md">使用指南</a> ·
+  <a href="https://github.com/Kirigiri-Laina/AnimeCalendar/releases">更新日志</a> ·
+  <a href="https://github.com/Kirigiri-Laina/AnimeCalendar/issues">反馈问题</a>
+</p>
+
+![桌面端按题材和评分筛选当季动画，Android 端在月历上查看当天的放送安排](docs/images/overview.webp)
 
 ## 下载与使用
 
-从 [GitHub Releases](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/latest) 选择安装包。应用与公开数据分开更新，换季时无需重装。
+| 支持平台 | 下载最新版 |
+| --- | --- |
+| Windows 10/11 | [x64 便携 ZIP](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/latest/download/AnimeCalendar-Windows-x64.zip) |
+| macOS 12+ | [Apple 芯片](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/latest/download/AnimeCalendar-macOS-arm64.dmg) · [Intel](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/latest/download/AnimeCalendar-macOS-x64.dmg) |
+| Android 8.0+ | [ARM64 APK](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/latest/download/AnimeCalendar-Android-arm64.apk) |
 
-| 设备 | 下载 | 首次运行 |
-| --- | --- | --- |
-| Windows 10 / 11 x64 | [便携 ZIP](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/latest/download/AnimeCalendar-Windows-x64.zip) | 解压后打开 AnimeCalendar.exe。若缺少 WebView2，请安装 [微软运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。 |
-| Mac，Apple 芯片 | [arm64 DMG](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/latest/download/AnimeCalendar-macOS-arm64.dmg) | 打开 DMG，将应用拖入「应用程序」。 |
-| Mac，Intel 处理器 | [x64 DMG](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/latest/download/AnimeCalendar-macOS-x64.dmg) | 安装步骤相同。可在「关于本机」中查看处理器。 |
-| Android 8.0 及以上，ARM64 | [签名 APK](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/latest/download/AnimeCalendar-Android-arm64.apk) | 下载后打开 APK，按系统提示允许本次安装。请将 Android System WebView 更新到设备支持的最新版本。 |
+**Android 升级请直接覆盖安装。** 卸载会清除本机记录和未同步的改动。
 
-Android 支持 64 位 ARM 设备。安装更新时直接覆盖已有版本，卸载会清除本机记录及未同步的改动。发布证书的 SHA-256 指纹为 `F12AEC0DB39D2BEF9549D9B39988224EE46C433FF413C6CF9F2399AC8F737779`。
+<details>
+<summary>安装步骤、系统提示与文件校验</summary>
 
-Mac 需要 macOS 12 或更新版本及最新可用的 Safari。Windows 包未做商业代码签名，Mac 包使用临时签名，未经 Apple 公证。首次启动如遇提示，可先将文件的 SHA-256 与发行页的 SHA256SUMS.txt 核对。Mac 用户确认来源后可在「系统设置 → 隐私与安全性」查看该应用的打开选项。
+- **Windows** 解压到可写目录，打开 `AnimeCalendar.exe`。需要 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。便携包未使用商业代码签名。
+- **Mac** 在「关于本机」查看芯片或处理器。打开相应的 DMG，将应用拖入「应用程序」。应用使用临时签名，未经 Apple 公证。
+- **Android** 支持 64 位 ARM 设备。打开 APK，按系统提示安装。请保持 Android System WebView 为最新可用版本。
+
+v2.5.0 及更早版本需手动升级一次，此后可在「设置 → 通用 → 版本更新」中更新。请从[正式发布页](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/latest)下载。首次安装前可核对文件校验值，详见[安装、校验与升级](docs/installation.md)。
+
+</details>
 
 ## 第一次使用
 
-1. 无需登录即可打开「放送日历」。左上角的季度菜单可以直接跳到历史季度、当季或下季。默认把凌晨两点前的节目归入前一天，可在「设置 → 日历」修改时区、每周起始日和凌晨时段。
-2. 需要记录个人追番时，在「设置 → 账号」选择 Bangumi 登录或本机账号。本机账号无需密码，记录只在当前设备可用。Bangumi 账号可跨设备同步并使用时间线统计、好友等功能。
-3. 使用 Bangumi 账号时，在浏览器登录 Bangumi，进入[个人访问令牌页面](https://next.bgm.tv/demo/access-token)，把令牌粘贴到「设置 → 账号」。令牌可修改收藏，请勿分享或提交到 GitHub。首次联网同步后可离线编辑，联网后按字段核对和同步。
+1. **查放送**　打开「放送日历」，无需登录就能浏览当季阵容和每天的排期。
+2. **选账号**　在「设置 → 账号」选择本机账号，或用 [Bangumi 个人访问令牌](https://next.bgm.tv/demo/access-token)登录。令牌可以修改收藏，请勿分享。
+3. **开始追番**　点开作品详情，选「在看」。切到「我的追番」就能查看个人周历。同步后，Bangumi 上已标为「在看」的作品会自动加入。
 
-如果之后从本机账号切换到 Bangumi，可在账号设置中主动打开「从本机账号导入追番记录」。应用会核对远端收藏并显示字段差异，只有勾选的字段会写入 Bangumi。本机来源记录保持不变。使用方式和同步边界也可在「设置 → 通用」打开应用使用说明。
+## 放送日历
 
-## 我的追番与放送日历
+**这季有什么新番？** 季视图按星期列出当季阵容。可以选中「小说改」和「漫画改」，再排除「恐怖」，也可以按评分、产地和放送方式[筛选作品](docs/usage.md#筛选作品)。
 
-| 入口 | 收录范围 | 新安装默认视图 |
-| --- | --- | --- |
-| 我的追番 | 季视图按季度归属分为「本季在看」和「其他在看」。日、周、月按放送日期排列，其余在看作品按无更新、已完结、尚未开播和排期未知分组。 | 周 |
-| 放送日历 | 季视图列出当季阵容。日、周、月列出对应时段的放送，包含先行、补播和季初收尾。四种视图均可筛选。 | 季 |
+**这周哪天更新？** 日、周、月视图按具体日期排列，可以跨季、跨年翻阅。一部 1 月新番如果在 12 月 31 日先行放送，查新番阵容看 1 月季表，找先行场次看 12 月的日历。
 
-切换页面时保留选中的日期。**日、周、月**按具体放送日排列，点击周表或月历中的日期进入当天。临时停播、延期、同日连播以这里的记录为准。月历中 `≈` 表示推算，`?` 提示来源有差异。上游可能预填将来的日期，实际安排以放送方公告为准。
+![放送日历的跨年周视图，12 月 28 日至 1 月 3 日共有 30 部动画放送](docs/images/broadcast-week.webp)
 
-**季**按星期归类常规放送，每部只出现一次。单部电影、单集特别篇、整季同日上线等一次性放送按日本公开日排在下方，可从表头直接跳转。只知道季度的作品可以先进入季表，公布日期后才进入日历。跨年先行、季初只剩一两话收尾等情况可能只在日历中出现。点开详情可核对先行日期和新番季度。具体判定见[季度阵容规则](docs/data.md#季度阵容)。
+放送数据会定期自动更新，换季无需重装。离线时仍可查看已下载的排期。临时调整以放送方公告为准。
 
-放送日历可按**连载状态、作品类型、放送方式、产地、来源、题材**筛选。点击同一选项，依次切换为红色「✓ 选中」、青绿色「− 排除」、未选。每组可以同时选中和排除不同选项。同组满足任一选中项即可，命中排除项则隐藏。不同组须同时满足。例如选中「小说改」和「漫画改」，再排除题材「恐怖」，就能看到这两类改编中没有恐怖标签的作品。轻小说和小说共用「小说改」。
+## 我的追番
 
-每组的「全部」表示该组不限，包含资料不足的作品。点「全部」或取消最后一个条件可重置该组。逐个选满只会匹配所选分类，仍会漏掉未分类的场次。**想隐藏长期放送并保留跨季先行场**，先点连载状态的「全部」，再点两次「长期放送」。日、周、月逐场判断，同一部动画的先行场与常规场可能分别显示。
+上图这一周共有 30 部动画放送。切到「我的追番」，**在追的 15 部里，这周有 3 部放送**。其余作品按「本周无更新」「尚未开播」等分组保留，跨季续播也无需重新添加。
 
-**评分**可在「≥」和「≤」旁输入 0 到 10 的分数，也可从 9.0 到 5.0 每隔 0.5 分的九个预设值中选择。上下限均包含在内。下限不能高于上限，两者可以相等。筛选沿用按评分人数加权的分数，可能与卡片显示的原始均分不同。点「不限」恢复 0–10，暂无评分的作品也会显示。
+![同一周的个人日历，上方排列 3 部有放送的作品，下方保留本周无更新和未开播的作品](docs/images/watching-week.webp)
 
-「清除筛选」同时重置收藏状态、评分和六组条件。「我的追番」显示全部在看作品，不受放送日历筛选影响。切换页面时清空搜索词。
+看完一集，点「+」记下进度。补旧番时也能查到上次看到哪一话。习惯用系统日历的话，可以把「想看」和「在看」的排期[导出为日历文件](docs/usage.md#导出日历)。
 
-选择当季定位到今天，其他季度定位到 1、4、7、10 月的 1 日。跨年周仍显示完整七天。连续翻页时，季度跟随选中日期变化。桌面端用左右方向键翻页，Home 回到当前时段，D、W、M、S 分别切换日、周、月、季。
+<details>
+<summary>查看收藏状态、进度和评分操作</summary>
 
-**设置 → 通用 → 启动与视图**可分别指定这两个页面的默认视图、选择启动页面，并决定是否记住放送日历的筛选条件。「上次浏览」记住上次使用的页面，重启后仍从今天定位。未激活账号时优先展示放送日历。
+![作品详情中可以切换五种收藏状态，记录观看进度并评分](docs/images/progress.webp)
 
-手机底部可切换「我的追番」「放送日历」与「统计」。在窄屏上，周视图按天列出整周排期，点击顶部星期跳到对应日期。月视图点选日期后在下方查看当天放送。季视图也支持按星期跳转。系统返回键逐层关闭弹窗，返回日历首页后再次按下会将应用移至后台。
+</details>
 
-在「设置 → 通用」可以导出「想看」和「在看」的放送日历（.ics）。Android 支持通过系统选择保存位置或分享给其他应用。导出的文件是当时的排期快照，可能包含个人收藏信息。
+## 在手机上追番
 
-**我的追番补充分组**可选「默认折叠」或「默认展开」，四种视图共用，初始为折叠。手动开合只影响当前时段。搜索时自动展开匹配的分组，清空搜索、切换视图或翻到其他时段后恢复所选默认状态。偏好保存在本机。
+左边的放送月历可以点选日期查看当天排期。右边的个人周历按天排列，点顶部的星期即可跳到对应日期。
 
-点开番剧可按 Bangumi 的顺序选择 **想看、看过、在看、搁置、抛弃**。放送日历还可筛选「未收藏」，收藏条件允许多选。数量随时段、搜索和其他筛选变化，按条目编号去重。选「搁置」会保留进度、评分、标签和吐槽，继续计入收藏统计。它不会出现在「我的追番」、待追提醒或新导出的日历里。切回「在看」可从原进度继续。再次点击当前状态只在本机隐藏该条目。
+<p align="center">
+  <img src="docs/images/android.webp" width="560" alt="Android 版界面对照，左边是放送日历的月视图，右边是我的追番的周视图">
+</p>
 
-个人收藏的季度统计优先使用 Bangumi 提供的首播日期。同一作品跨季放送或另有电视档，不会重复计入统计。若日期缺失，按本机公开数据中的首播日或日本放送时刻归季，不向 Bangumi 写入日期。无法确定日期的作品仍计入收藏总数。
+## 用 Bangumi 同步，或只在本机记录
 
-## 升级
+- **Bangumi 账号**　电脑和手机登录同一账号，可以双向同步收藏状态、观看进度、评分和评价。离线时照常记录，联网后再同步。
+- **本机账号**　无需注册或密码，记录只保存在当前设备。以后登录 Bangumi，可先预览差异，再[选择要导入的内容](docs/sync.md#从本机账号导入)，本机账号里的记录仍会保留。
 
-**从 2.4.0 升级**时，关闭旧版再替换程序，Android 请直接覆盖安装。已记住的筛选会自动迁移。原评分下限保留，上限默认为 10。原来勾选「本季新番」和「跨季续播」的用户仍只看这两类。若希望同时保留未分类的先行场，请改为只排除「长期放送」。产地不再单列「未知」，原来选了「未知」的组合会改为排除其余地区。
+> **取消追番仅在当前设备隐藏作品。** 若要移除 Bangumi 收藏，请在 Bangumi 网站操作。只是想暂时停追，可以改为「搁置」，保留进度。
 
-**从 2.3.0 升级**时，关闭旧版后安装或运行新版。原 Bangumi 账号和队列保持不变；本机账号作为独立账号创建，不会自动接收既有账号记录。若需导入，请先登录目标 Bangumi 账号，再手动预览并选择字段。
+两种账号都能查看**个人统计**，按首播年份回顾收藏和评分。登录 Bangumi 后，还能查看题材偏好、时间胶囊和好友评分对比。
 
-**从 2.2.0 升级**时，先关闭旧版「番组课表」，再解压并运行 AnimeCalendar.exe 或安装 Anime Calendar.app。桌面端沿用原应用标识、系统凭据和数据目录，收藏、进度、待上传的改动及偏好会自动读入。旧快捷方式仍指向原文件，需改为新版。首次在 Android 上使用时，请登录同一 Bangumi 账号，先在旧设备上同步尚未上传的修改。
+<details>
+<summary>查看历年追番数量、题材偏好和年度统计</summary>
 
-**从 2.1.x 升级**时，先关闭旧程序，再运行新版。无需删除数据库或重新导入个人资料。旧版的单选筛选会迁移，新增的作品类型和放送方式默认不限。新版内置的补录包可以配合旧版公开清单使用。
+![按作品首播年份统计的收藏数量、常看题材和各年评分最高的作品](docs/images/statistics.webp)
 
-**从 2.0.x 升级**时，关闭旧应用后替换程序即可。旧默认视图会迁移到放送日历。个人收藏、进度、待上传修改和本机偏好仍保留在原数据目录。若从 2.0.0 升级且本机尚无搁置记录，请登录后点「立即同步」。
+</details>
 
-**从 1.0 升级**时，先让旧版完成写回，再关闭它并运行新版。第一版没有持久化个人记录，第二版首次登录会从 Bangumi 建立本机副本，无法恢复旧版关闭前未上传的改动。Windows 的便携版免安装，数据目录位于当前操作系统用户的个人目录内，复制 EXE 不会复制账号数据。
+## 更多帮助
 
-## 公开数据和个人数据
+[使用指南](docs/usage.md) · [安装与升级](docs/installation.md) · [账号与同步](docs/sync.md) · [隐私与存储](docs/privacy.md)
 
-| 内容 | 更新和存放方式 |
-| --- | --- |
-| 公开数据 | 安装包自带完整快照。启动、恢复联网、运行期间每 6 小时检查 GitHub，按 SHA-256 下载变化的文件。全部校验通过后一次切换。离线或更新失败时继续使用上次成功的版本。 |
-| 封面与资料 | 默认缓存已浏览的封面，上限 256 MB，可在「设置 → 存储」调整、关闭或清空。未缓存的图片、外部链接、实时放送表和补充资料需要联网。 |
-| Bangumi 个人记录 | 收藏、进度、评价、已获取的时间线、统计资料、好友、待上传队列和冲突按 Bangumi 数值账号 ID 分开保存。仅通过 Bangumi 接口读写该账号的个人收藏。 |
-| 本机账号 | 个人记录按本机账号单独保存在应用 SQLite 数据库中。没有密码，可选择记住登录。数据只随当前设备，不提供跨设备同步。登录 Bangumi 后可主动按字段导入，本机账号中的记录仍会保留。 |
-| 访问令牌 | 默认只在内存中使用。勾选「记住登录」后，Windows 使用凭据管理器，Mac 使用钥匙串，Android 由系统密钥库保护加密密钥，令牌密文保存在应用私有目录。令牌不写入 SQLite。未勾选或凭据不可用时，重启后仍可读写已激活账号的本机记录，需重新登录才能同步。 |
-| 设备偏好 | 语言、主题、时区、默认视图、筛选、放送校正、同步选项和窗口布局保存在本机。两台设备的偏好各自独立。 |
+[放送数据与季度规则](docs/data.md) · [从源码运行](docs/development.md) · [更新与发行签名](docs/updates.md)
 
-桌面端的「设置 → 存储 → 打开数据目录」可查看公开数据库 `public.db`、个人数据库 `bangumi.db` 和封面缓存 `covers.db`。个人数据库未单独加密，使用共享设备时请保护系统用户账号。退出登录会移除凭据并隐藏该账号的记录。要移除记录，请在该账号仍激活时选择「删除本机账号数据」。此操作不影响 Bangumi，也不删除另行导出的日历。Android 数据保存在应用私有目录，已禁用系统自动备份。请勿公开数据目录。
+## 致谢与许可
 
-## 同步规则
+追番日历基于 [Miint-Sunny 的番组课表](https://github.com/Miint-Sunny/Bangumi_ClassTimeTable) 开发，由 Kirigiri-Laina 独立维护，与原站及 Bangumi 官方无隶属关系。感谢原作者和各数据源的贡献者。
 
-- 编辑立即进入本机保存队列。默认等待连续修改停止 1.5 秒再上传。启动、恢复联网、返回窗口且距上次同步尝试至少 5 分钟、前台每 15 分钟也会核对收藏，可在「设置 → 同步」调整。Bangumi 上的操作会在下次拉取后显示。常规同步增量读取「看过」，每天重新完整读取一次。
-- 只改一边的字段直接采用。两边修改不同字段时分别合并。若两边把同一字段改成了不同值，界面会列出上次一致值、本机值和 Bangumi 值。可逐项选择、批量选择或稍后处理。其他无冲突字段可以继续同步。
-- Bangumi 账号写入前核对个人收藏和条目 ID，新增收藏还要确认 Bangumi 条目类型为动画。更新进度只增减正片标记，大幅跳转会先要求确认。取消追番只在本机隐藏，Bangumi 端的收藏仍存在。若 Bangumi 已删除收藏而本机也有修改，选择保留本机会重新建立收藏。本机账号不创建 Bangumi 队列，不会发出同步请求。
-- 桌面端默认在有未完成的更改或正在同步时尝试退出前同步。也可选择「每次退出时完整同步」或「仅保存到本机」。超时或上传失败时可以重试、取消或离线退出。若本机写入失败，请先排除磁盘空间或写入权限问题。
-
-Android 切到后台会尝试保存，并在开启自动上传时尝试发送排队的改动。系统可能随时结束进程，未上传的记录保留在本机。开启返回前台同步后，如有待上传改动，回到前台即尝试同步，其他情况遵循 5 分钟间隔。多设备通过 Bangumi 交换收藏，设备偏好各自独立。切换设备前可点「立即同步」并检查队列。
-
-## 应用更新
-
-**从 v2.5.0 或更早版本升级时，请先手动安装一次新版。** 在电脑上关闭旧版并替换程序，Android 直接覆盖安装。保留本机数据目录，账号、进度、偏好和待同步记录可以沿用。
-
-从 v2.6.0 起，在「设置 → 通用 → 版本更新」可以检查新版本、查看更新记录、开关自动检查和后台下载。默认在启动、重新联网和前台运行期间每 6 小时检查 GitHub 的最新正式版。后台下载默认关闭，开启后也需要确认安装。
-
-- **立即更新**会下载对应设备的安装包并校验签名和文件。下载完成后点「立即安装」可使用已校验的缓存。下载中点「稍后」会继续下载，安装需要再次确认。
-- **稍后**会在下一次检查时再次提醒。**跳过此版本**只关闭该版本的自动提醒，手动检查仍能找到它。
-- 安装前会保存本机记录。需要同步时沿用退出同步选项，遇到同步未完成可重试或保留改动继续安装。本机写入失败会阻止安装。
-- Windows、Mac 安装后自动重启应用，需对程序所在目录有写入权限。Android 首次更新可能需要允许追番日历安装应用，每次安装均需系统确认。失败时可重试或从发行页手动下载。
-
-应用和公开数据分别更新。关闭新版本检查不会停用公开数据更新。季度归属、资料来源和统计限制见[数据说明](docs/data.md)。
-
-## 从源码运行
-
-准备 Node.js 24、稳定版 Rust 和 [Tauri 平台依赖](https://v2.tauri.app/start/prerequisites/)。Windows 需要 MSVC C++ 构建工具和 WebView2，Mac 需要 Xcode 命令行工具。
-
-```sh
-npm ci
-npm run desktop
-```
-
-Windows 便携版用 `npm run tauri -- build --ci --no-bundle`，可执行文件在 `src-tauri/target/release/`。Mac 用 `npm run tauri -- build --ci --bundles app`。构建与校验流程见 [desktop.yml](.github/workflows/desktop.yml)。
-
-Android 另需 JDK 17、Android SDK 36 和 37.0、Build Tools 36.0.0 和 37.0.0、NDK 28.2.13676358。配置 `JAVA_HOME`、`ANDROID_HOME` 与 `NDK_HOME`。项目已包含 Android 工程，直接运行以下命令即可构建 ARM64 包。
-
-```sh
-rustup target add aarch64-linux-android
-npm run tauri -- android build --apk --ci --split-per-abi --target aarch64
-```
-
-生成的 APK 位于 `src-tauri/gen/android/app/build/outputs/apk/`。自行构建需使用自己的密钥签名，调试包使用独立的 `.debug` 包名。推送版本标签后，GitHub Actions 校验 Android 构建并将三个桌面包放入发行草稿。维护者在本机签署 Android 包和更新清单，核对四个安装包、latest.json 与 SHA256SUMS.txt 后发布。详见[更新与签名流程](docs/updates.md)。
-
-验证公开数据与代码需要 Python 3.12。以下命令从仓库根目录执行。
-
-```sh
-python -m pip install -r scripts/requirements.txt
-python -m unittest discover -s scripts -p "test_*.py"
-python scripts/catalog.py --check
-npm test
-npm run build
-cargo test --locked --manifest-path src-tauri/Cargo.toml
-```
-
-代码使用 [MIT](LICENSE) 许可证。数据的来源、修改及许可条件见 [NOTICE.md](NOTICE.md)。
+代码采用 [MIT 许可证](LICENSE)。公开数据的来源、署名和使用条件见 [NOTICE.md](NOTICE.md)。

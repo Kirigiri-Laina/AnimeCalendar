@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 284 24" width="284" height="24" role="img" aria-labelledby="platforms">
+  <title id="platforms">Windows · macOS · Android</title>
+  <g fill="#fce8ed" stroke="#edc4ce">
+    <rect x=".5" y=".5" width="96" height="23" rx="11.5"/>
+    <rect x="103.5" y=".5" width="83" height="23" rx="11.5"/>
+    <rect x="193.5" y=".5" width="90" height="23" rx="11.5"/>
+  </g>
+  <g fill="none" stroke="#ac3451" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4">
+    <rect x="12" y="6.7" width="13" height="8.9" rx="1.5"/>
+    <path d="M18.5 16v2m-3 0h6"/>
+    <rect x="115" y="6.3" width="12" height="9" rx="1.4"/>
+    <path d="M113.5 17.5h15"/>
+    <rect x="206" y="5.1" width="8.2" height="13.8" rx="1.8"/>
+    <path d="M209.3 16.5h1.6"/>
+  </g>
+  <g fill="#88273e" font-family="system-ui,Segoe UI,Arial,sans-serif" font-weight="600" font-size="12">
+    <text x="31" y="16.3">Windows</text>
+    <text x="134" y="16.3">macOS</text>
+    <text x="220" y="16.3">Android</text>
+  </g>
+</svg>
