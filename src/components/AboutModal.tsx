@@ -12,6 +12,14 @@ interface LogEntry {
 }
 
 const CHANGELOG: LogEntry[] = [{
+  d: '2.5.0',
+  x: {
+    'zh-Hans': '放送日历的六组筛选支持点击选中、排除和取消。只排除长期放送就能保留跨季先行场。评分上下限支持手填和下拉选择。来源简写为原创、漫画改、小说改等。',
+    'zh-Hant': '放送日曆的六組篩選可點選、排除或取消。只排除長期放送就能保留跨季先行場。評分上下限可輸入或從清單選取。來源簡寫為原創、漫畫改、小說改等。',
+    ja: '放送カレンダーの6グループで選択・除外・解除が可能になりました。長期放送だけを除外すると先行配信も表示されます。評価の上下限は数値入力と一覧からの選択に対応し、原作の表記も短くしました。',
+    en: 'Calendar filters now cycle through Include, Exclude and Clear. Exclude long-running shows to keep early premieres visible. Type rating limits or choose presets. Source labels are shorter.',
+  },
+}, {
   d: '2.4.0',
   x: {
     'zh-Hans': '新增无需 Bangumi 账号的本机账号，数据随设备保存，可选记住登录并自设头像。登录 Bangumi 后可预览并逐字段导入本机追番记录。增加版本更新提醒与应用使用说明。',

@@ -1,3 +1,5 @@
+import { sourceLabel } from './selection'
+
 /**
  * 轻量四语言层(简中 / 繁中 / 日本語 / EN),零依赖。
  *
@@ -225,7 +227,7 @@ const DICT: Record<string, [string, string, string] | [string, string, string, s
   "季": ["季","季","Season"],
   "跨季续播": ["跨季續播","継続・再開","Continuing"],
   "此前开播，本季继续放送或恢复放送": ["此前開播，本季繼續放送或恢復放送","前期以前に始まり、今期も放送または再開","Started earlier and still airing or resuming this season"],
-  '有明确长期依据，或持续放送满一年且未定完结，或持续放送超过两年': ['有明確長期播出依據，或持續播出滿一年且未定完結，或持續播出超過兩年', '長期放送の明示あり、終了未定で1年以上継続、または2年を超えて継続', 'Confirmed long-running, airing for at least one year with no known end, or airing for over two years'],
+  '有明确长期依据，或持续放送满一年且未定完结，或持续放送超过两年': ['有明確長期放送依據，或持續播出滿一年且未定完結，或持續播出超過兩年', '長期放送の明示あり、終了未定で1年以上継続、または2年を超えて継続', 'Confirmed long-running, airing for at least one year with no known end, or airing for over two years'],
   "启动页面": ["啟動頁面","起動時の画面","Start page"],
   "上次浏览": ["上次瀏覽","前回の画面","Last used"],
   "我的追番默认视图": ["我的追番預設檢視","視聴中の初期表示","Watching opens in"],
@@ -416,7 +418,24 @@ const DICT: Record<string, [string, string, string] | [string, string, string, s
   连载状态: ['連載狀態', '放送状況', 'Run'],
   作品类型: ['作品類型', '作品種別', 'Format'],
   放送方式: ['播出方式', '配信形態', 'Release'],
-  '同组可多选，全部含未分类作品': ['同組可複選，全部含未分類作品', '複数選択可。「すべて」には未分類も含みます', 'Select one or more. All includes unclassified titles.'],
+  '点击切换　✓ 选中 → − 排除 → 取消': ['點選切換　✓ 選取 → − 排除 → 取消', '切り替え　✓ 選択 → − 除外 → 解除', 'Cycle through ✓ Include → − Exclude → Clear'],
+  '同组选中任一即可，排除优先': ['同組符合任一項即可，排除優先', '同じグループはどれかに一致。除外を優先', 'Match any in a group. Exclusions take priority.'],
+  '已选中': ['已選取', '選択中', 'Included'],
+  '已排除': ['已排除', '除外中', 'Excluded'],
+  '放送日历筛选': ['放送日曆篩選', '放送カレンダーの絞り込み', 'Calendar filters'],
+  评分区间: ['評分區間', '評価の範囲', 'Rating range'],
+  '使用说明评分区间': [
+    '点「≥」或「≤」旁的输入框，手填 0 到 10 的分数，或从列表选择。上下限都包含在内，下限不能高于上限。筛选按评分人数加权，可能与卡片上的原始均分不同。点「不限」恢复 0–10，包含暂无评分的作品。',
+    '點「≥」或「≤」旁的輸入框，輸入 0 到 10 的分數，或從清單選取。上下限均包含在內，下限不能高於上限。篩選依評分人數加權，可能與卡片上的原始均分不同。點「不限」恢復 0–10，包含暫無評分的作品。',
+    '「≥」「≤」の横の欄に0～10の数値を入力するか、一覧から選びます。両端の値を含み、下限は上限以下に設定します。評価人数で重み付けするため、カードに表示される平均点とは異なる場合があります。「指定なし」で0～10に戻り、評価のない作品も表示されます。',
+    'Enter a score from 0 to 10 or choose a preset for each limit. Both limits are inclusive. The minimum cannot exceed the maximum. Scores are weighted by vote count and may differ from the averages on the cards. Any restores 0–10 and includes unrated titles.',
+  ],
+  '使用说明筛选': [
+    '连续点击同一项，依次选中、排除、取消。同组满足任一选中项即可，命中排除项就隐藏。不同组的条件要同时满足。点「全部」或取消最后一项可清空该组，手动选满只显示已分类作品。想保留跨季先行场，可以只排除「长期放送」。',
+    '連續點選同一項，依序選取、排除、取消。同組符合任一選取項即可，符合排除項就隱藏。不同組的條件須同時滿足。點「全部」或取消最後一項可清空該組，手動選滿只顯示已分類作品。想保留跨季先行場，可以只排除「長期放送」。',
+    '同じ項目を押すたびに選択、除外、解除の順で切り替わります。同じグループの選択項目はいずれかに一致すれば表示し、除外を優先します。別のグループの条件はすべて適用します。「すべて」か最後の項目の解除でグループをリセットします。全項目を個別に選ぶと未分類は表示されません。先行配信を残すには長期放送だけを除外してください。',
+    'Press an option to include it, press again to exclude it, and once more to clear it. If you include any options in a group, a show must match at least one of them. All groups apply together. Exclusions take priority. All resets a group, as does clearing its last option. Selecting every option individually hides unclassified shows. To keep early premieres, exclude only long-running shows.',
+  ],
   '按星期排列': ['按星期排列', '曜日別', 'By weekday'],
   '回到周表': ['回到週表', '曜日別に戻る', 'Back to weekdays'],
   剧场版: ['劇場版', '劇場版', 'Movie'],
@@ -439,12 +458,14 @@ const DICT: Record<string, [string, string, string] | [string, string, string, s
   日本: ['日本', '日本', 'Japan'],
   中国: ['中國', '中国', 'China'],
   其他地区: ['其他地區', 'その他の地域', 'Other regions'],
-  未知: ['未知', '不明', 'Unknown'],
   已确认产地为日本: ['已確認產地為日本', '制作国が日本と確認できた作品', 'Confirmed as Japanese'],
   已确认产地为中国: ['已確認產地為中國', '制作国が中国と確認できた作品', 'Confirmed as Chinese'],
   '欧美、韩国等其他地区': ['歐美、韓國等其他地區', '欧米/韓国などの海外作品', 'Western / Korean and other overseas works'],
-  '产地尚未确认，数据每日更新': ['產地尚未確認，資料每日更新', '制作国は未確認。データは毎日更新されます', 'Region not confirmed yet; data updates daily'],
   不限: ['不限', '指定なし', 'Any'],
+  评分下限: ['評分下限', '評価の下限', 'Minimum rating'],
+  评分上限: ['評分上限', '評価の上限', 'Maximum rating'],
+  '请输入 0 到 10 之间的分数': ['請輸入 0 到 10 之間的分數', '0～10の数値を入力してください', 'Enter a score from 0 to 10'],
+  下限不能高于上限: ['下限不能高於上限', '下限は上限以下にしてください', 'Minimum cannot exceed maximum'],
   按评分人数加权计算: ['依評分人數加權計算', '評価人数で重み付け', 'Weighted by number of votes'],
   清除筛选: ['清除篩選', '絞り込みをクリア', 'Clear filters'],
   搜索标题或标签: ['搜尋標題或標籤', 'タイトルまたはタグを検索', 'Search title or tag'],
@@ -908,6 +929,40 @@ export function monthTitle(y: number, mo: number): string {
 export function seasonLabel(y: number, mo: number): string {
   if (cur === 'en') return `${MONTH_EN[mo]} ${y}`
   return `${y}年${mo}月`
+}
+
+// 来源筛选使用简短名称，详情页保留数据源原文。
+const sourceNames: Record<string, [string, string, string]> = {
+  原创: ['原創', 'オリジナル', 'Original'],
+  小说改: ['小說改', '小説原作', 'Novel'],
+  漫画改: ['漫畫改', '漫画原作', 'Manga'],
+  游戏改: ['遊戲改', 'ゲーム原作', 'Game'],
+  绘本改: ['繪本改', '絵本原作', 'Picture book'],
+  韩漫改: ['韓漫改', '韓国漫画原作', 'Manhwa'],
+  舞台剧改: ['舞台劇改', '舞台原作', 'Stage play'],
+  怪谈改: ['怪談改', '怪談原作', 'Ghost story'],
+  儿童文学改: ['兒童文學改', '児童文学原作', 'Children’s book'],
+  游戏衍生: ['遊戲衍生', 'ゲーム派生', 'Game spin-off'],
+  音乐企划衍生: ['音樂企劃衍生', '音楽企画派生', 'Music spin-off'],
+  吉祥物形象衍生: ['吉祥物形象衍生', 'マスコット派生', 'Mascot spin-off'],
+  特摄衍生: ['特攝衍生', '特撮派生', 'Tokusatsu spin-off'],
+  偶像衍生: ['偶像衍生', 'アイドル派生', 'Idol spin-off'],
+  商品形象衍生: ['商品形象衍生', '商品派生', 'Product spin-off'],
+  怪兽形象衍生: ['怪獸形象衍生', '怪獣派生', 'Monster spin-off'],
+  卡通形象衍生: ['卡通形象衍生', 'キャラクター派生', 'Character spin-off'],
+  漫画衍生: ['漫畫衍生', '漫画派生', 'Manga spin-off'],
+  贴纸衍生: ['貼紙衍生', 'スタンプ派生', 'Sticker spin-off'],
+  童话衍生: ['童話衍生', '童話派生', 'Fairy tale spin-off'],
+  舞台剧衍生: ['舞台劇衍生', '舞台派生', 'Play spin-off'],
+  民间传说衍生: ['民間傳說衍生', '民話派生', 'Folklore spin-off'],
+  插画系列衍生: ['插畫系列衍生', 'イラスト派生', 'Art spin-off'],
+}
+
+export function sourceName(key: string) {
+  const label = sourceLabel(key)
+  if (cur === 'zh-Hans') return label
+  return sourceNames[label]?.[cur === 'zh-Hant' ? 0 : cur === 'ja' ? 1 : 2] ??
+    label.replace(/^([A-Z]+)衍生$/, cur === 'ja' ? '$1派生' : cur === 'en' ? '$1 spin-off' : '$1衍生')
 }
 
 // ── 番剧标题多语言(数据来自 bangumi-data titleTranslate,不是界面字典) ──

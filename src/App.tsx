@@ -15,7 +15,7 @@ import { FriendError, fetchFriendWatching } from './lib/friends'
 import { useEscape, useKeys } from './lib/keys'
 import { useClickOutside } from './lib/useClickOutside'
 import { withViewTransition } from './lib/anim'
-import { displayName, setLang, t } from './lib/i18n'
+import { displayName, setLang, sourceName, t } from './lib/i18n'
 import Dropdown from './components/Dropdown'
 import ErrorBoundary from './components/ErrorBoundary'
 import Icon from './components/Icon'
@@ -29,12 +29,15 @@ import { moveDay, periodFor, quarter, quarterCursor, scopeView, startScope, type
 import { candidates, quarterIndex, roster, statusCounts } from './lib/roster'
 import { isTracked, type Continuity } from './lib/progress'
 import { FORMATS, RELEASES } from './lib/release'
-import { classifyCounts, matchesBroadcast, periodStates, selectedStatus, toggleChoice, toggleStatus } from './lib/filters'
+import { classifyCounts, filterCount, matchesBroadcast, periodStates, selectedStatus, toggleStatus } from './lib/filters'
+import { visibleChoices } from './lib/selection'
+import FilterRow from './components/FilterRow'
+import ScoreFilter from './components/ScoreFilter'
 import type { Occurrence } from './lib/schedule'
 import { addDays, airDay, currentSeason, dayNumber } from './lib/time'
 import { fmtSeason, fmtSeasonShort, seasonStartOf } from './lib/seasons'
 import { buildIcs, downloadIcs } from './lib/ics'
-import { DEFAULT_FILTERS, LocalStore, type FilterPrefs, type RegionClass } from './lib/store'
+import { DEFAULT_FILTERS, FORMAT_KEYS, MODE_KEYS, LocalStore, type FilterPrefs, type RegionClass } from './lib/store'
 import WeekView from './components/WeekView'
 import PeriodNav from './components/PeriodNav'
 import SeasonView from './components/SeasonView'
@@ -93,14 +96,6 @@ const REG_OPTS: { k: RegionClass; label: string; title: string }[] = [
   { k: 'jp', label: '日本', title: '已确认产地为日本' },
   { k: 'cn', label: '中国', title: '已确认产地为中国' },
   { k: 'other', label: '其他地区', title: '欧美、韩国等其他地区' },
-  { k: 'unknown', label: '未知', title: '产地尚未确认，数据每日更新' },
-]
-
-const REP_OPTS: { v: number; label: string }[] = [
-  { v: 0, label: '不限' },
-  { v: 6.5, label: '≥6.5' },
-  { v: 7, label: '≥7' },
-  { v: 7.5, label: '≥7.5' },
 ]
 
 type Page = 'timetable' | 'stats'
@@ -109,27 +104,6 @@ const pageOfHash = (): Page => location.hash === '#stats' ? 'stats' : 'timetable
 const local = new LocalStore()
 const patchSettings = (patch: Partial<Settings>) => local.update({ settings: { ...local.get().settings, ...patch } })
 const patchFilters = (patch: Partial<FilterPrefs>) => local.update({ filters: { ...local.get().filters, ...patch } })
-/** 筛选面板的一行标签按钮 */
-function ChipRow({ label, chips, all, reset }: {
-  label: string
-  chips: { key: string; text: string; title?: string; count: number; on: boolean; onClick: () => void }[]
-  all?: boolean
-  reset?: () => void
-}) {
-  return (
-    <div className="fp-row" role="group" aria-label={label}>
-      <span className="fp-t">{label}</span>
-      <span className="fp-chips">
-        {reset && <button className={all ? 'chip on' : 'chip'} aria-pressed={all} onClick={reset}>{t('全部')}</button>}
-        {chips.map((c) => (
-          <button key={c.key} className={`chip${!all && c.on ? ' on' : ''}`} title={c.title} aria-pressed={!all && c.on} onClick={c.onClick}>
-            {c.text} <i>{c.count}</i>
-          </button>
-        ))}
-      </span>
-    </div>
-  )
-}
 
 export default function App() {
   const { settings, tracking, overrides, filters } = useSyncExternalStore(local.subscribe, local.get)
@@ -160,9 +134,9 @@ export default function App() {
   const [cursor, setCursor] = useState<Day | null>(null) // 空值跟随今天；手动翻页后固定到所选日期。
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false) // 手机上搜索框平时收起
-  // 筛选面板(搜索框左侧):范围多选 / 产地 / 口碑加权分下限 / 来源 / 题材,选择持久化
+  // 放送日历的六组筛选和加权评分区间共用一套设备偏好。
   const [advOpen, setAdvOpen] = useState(false)
-  const { cont: contSel, formats, modes, reg: regSel, repMin, src: srcSel, tag: tagSel } = filters
+  const { cont: contSel, formats, modes, reg: regSel, src: srcSel, tag: tagSel } = filters
   const [openId, setOpenId] = useState<number | null>(null)
   const [openOccurrence, setOpenOccurrence] = useState<Occurrence>()
   const [showSettings, setShowSettings] = useState<boolean | 'account' | 'sync' | 'storage'>(false)
@@ -505,9 +479,6 @@ export default function App() {
     local.update({ overrides })
   }, [])
 
-  // 整季都没有产地资料(归档包)时不按产地筛,否则取消过「未知」的人会看到一张空表
-  const hasRegions = useMemo(() => !!effShows?.some((s) => s.region !== 'unknown'), [effShows])
-
   // ── 过滤 ───────────────────────────────────────────────────────
   const states = useMemo(() => periodStates(personal ? [] : effShows ?? [], period, settings, now),
     [effShows, period, settings, now, personal])
@@ -516,14 +487,14 @@ export default function App() {
     const q = query.trim().toLowerCase()
     const choices: FilterPrefs = { ...filters, status: 'all' }
     return effShows.filter((s) => {
-      if (!personal && !matchesBroadcast(s, choices, tracking, states.get(s.id), hasRegions)) return false
+      if (!personal && !matchesBroadcast(s, choices, tracking, states.get(s.id))) return false
       if (q) {
         const hay = `${s.nameCn} ${s.nameJp} ${s.nameHant ?? ''} ${s.nameEn ?? ''} ${(s.tags ?? []).join(' ')}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
     })
-  }, [effShows, personal, hasRegions, filters, query, tracking.status, states])
+  }, [effShows, personal, filters, query, tracking.status, states])
   const matches = useMemo(() => {
     const chosen = selectedStatus(filter)
     return personal || !chosen.length ? scoped : scoped.filter((s) => chosen.includes(tracking.status[s.id] ?? 'none'))
@@ -545,22 +516,10 @@ export default function App() {
   // 筛选面板的 facet 统计(基于未过滤全集,数量不随选择跳动)
   const facets = useMemo(() => {
     const counts = classifyCounts(effShows ?? [], states)
-    const choices = (values: Map<string, number>, picked: string[], limit?: number) => {
-      const ordered = [...values].sort((a, b) => b[1] - a[1]).slice(0, limit)
-      for (const key of picked) if (!ordered.some(([k]) => k === key)) ordered.push([key, values.get(key) ?? 0])
-      return ordered
-    }
-    return { ...counts, src: choices(counts.src, srcSel), tags: choices(counts.tags, tagSel, 24) }
+    return { ...counts, src: visibleChoices(counts.src, srcSel), tags: visibleChoices(counts.tags, tagSel, 24) }
   }, [effShows, states, srcSel, tagSel])
 
-  const advCount =
-    (contSel.length < DEFAULT_FILTERS.cont.length ? 1 : 0) +
-    (hasRegions && regSel.length < DEFAULT_FILTERS.reg.length ? 1 : 0) +
-    (repMin > 0 ? 1 : 0) +
-    (formats.length < DEFAULT_FILTERS.formats.length ? 1 : 0) +
-    (modes.length < DEFAULT_FILTERS.modes.length ? 1 : 0) +
-    (srcSel.length ? 1 : 0) +
-    (tagSel.length ? 1 : 0)
+  const advCount = filterCount(filters)
 
   // 点击面板外关闭
   useClickOutside(advOpen, (el) => !!el.closest('.adv-wrap'), () => setAdvOpen(false))
@@ -629,7 +588,7 @@ export default function App() {
   // 点详情页的题材标签 → 落到筛选面板的题材项(精确匹配,筛选按钮亮起计数)
   const searchTag = useCallback(
     (t: string) => {
-      patchFilters({ tag: [t] })
+      patchFilters({ tag: { include: [t], exclude: [] } })
       if (!wide) setOpenId(null)
     },
     [wide],
@@ -878,65 +837,20 @@ export default function App() {
           </button>
           {advOpen && (
             <div className="filter-pop">
-              <ChipRow
-                label={t('连载状态')}
-                all={contSel.length === DEFAULT_FILTERS.cont.length} reset={() => patchFilters({ cont: DEFAULT_FILTERS.cont })}
-                chips={CONT_OPTS.map((o) => ({
-                  key: o.k,
-                  text: t(o.label),
-                  title: t(o.title),
-                  count: facets.cont[o.k],
-                  on: contSel.includes(o.k),
-                  onClick: () => patchFilters({ cont: toggleChoice(contSel, o.k, DEFAULT_FILTERS.cont) }),
-                }))}
-              />
-              <ChipRow label={t('作品类型')} all={formats.length === DEFAULT_FILTERS.formats.length}
-                reset={() => patchFilters({ formats: DEFAULT_FILTERS.formats })} chips={DEFAULT_FILTERS.formats.map((key) => ({
-                key, text: t(FORMATS[key]), count: facets.formats[key], on: formats.includes(key),
-                onClick: () => patchFilters({ formats: toggleChoice(formats, key, DEFAULT_FILTERS.formats) }),
-              }))} />
-              <ChipRow label={t('放送方式')} all={modes.length === DEFAULT_FILTERS.modes.length}
-                reset={() => patchFilters({ modes: DEFAULT_FILTERS.modes })} chips={DEFAULT_FILTERS.modes.map((key) => ({
-                key, text: t(RELEASES[key]), count: facets.modes[key], on: modes.includes(key),
-                onClick: () => patchFilters({ modes: toggleChoice(modes, key, DEFAULT_FILTERS.modes) }),
-              }))} />
-              {hasRegions && (facets.reg.cn + facets.reg.other + facets.reg.unknown > 0 || regSel.length < DEFAULT_FILTERS.reg.length) && (
-                <ChipRow
-                  label={t('产地')}
-                  all={regSel.length === DEFAULT_FILTERS.reg.length} reset={() => patchFilters({ reg: DEFAULT_FILTERS.reg })}
-                  chips={REG_OPTS.filter((o) => facets.reg[o.k] > 0 || regSel.length < DEFAULT_FILTERS.reg.length).map((o) => ({
-                    key: o.k,
-                    text: t(o.label),
-                    title: t(o.title),
-                    count: facets.reg[o.k],
-                    on: regSel.includes(o.k),
-                    onClick: () => patchFilters({ reg: toggleChoice(regSel, o.k, DEFAULT_FILTERS.reg) }),
-                  }))}
-                />
-              )}
-              <div className="fp-row">
-                <span className="fp-t">{t('评分')}</span>
-                <span className="seg small">
-                  {REP_OPTS.map((o) => (
-                    <button key={o.v} className={repMin === o.v ? 'on' : ''} onClick={() => patchFilters({ repMin: o.v })}>
-                      {o.v === 0 ? t('不限') : o.label}
-                    </button>
-                  ))}
-                </span>
-                <span className="fp-hint">{t('按评分人数加权计算')}</span>
-              </div>
-              {facets.src.length > 0 && (
-                <ChipRow
-                  label={t('来源')}
-                  chips={facets.src.map(([k, n]) => ({ key: k, text: k, count: n, on: srcSel.includes(k), onClick: () => patchFilters({ src: srcSel.includes(k) ? srcSel.filter((s) => s !== k) : [...srcSel, k] }) }))}
-                />
-              )}
-              {facets.tags.length > 0 && (
-                <ChipRow
-                  label={t('题材')}
-                  chips={facets.tags.map(([k, n]) => ({ key: k, text: k, count: n, on: tagSel.includes(k), onClick: () => patchFilters({ tag: tagSel.includes(k) ? tagSel.filter((s) => s !== k) : [...tagSel, k] }) }))}
-                />
-              )}
+              <div className="fp-guide">{t('点击切换　✓ 选中 → − 排除 → 取消')}</div>
+              <FilterRow label={t('连载状态')} value={contSel} change={cont => patchFilters({ cont })}
+                chips={CONT_OPTS.map(o => ({ key: o.k, text: t(o.label), title: t(o.title), count: facets.cont[o.k] }))} />
+              <FilterRow label={t('作品类型')} value={formats} change={formats => patchFilters({ formats })}
+                chips={FORMAT_KEYS.map(key => ({ key, text: t(FORMATS[key]), count: facets.formats[key] }))} />
+              <FilterRow label={t('放送方式')} value={modes} change={modes => patchFilters({ modes })}
+                chips={MODE_KEYS.map(key => ({ key, text: t(RELEASES[key]), count: facets.modes[key] }))} />
+              <FilterRow label={t('产地')} value={regSel} change={reg => patchFilters({ reg })}
+                chips={REG_OPTS.map(o => ({ key: o.k, text: t(o.label), title: t(o.title), count: facets.reg[o.k] }))} />
+              <ScoreFilter range={filters} change={patchFilters} />
+              <FilterRow label={t('来源')} value={srcSel} change={src => patchFilters({ src })}
+                chips={facets.src.map(([key, count]) => ({ key, text: sourceName(key), count }))} />
+              <FilterRow label={t('题材')} value={tagSel} change={tag => patchFilters({ tag })}
+                chips={facets.tags.map(([key, count]) => ({ key, text: key, count }))} />
               <div className="fp-row">
                 <span className="fp-t">{t('时区')}</span>
                 {tzSeg}
@@ -945,7 +859,7 @@ export default function App() {
                 <button className="iconbtn" disabled={advCount === 0 && filter === 'all'} onClick={() => patchFilters(DEFAULT_FILTERS)}>
                   {t('清除筛选')}
                 </button>
-                <span className="fp-explain">{t('同组可多选，全部含未分类作品')}</span>
+                <span className="fp-explain">{t('同组选中任一即可，排除优先')}</span>
                 <span className="fp-result">{t('匹配 {n} 部', { n: visibleShows.length })}</span>
               </div>
             </div>

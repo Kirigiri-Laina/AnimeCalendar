@@ -7,7 +7,7 @@ import { addDays, airDay, airDayStart, dayNumber, dayOrder, slotFor, weekStartDa
 import { airings, firstAirDay } from './airings'
 import { epTime, hasEnded, hasTime, nextEpisode, type Occurrence } from './schedule'
 import { isTracked } from './progress'
-import { eventMatches, type Continuity } from './lineup'
+import { eventMatches, type ContinuityFilter } from './lineup'
 
 /** 放送时间未定那一行的行号:排在所有时刻之后 */
 export const UNKNOWN = 9999
@@ -33,7 +33,7 @@ export interface OffShow {
 }
 
 export interface WeekOptions {
-  continuityFilter?: Continuity[]
+  continuityFilter?: ContinuityFilter
   shows: Show[]
   tracking: Tracking
   settings: Settings

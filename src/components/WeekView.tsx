@@ -1,6 +1,6 @@
 import { airText } from '../lib/airText'
 import { releaseMode } from '../lib/release'
-import type { Continuity } from '../lib/lineup'
+import type { ContinuityFilter } from '../lib/lineup'
 import { statusLabel } from '../lib/collection'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { FriendsMap, Settings, Show, Tracking } from '../types'
@@ -15,7 +15,7 @@ import Agenda from './Agenda'
 
 interface Props {
   phone?: boolean
-  continuityFilter?: Continuity[]
+  continuityFilter?: ContinuityFilter
   layout: 'day' | 'week' // day = 七天标签加当天的表
   selDay: number | null // 日视图选中的是这周第几天,null = 今天
   onSelDay: (i: number) => void

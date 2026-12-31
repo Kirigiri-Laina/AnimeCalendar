@@ -1,4 +1,5 @@
 import type { Show } from '../types'
+import { isUnrestricted, matchesValue, type Selection } from './selection'
 import { dayStart, jstDay, releaseMode } from './release'
 import { epTime, evidence, occurrencesBetween, totalEps, type Occurrence } from './schedule'
 import { seasonStartOf } from './seasons'
@@ -203,8 +204,8 @@ export function eventContinuity(show: Show, event: Occurrence) {
   return event.broadcast ? undefined : continuity(show, eventQuarter(event.t))
 }
 
-export function eventMatches(show: Show, event: Occurrence, selected?: Continuity[]) {
-  if (!selected || selected.length === 3) return true
-  const state = eventContinuity(show, event)
-  return !!state && selected.includes(state)
+export type ContinuityFilter = Selection<Continuity>
+
+export function eventMatches(show: Show, event: Occurrence, selected?: ContinuityFilter) {
+  return !selected || isUnrestricted(selected) || matchesValue(selected, eventContinuity(show, event))
 }

@@ -9,7 +9,7 @@ const { buildIcs } = await load('/src/lib/ics.ts')
 const { continuity, eventContinuity, eventMatches, premiereSeason } = await load('/src/lib/lineup.ts')
 const { dateOnly, evidence, occurrencesBetween, totalEps, epTime } = await load('/src/lib/schedule.ts')
 const { formatOf, jstDay, dayStart, readPlatform, releaseMode, inferredInterval } = await load('/src/lib/release.ts')
-const { classifyCounts, periodStates, matchesBroadcast, toggleChoice, toggleStatus } = await load('/src/lib/filters.ts')
+const { classifyCounts, periodStates, matchesBroadcast, toggleStatus } = await load('/src/lib/filters.ts')
 const { seasonStartOf } = await load('/src/lib/seasons.ts')
 const { periodFor, quarterDay } = await load('/src/lib/period.ts')
 const { quarterIndex, candidates, roster, seasonSlots } = await load('/src/lib/roster.ts')
@@ -17,6 +17,7 @@ const { DEFAULT_FILTERS, DEFAULT_SETTINGS, emptyTracking, sanitizePersisted } = 
 const { buildWeek } = await load('/src/lib/week.ts')
 const { localLibrary } = await load('/src/lib/localStats.ts')
 const { DAY_MS } = await load('/src/lib/time.ts')
+const only = (...include) => ({ include, exclude: [] })
 const now = Date.parse('2026-12-26T07:51:07Z')
 const settings = { ...DEFAULT_SETTINGS, tzMode: 'jst', lateNightCutoff: 0 }
 const one = (extra = {}, id = 1) => ({ id, nameCn: '条目', nameJp: '作品', periodDays: 7, fromCalendar: false, sites: [], ...extra })
@@ -152,7 +153,7 @@ test('季初仅剩一两话不重复入季，按日期仍能看到收尾', () =>
     assert.ok(tail.length === 1 || tail.length === 2, s.nameCn)
     assert.equal(eventContinuity(s, tail[0]), undefined)
     assert.ok(eventMatches(s, tail[0], DEFAULT_FILTERS.cont))
-    assert.equal(eventMatches(s, tail[0], ['carry']), false)
+    assert.equal(eventMatches(s, tail[0], only('carry')), false)
   }
 })
 
@@ -286,7 +287,7 @@ test('跨年周逐场判断，同一条目总数只计一次，筛选后的周�
   assert.deepEqual([...states.get(show.id)], ['new', 'carry'])
   assert.deepEqual(classifyCounts([show, show], states).cont, { new: 1, carry: 1, long: 0 })
   for (const [k, target] of [['new', '2026-12-28'], ['carry', '2027-01-02']]) {
-    const rows = buildWeek({ shows: [show], tracking: emptyTracking(), settings, now, weekOffset: 1, continuityFilter: [k] }).rows
+    const rows = buildWeek({ shows: [show], tracking: emptyTracking(), settings, now, weekOffset: 1, continuityFilter: only(k) }).rows
     assert.deepEqual(rows.flatMap(row => [...row.cells.values()].flat().map(c => jstDay(c.occ.t))), [target])
   }
 })
@@ -347,17 +348,14 @@ test('作品类型使用平台、发行类型、结构化标签的优先级，�
 test('收藏、连载、作品类型、放送方式、产地、来源、题材按组求交，同组多选求并', () => {
   const s = one({ platform: 'web', epsTotal: 1, sourceType: '游戏', tags: ['历史', '奇幻'] })
   const t = { ...emptyTracking(), status: { 1: 'hold' } }
-  const match = (filters, show = s) => matchesBroadcast(show, { ...DEFAULT_FILTERS, ...filters }, t, new Set(['new']), true)
-  assert.ok(match({ status: ['hold', 'wish'], formats: ['tv', 'web'], modes: ['once'], cont: ['new', 'long'],
-    reg: ['jp'], src: ['漫画', '游戏'], tag: ['科幻', '历史'] }))
-  for (const filters of [{ status: 'none' }, { status: ['wish', 'watching'] }, { formats: ['other'] }, { modes: ['multiple'] },
-    { cont: ['carry'] }, { reg: ['cn'] }, { src: ['漫画'] }, { tag: ['推理'] }]) assert.equal(match(filters), false)
+  const match = (filters, show = s) => matchesBroadcast(show, { ...DEFAULT_FILTERS, ...filters }, t, new Set(['new']))
+  assert.ok(match({ status: ['hold', 'wish'], formats: only('tv', 'web'), modes: only('once'), cont: only('new', 'long'),
+    reg: only('jp'), src: only('漫画', '游戏'), tag: only('科幻', '历史') }))
+  for (const filters of [{ status: 'none' }, { status: ['wish', 'watching'] }, { formats: only('other') }, { modes: only('multiple') },
+    { cont: only('carry') }, { reg: only('cn') }, { src: only('漫画') }, { tag: only('推理') }]) assert.equal(match(filters), false)
   assert.ok(match({ status: 'none' }, one({}, 2)))
-  assert.equal(match({ formats: ['other'] }, one()), false)
-  assert.equal(match({ modes: ['multiple'] }, one()), false)
-  assert.deepEqual(toggleChoice(DEFAULT_FILTERS.formats, 'tv', DEFAULT_FILTERS.formats), ['tv'])
-  assert.deepEqual(toggleChoice(['tv'], 'web', DEFAULT_FILTERS.formats), ['tv', 'web'])
-  assert.deepEqual(toggleChoice(['tv'], 'tv', DEFAULT_FILTERS.formats), DEFAULT_FILTERS.formats)
+  assert.equal(match({ formats: only('other') }, one()), false)
+  assert.equal(match({ modes: only('multiple') }, one()), false)
   assert.equal(toggleStatus('all', 'none'), 'none')
   assert.deepEqual(toggleStatus('hold', 'none'), ['hold', 'none'])
   assert.equal(toggleStatus(['hold', 'none'], 'hold'), 'none')
@@ -366,9 +364,9 @@ test('收藏、连载、作品类型、放送方式、产地、来源、题材�
 
 test('兼容旧版单选，去掉无效值，关闭记忆后恢复所有筛选', () => {
   const old = { status: 'hold', src: '漫画', tag: '历史' }
-  assert.deepEqual(sanitizePersisted({ filters: old }).filters, { ...DEFAULT_FILTERS, status: 'hold', src: ['漫画'], tag: ['历史'] })
+  assert.deepEqual(sanitizePersisted({ filters: old }).filters, { ...DEFAULT_FILTERS, status: 'hold', src: only('漫画'), tag: only('历史') })
   const next = { formats: ['comic', 'unsupported', 'comic'], modes: ['once'], cont: ['new', 'long'], status: ['hold', 'bad', 'none'] }
-  assert.deepEqual(sanitizePersisted({ filters: next }).filters, { ...DEFAULT_FILTERS, ...next, formats: ['comic'], status: ['hold', 'none'] })
+  assert.deepEqual(sanitizePersisted({ filters: next }).filters, { ...DEFAULT_FILTERS, formats: only('comic'), modes: only('once'), cont: only('new', 'long'), status: ['hold', 'none'] })
   assert.deepEqual(sanitizePersisted({ settings: { rememberFilters: false }, filters: next }).filters, DEFAULT_FILTERS)
 })
 

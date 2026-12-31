@@ -22,3 +22,35 @@ export const MIN_VOTES = 10
 
 /** 评分人数紧凑显示:987 → "987",1234 → "1.2k" */
 export { fmtCount as fmtVotes } from './i18n'
+
+export interface ScoreRange {
+  repMin: number
+  repMax: number
+}
+
+export const FULL_SCORE_RANGE: ScoreRange = { repMin: 0, repMax: 10 }
+export const SCORE_PRESETS = [9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5]
+
+const validScore = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10
+
+export function readScoreRange(min: unknown, max: unknown): ScoreRange {
+  const repMin = validScore(min) ? min : 0
+  const repMax = validScore(max) ? max : 10
+  return repMin <= repMax ? { repMin, repMax } : FULL_SCORE_RANGE
+}
+
+export function parseScore(text: string) {
+  const raw = text.normalize('NFKC').trim().replace(',', '.')
+  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(raw)) return
+  const value = Number(raw)
+  return validScore(value) ? value : undefined
+}
+
+export const hasScoreFilter = ({ repMin, repMax }: ScoreRange) => repMin > 0 || repMax < 10
+
+export function matchesScore(range: ScoreRange, score?: number, total?: number) {
+  if (!hasScoreFilter(range)) return true
+  const weighted = weightedScore(score, total)
+  return weighted !== undefined && weighted >= range.repMin && weighted <= range.repMax
+}

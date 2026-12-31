@@ -72,8 +72,9 @@ test('只有 yuc 收了的新番:换季后并进当季;首播那一周才出现'
 test('前瞻保留跨季提前首播作品，校正后的历史之眼首周连播两话', async () => {
   const { epTime } = await load('/src/lib/schedule.ts')
   const { readFileSync } = await import('node:fs')
-  const enhance = JSON.parse(readFileSync('public/data/enhance.json', 'utf8'))
-  const air = enhance.entries['619074']?.air
+  // 固定首周连播的原始公告，避免每天更新的逐集时间改变测试条件。
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/timeline.json', import.meta.url)))
+  const air = fixture.entries['619074'].air
   const first = '2027-01-08T16:23:00Z'
   const early = item(200, '2026-12-23T16:00:00Z')
   const list = [...january, early, item(619074, first)]
@@ -83,4 +84,16 @@ test('前瞻保留跨季提前首播作品，校正后的历史之眼首周连�
   assert.equal(epTime(show, 1), at(first))
   assert.equal(epTime(show, 2), at(first))
   assert.equal(epTime(show, 3), at('2027-01-15T16:23:00Z'))
+})
+
+test('前瞻中逐集时间优先于首周连播的统一时刻，第三话沿用下周档期', async () => {
+  const { epTime } = await load('/src/lib/schedule.ts')
+  const first = '2027-01-08T16:23:00Z'
+  const second = '2027-01-08T16:53:00Z'
+  const third = '2027-01-15T16:23:00Z'
+  const air = { advanceEps: 2, advanceAt: first, anchorEp: 3, anchorAt: third, epDates: { 1: first, 2: second } }
+  const data = bundle([...january, item(619074, first)])
+  const up = buildUpcoming(data, { ...noEnhance, entries: { 619074: { air } } }, at('2026-12-31T04:00:00Z'))
+  const show = up.shows.find(s => s.id === 619074)
+  assert.deepEqual([1, 2, 3].map(ep => epTime(show, ep)), [first, second, third].map(at))
 })

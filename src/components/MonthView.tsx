@@ -1,6 +1,6 @@
 import { airText } from '../lib/airText'
 import { releaseMode } from '../lib/release'
-import { eventMatches, type Continuity } from '../lib/lineup'
+import { eventMatches, type ContinuityFilter } from '../lib/lineup'
 import { statusLabel } from '../lib/collection'
 import { useMemo, useState } from 'react'
 import type { FriendsMap, Settings, Show, Tracking } from '../types'
@@ -19,7 +19,7 @@ export interface MonthCursor {
 }
 
 interface Props {
-  continuityFilter?: Continuity[]
+  continuityFilter?: ContinuityFilter
   shows: Show[]
   tracking: Tracking
   settings: Settings

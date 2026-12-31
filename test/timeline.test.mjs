@@ -78,7 +78,7 @@ test('关闭记忆时磁盘不保留筛选条件，私人收藏从不进入设�
     const tracking = {...emptyTracking(),owner:'example',status:{6:'hold'}, watched:{6:3}, memos:{6:{comment:'私密信息'}}}
     const saved=splitLocal(JSON.stringify({settings:{rememberFilters},filters:{status:'hold',tag:'历史'},tracking}),'example')
     assert.equal(JSON.parse(saved.shared).filters.status,rememberFilters?'hold':'all')
-    assert.deepEqual(JSON.parse(saved.shared).filters.tag,rememberFilters?['历史']:[])
+    assert.deepEqual(JSON.parse(saved.shared).filters.tag,{include:rememberFilters?['历史']:[],exclude:[]})
     assert.ok(!saved.shared.includes('私密信息'))
     assert.equal(JSON.parse(saved.parts.collections).status[6],'hold')
     assert.equal(JSON.parse(saved.parts.episodes)[6],3)

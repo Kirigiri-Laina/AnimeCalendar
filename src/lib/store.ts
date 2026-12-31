@@ -4,54 +4,73 @@ import type { AirFix, Cancelled, CollectMemo, Edited, Settings, Tracking, WatchS
 import type { Continuity } from './progress'
 import type { AnimeFormat, ReleaseMode } from '../types'
 import { FORMATS, RELEASES } from './release'
+import { sourceKey, unrestricted, type Selection } from './selection'
 import { detectLang } from './i18n'
+import { FULL_SCORE_RANGE, readScoreRange, type ScoreRange } from './score'
 import { saveItem } from './storage'
 
 export const DATA_KEY = 'btt:v1'
 export const LOG_KEY = 'btt:log'
 
-export type RegionClass = 'jp' | 'cn' | 'other' | 'unknown'
+export type RegionClass = 'jp' | 'cn' | 'other'
 export type StatusChoice = WatchStatus | 'none'
 
-/** 筛选面板的选择,跨会话记住(筛选按钮的角标 + 清除筛选保证可发现/可撤销) */
-export interface FilterPrefs {
+export interface FilterPrefs extends ScoreRange {
   status: 'all' | StatusChoice | StatusChoice[]
-  cont: Continuity[]
-  formats: AnimeFormat[]
-  modes: ReleaseMode[]
-  reg: RegionClass[]
-  repMin: number
-  src: string[]
-  tag: string[]
+  cont: Selection<Continuity>
+  formats: Selection<AnimeFormat>
+  modes: Selection<ReleaseMode>
+  reg: Selection<RegionClass>
+  src: Selection
+  tag: Selection
 }
 
 const CONT_ALL: Continuity[] = ['new', 'carry', 'long']
-const REG_ALL: RegionClass[] = ['jp', 'cn', 'other', 'unknown']
+const REG_ALL: RegionClass[] = ['jp', 'cn', 'other']
+export const FORMAT_KEYS = Object.keys(FORMATS) as AnimeFormat[]
+export const MODE_KEYS = Object.keys(RELEASES) as ReleaseMode[]
 
 export const DEFAULT_FILTERS: FilterPrefs = {
-  status: 'all', cont: CONT_ALL, reg: REG_ALL, repMin: 0, src: [], tag: [],
-  formats: Object.keys(FORMATS) as AnimeFormat[], modes: Object.keys(RELEASES) as ReleaseMode[],
+  status: 'all', ...FULL_SCORE_RANGE, cont: unrestricted(), reg: unrestricted(),
+  formats: unrestricted(), modes: unrestricted(), src: unrestricted(), tag: unrestricted(),
 }
 
-/** 载入校验:枚举值过滤 + 空选集回落全选,坏数据只会回到默认而不是白屏 */
+const choices = (value: unknown) => [...new Set((Array.isArray(value) ? value : [value])
+  .filter((v): v is string => typeof v === 'string' && !!v.trim()))]
+
+function readSelection<T extends string = string>(raw: unknown, allowed?: T[], normalize?: (key: string) => string): Selection<T> {
+  const keys = (v: unknown) => [...new Set(choices(v).map(k => normalize ? normalize(k) : k)
+    .filter((key): key is T => !allowed || allowed.includes(key as T)))]
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const pair = raw as Record<string, unknown>
+    const exclude = keys(pair.exclude)
+    return { include: keys(pair.include).filter(key => !exclude.includes(key)), exclude }
+  }
+  // 旧版固定选项用全选数组表示不限，来源和题材则保存实际选择。
+  const include = keys(raw)
+  return allowed && include.length === allowed.length ? unrestricted() : { include, exclude: [] }
+}
+
+function readRegion(raw: unknown): Selection<RegionClass> {
+  const old = choices(raw)
+  // 旧版含未知产地时，排除其余已知产地可以保留同一批作品。
+  if (old.includes('unknown')) return { include: [], exclude: REG_ALL.filter(k => !old.includes(k)) }
+  if (REG_ALL.every(k => old.includes(k))) return { include: [...REG_ALL], exclude: [] }
+  return readSelection(raw, REG_ALL)
+}
+
 function sanitizeFilters(f: unknown): FilterPrefs {
   const o = (f ?? {}) as Record<string, unknown>
-  const pick = <T extends string>(v: unknown, all: T[]): T[] => {
-    const a = Array.isArray(v) ? (v.filter((x) => (all as string[]).includes(x)) as T[]) : []
-    return a.length ? [...new Set(a)] : [...all]
-  }
-  const choices = (value: unknown) => [...new Set((Array.isArray(value) ? value : [value])
-    .filter((v): v is string => typeof v === 'string' && v.length > 0))]
   const statuses = choices(o.status).filter((x): x is StatusChoice => x === 'none' || isWatchStatus(x))
   return {
     status: !statuses.length || statuses.length === 6 ? 'all' : statuses.length === 1 ? statuses[0] : statuses,
-    cont: pick(o.cont, CONT_ALL),
-    formats: pick(o.formats, DEFAULT_FILTERS.formats),
-    modes: pick(o.modes, DEFAULT_FILTERS.modes),
-    reg: pick(o.reg, REG_ALL),
-    repMin: typeof o.repMin === 'number' && o.repMin > 0 ? o.repMin : 0,
-    src: choices(o.src),
-    tag: choices(o.tag),
+    cont: readSelection(o.cont, CONT_ALL),
+    formats: readSelection(o.formats, FORMAT_KEYS),
+    modes: readSelection(o.modes, MODE_KEYS),
+    reg: readRegion(o.reg),
+    ...readScoreRange(o.repMin, o.repMax),
+    src: readSelection(o.src, undefined, sourceKey),
+    tag: readSelection(o.tag),
   }
 }
 
