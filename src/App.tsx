@@ -1,9 +1,10 @@
-import { COLLECTION_STATES, type WatchStatus } from './lib/collection'
+import CancelCollectionDialog from './components/CancelCollectionDialog'
+import { cancellationDetails, COLLECTION_STATES, pendingCancellations, type WatchStatus } from './lib/collection'
 import ExitDialog from './components/ExitDialog'
-import SyncIndicator from './components/SyncIndicator'
+import SyncIndicator, { useOnline } from './components/SyncIndicator'
 import { checkPublicData } from './lib/publicData'
-import { getDisk } from './lib/persistence'
-import { android } from './lib/native'
+import { flushDisk, getDisk } from './lib/persistence'
+import { android, nativeApp } from './lib/native'
 import { listenForBack } from './lib/mobile'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import type { AirFix, FriendsMap, Scope, Settings, Show, View } from './types'
@@ -35,7 +36,8 @@ import FilterRow from './components/FilterRow'
 import ScoreFilter from './components/ScoreFilter'
 import type { Occurrence } from './lib/schedule'
 import { addDays, airDay, currentSeason, dayNumber } from './lib/time'
-import { fmtSeason, fmtSeasonShort, seasonStartOf } from './lib/seasons'
+import { fmtSeason, seasonStartOf } from './lib/seasons'
+import { FIRST_FULL_SEASON, seasonMenu } from './lib/seasonMenu'
 import { buildIcs, downloadIcs } from './lib/ics'
 import { DEFAULT_FILTERS, FORMAT_KEYS, MODE_KEYS, LocalStore, type FilterPrefs, type RegionClass } from './lib/store'
 import WeekView from './components/WeekView'
@@ -120,11 +122,20 @@ export default function App() {
   const [dataTry, setDataTry] = useState(0) // 加一 = 重新读取日历数据
   const [reloading, setReloading] = useState(false)
   const packed = useRef(new Set<number>()) // 每日数据包里收过的条目:它没写的封面、集数,bgm 上当天也没有
-  const [seasonList, setSeasonList] = useState<string[]>([])
   const [historyData, setHistoryData] = useState<HistoryData | null>(null)
   const [engine] = useState(() => new SyncEngine(local))
   const sync = useSyncExternalStore(engine.subscribe, engine.get)
   const account = sync.account
+  const online = useOnline()
+  const connected = online && !!account?.token && !account.invalid
+  const cancellations = useMemo(() => pendingCancellations(tracking, account), [tracking, account])
+  const remind = online && cancellations.length > 0
+  const [feedback, setFeedback] = useState<{ owner: string; text: string; link?: boolean } | null>(null)
+  useEffect(() => {
+    if (!feedback) return
+    const timer = window.setTimeout(() => setFeedback(null), 3600)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
   const [scope, setScope] = useState<Scope>(() => startScope(settings, !!account))
   const [view, setView] = useState<View>(() => scopeView(scope, settings))
   const personal = scope === 'mine' && !!account
@@ -139,7 +150,8 @@ export default function App() {
   const { cont: contSel, formats, modes, reg: regSel, src: srcSel, tag: tagSel } = filters
   const [openId, setOpenId] = useState<number | null>(null)
   const [openOccurrence, setOpenOccurrence] = useState<Occurrence>()
-  const [showSettings, setShowSettings] = useState<boolean | 'account' | 'sync' | 'storage'>(false)
+  const [showSettings, setShowSettings] = useState<boolean | 'account' | 'sync' | 'storage' | 'cancellations'>(false)
+  const [removal, setRemoval] = useState<{ id: number; status: WatchStatus; owner: string; draft: boolean } | null>(null)
   const [jump, setJump] = useState<{ id: number; from: number; to: number; owner?: string } | null>(null)
   const [showAbout, setShowAbout] = useState<boolean | 'history'>(false)
   const [showLocalImport, setShowLocalImport] = useState(false)
@@ -159,6 +171,8 @@ export default function App() {
   useEffect(() => {
     if (previousUser.current === account?.username) return
     previousUser.current = account?.username
+    setRemoval(null)
+    setFeedback(null)
     const next = account && loginToMine.current ? 'mine' : startScope(settings, !!account)
     loginToMine.current = false
     setOpenId(null)
@@ -315,7 +329,6 @@ export default function App() {
     readHistory().then((data) => {
       if (!alive) return
       setHistoryData(data)
-      setSeasonList(data.seasons)
     }).catch((err) => {
       if (!alive) return
       setErrors((x) => ({ ...x, history: err }))
@@ -426,10 +439,8 @@ export default function App() {
     return map
   }, [shows, historyData, nextUp, seasonSrc, overrides])
   const index = useMemo(() => allShows && quarterIndex(allShows.values()), [allShows])
-  const menuSeasons = useMemo(() => [...new Set([
-    ...seasonList, current.season, nextKey, seasonSel, ...[...(index?.keys() ?? [])].filter((key) => key < '201401'),
-  ])].sort().reverse(), [seasonList, seasonSel, current.season, nextKey, index])
-  const otherSeasons = menuSeasons.filter((key) => key !== current.season && key !== nextKey)
+  const menu = useMemo(() => seasonMenu(current.season, nextKey, seasonSel, index?.keys(), historyData?.seasons),
+    [current.season, nextKey, seasonSel, index, historyData?.seasons, settings.lang])
   const library = useMemo(() => account ? cachedLibrary(account.username)?.items ?? [] : [],
     [account?.username, sync.at, tracking.owner])
   const watching = useMemo(() => account && allShows ? watchingShows(allShows, tracking, library, overrides) : NO_SHOWS,
@@ -598,7 +609,7 @@ export default function App() {
   const libraryNames = useMemo(() => new Map(library.map((item) => [item.id, item.nameCn || item.name])), [library])
   const nameOf = (id: number) => {
     const s = findShow.current(id)
-    return s ? displayName(s) : libraryNames.get(id) || `#${id}`
+    return s ? displayName(s) : libraryNames.get(id) || tracking.cancelled[id]?.title || `#${id}`
   }
 
 
@@ -612,7 +623,7 @@ export default function App() {
   const failedCount = account && !account.invalid ? sync.failed.length : 0
   const conflictCount = account ? sync.conflicts.length : 0
   const enhanceMissing = page === 'timetable' && (noEnhance || !!historyData?.failed.length)
-  const partial = page === 'timetable' && (seasonSel < '201401' || seasonSel > nextKey)
+  const partial = page === 'timetable' && (seasonSel < FIRST_FULL_SEASON || seasonSel > nextKey)
   const allHidden = page === 'timetable' && !!effShows?.length && matches.length === 0
 
   const navItems: NavKey[] = ['mine', 'broadcast', 'stats']
@@ -652,6 +663,37 @@ export default function App() {
     if (!account || engine.get().switching) return setShowSettings('account')
     action(...args)
   }
+  const visitCancellation = async (id: number) => {
+    if (!account || !connected || !Number.isSafeInteger(id) || id <= 0) return
+    const owner = account.username
+    const url = `https://bgm.tv/subject/${id}`
+    try {
+      if (nativeApp) await flushDisk()
+      if (engine.get().account?.username !== owner || !local.get().tracking.cancelled[id]) return
+      engine.noteCancellationVisit(id)
+      if (nativeApp) {
+        const { openUrl } = await import('@tauri-apps/plugin-opener')
+        await openUrl(url)
+      } else window.open(url, '_blank', 'noopener,noreferrer')
+    } catch {
+      setFeedback({ owner, text: getDisk().failed ? t('存储异常') : t('无法打开网页，请稍后重试。') })
+    }
+  }
+  const restoreCancellation = async (id: number) => {
+    if (!account || !connected) return
+    const result = await engine.reviewCancellation(id, true)
+    if (result === 'stale') return
+    const text = result === 'restored' ? t('已恢复本地收藏。') : result === 'gone'
+      ? t('Bangumi 已取消收藏，已移出待处理列表。') : t('未能核对 Bangumi 收藏，请稍后重试。')
+    setFeedback({ owner: account.username, text })
+  }
+  const removalTarget = removal ? engine.cancellationTarget(removal.id) : 'local'
+  const removalDetails = removal && account?.username === removal.owner && !sync.switching &&
+    tracking.status[removal.id] === removal.status && openId === removal.id
+    ? cancellationDetails(tracking, removal.id, removal.draft, sync.conflicts) : null
+  useEffect(() => {
+    if (removal && !removalDetails) setRemoval(null)
+  }, [removal, removalDetails])
   const detailProps = {
     period,
     occurrence: openShow && view !== 'season' ? openOccurrence : undefined,
@@ -660,7 +702,16 @@ export default function App() {
     now,
     seasonStart,
     friendsMap,
-    onSetStatus: requireAccount(engine.setStatus),
+    onSetStatus: requireAccount((id: number, next: WatchStatus | null, draft: boolean = false) => {
+      const current = engine.get()
+      if (!account || current.account?.username !== account.username) return
+      if (next) return engine.setStatus(id, next)
+      const latest = local.get().tracking
+      const status = latest.status[id]
+      if (!status || status !== tracking.status[id]) return
+      setFeedback(null)
+      setRemoval({ id, status, owner: account.username, draft })
+    }),
     onSetWatched: requireAccount((id: number, to: number) => {
       if (!Number.isSafeInteger(to) || to < 0) return
       const from = tracking.watched[id] ?? 0
@@ -689,26 +740,7 @@ export default function App() {
             summary={phone ? (page === 'timetable' && view === 'season' ? t('切换季度') : fmtSeason(seasonSel)) : undefined}
             reselect
             onChange={(key) => { gotoPage('timetable'); selectQuarter(key) }}
-            groups={[
-              {
-                options: [
-                  { value: current.season, label: `${fmtSeason(current.season)}${t('（当季）')}` },
-                  { value: nextKey, label: `${fmtSeason(nextKey)}${t('（下季）')}` },
-                ],
-              },
-              ...Object.entries(
-                otherSeasons
-                  .reduce<Record<string, string[]>>((acc, s) => {
-                    ;(acc[s.slice(0, 4)] ??= []).push(s)
-                    return acc
-                  }, {}),
-              )
-                .sort(([a], [b]) => b.localeCompare(a)) // 年份键会被对象按数值升序排,这里按新→旧
-                .map(([year, list]) => ({
-                  label: year,
-                  options: [...list].sort().map((s) => ({ value: s, label: fmtSeasonShort(s), title: fmtSeason(s) })), // 一行内 1→10 月
-                })),
-            ]}
+            groups={menu.groups}
           />
         </h1>
         {!phone && <PageNav items={navItems} current={navCurrent} onGo={goNav} />}
@@ -719,9 +751,12 @@ export default function App() {
             <input type="search" className="search" placeholder={t('搜索标题或标签')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
         )}
-        <SyncIndicator sync={sync} onOpen={() => setShowSettings(getDisk().unavailable || getDisk().failed ? 'storage' :
+        <SyncIndicator sync={sync} online={online} onOpen={() => setShowSettings(getDisk().unavailable || getDisk().failed ? 'storage' :
           account?.token && !account.invalid ? 'sync' : 'account')} />
-        <button className="iconbtn" aria-label={t('设置')} title={t('设置')} onClick={() => setShowSettings(true)}>
+        <button className="iconbtn settings-button" aria-label={t('设置')} aria-description={remind ? t('待取消收藏') : undefined}
+          title={remind ? t('待取消收藏') : t('设置')}
+          onClick={() => setShowSettings(true)}>
+          {remind && <span className="removal-dot" aria-hidden="true" />}
           <Icon name="gear" size={phone ? 21 : 16} />
           {!phone && t('设置')}
         </button>
@@ -882,7 +917,7 @@ export default function App() {
             </Notice>
           )}
           {partial && <div className="notice">
-            {t(seasonSel < '201401' ? '早期资料不完整，部分作品仅有放送日期。' : '远期放送安排尚不完整。')}
+            {t(seasonSel < FIRST_FULL_SEASON ? '早期资料不完整，部分作品仅有放送日期。' : '远期放送安排尚不完整。')}
           </div>}
           {enhanceMissing && (
             <Notice
@@ -924,7 +959,7 @@ export default function App() {
                 loading={sync.busy}
                 syncError={sync.error?.kind === 'sync' ? sync.error.detail || 'offline' : undefined}
                 onLogin={() => setShowSettings('account')}
-                seasonList={menuSeasons}
+                seasonList={menu.keys}
                 friends={settings.friends}
                 onOpenSeason={(s) => {
                   gotoPage('timetable')
@@ -1023,6 +1058,22 @@ export default function App() {
       {showLocalImport && account && account.kind !== 'local' && account.token && (
         <LocalImportDialog account={account} nameOf={nameOf} onClose={() => setShowLocalImport(false)} onImport={importLocalRecords} />
       )}
+      {removal && removalDetails && <CancelCollectionDialog
+        name={nameOf(removal.id)} details={removalDetails} username={removal.owner}
+        mode={removalTarget === 'bangumi' ? (connected ? 'online' : 'offline') : removalTarget}
+        cancel={() => setRemoval(null)}
+        apply={(visit) => {
+          setRemoval(null)
+          const { id, owner } = removal
+          const current = engine.get()
+          if (current.switching || current.account?.username !== owner ||
+              local.get().tracking.status[id] !== removal.status) return
+          engine.cancelCollection(id, nameOf(id))
+          if (!local.get().tracking.cancelled[id]) return
+          if (visit && connected) void visitCancellation(id)
+          else setFeedback({ owner, text: t('已加入「待取消收藏」'), link: true })
+        }}
+      />}
       {jump && <ProgressCheck name={nameOf(jump.id)} from={jump.from} to={jump.to}
         cancel={() => setJump(null)}
         apply={() => {
@@ -1038,7 +1089,12 @@ export default function App() {
           settings={settings}
           friendErrors={friendErrors}
           account={account}
-          initial={showSettings === true ? 'general' : showSettings}
+          initial={showSettings === true ? 'general' : showSettings === 'cancellations' ? 'sync' : showSettings}
+          expandCancellations={showSettings === 'cancellations'}
+          cancellations={cancellations}
+          online={online}
+          onVisitCancellation={visitCancellation}
+          onRestoreCancellation={restoreCancellation}
           sync={sync}
           nameOf={nameOf}
           onRefreshPublic={(rebuild = false) => refreshPublic(true, rebuild)}
@@ -1060,6 +1116,10 @@ export default function App() {
           onClose={() => { loginToMine.current = false; setShowSettings(false) }}
         />
       )}
+      {feedback && feedback.owner === account?.username && <div className="removal-toast" role="status">
+        {feedback.text}
+        {feedback.link && <button className="iconbtn" onClick={() => { setFeedback(null); setShowSettings('cancellations') }}>{t('查看')}</button>}
+      </div>}
       {appUpdate.visible && <UpdateDialog update={appUpdate} />}
     </div>
   )

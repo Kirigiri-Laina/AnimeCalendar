@@ -12,6 +12,14 @@ interface LogEntry {
 }
 
 const CHANGELOG: LogEntry[] = [{
+  d: '2.7.0',
+  x: {
+    'zh-Hans': '换季时，上一季会按时区和凌晨归属设置自动移入往季列表，无需等待归档。取消收藏时统一确认。Bangumi 账号可跳转网页，或在「设置 → 同步 → 待取消收藏」中稍后处理。',
+    'zh-Hant': '換季時，上一季會依時區和凌晨歸屬設定自動移入往季清單，無需等待歸檔。取消收藏時一律確認。Bangumi 帳號可前往網頁，或在「設定 → 同步 → 待取消收藏」中稍後處理。',
+    ja: 'タイムゾーンと深夜の扱いに合わせて、前のシーズンがアーカイブを待たずに過去の一覧に移ります。登録解除時に必ず確認します。Bangumi のサイトで解除するか、後で「設定 → 同期 → 解除待ち」から操作できます。',
+    en: 'The previous season now moves into the past seasons list at your configured day boundary, even before archival. Removing a show always asks for confirmation. Finish on Bangumi now or later in Settings → Sync → Pending removals.',
+  },
+}, {
   d: '2.6.0',
   x: {
     'zh-Hans': '支持在应用内下载、校验并安装后续版本。可在通用设置中手动检查或开启后台下载。电脑安装后自动重启应用，Android 需在系统中确认。',

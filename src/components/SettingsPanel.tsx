@@ -14,6 +14,7 @@ import { LANGS, t, wdFull } from '../lib/i18n'
 import { useEscape } from '../lib/keys'
 import { THEMES } from '../lib/store'
 import type { SyncState } from '../lib/sync'
+import type { pendingCancellations } from '../lib/collection'
 import type { Conflict } from '../lib/reconcile'
 import { conflictField, conflictValue, syncLines } from '../lib/syncText'
 
@@ -42,6 +43,11 @@ interface Props {
   account: BgmAccount | null
   initial: Section
   sync: SyncState
+  online: boolean
+  cancellations: ReturnType<typeof pendingCancellations>
+  expandCancellations: boolean
+  onVisitCancellation: (id: number) => void
+  onRestoreCancellation: (id: number) => void
   nameOf: (id: number) => string
   onLogin: (token: string, remember: boolean) => Promise<void>
   onUseLocal: (remember: boolean) => Promise<void>
@@ -66,6 +72,11 @@ export default function SettingsPanel({
   account,
   initial,
   sync,
+  online,
+  cancellations,
+  expandCancellations,
+  onVisitCancellation,
+  onRestoreCancellation,
   nameOf,
   onLogin,
   onUseLocal,
@@ -100,6 +111,7 @@ export default function SettingsPanel({
   const disk = useSyncExternalStore(subscribeDisk, getDisk)
   const localAccount = account?.kind === 'local'
   const onlineAccount = account?.kind !== 'local' && !!account?.token && !account.invalid
+  const remind = online && cancellations.length > 0
   const locked = sync.busy || sync.switching
   useEffect(() => { setSection(initial) }, [initial])
   useEffect(() => { setRemember(!!account?.remember) }, [account?.id, account?.remember])
@@ -241,6 +253,7 @@ export default function SettingsPanel({
           {(Object.keys(sections) as Section[]).map((tab) => (
             <button key={tab} aria-current={section === tab ? 'page' : undefined} onClick={() => setSection(tab)}>
               {t(sections[tab])}
+              {tab === 'sync' && remind && <span className="removal-dot" title={t('待取消收藏')} />}
               {tab === 'sync' && hasPending(sync) && <b>{sync.waiting + sync.failed.length + sync.conflicts.length}</b>}
             </button>
           ))}
@@ -468,6 +481,31 @@ export default function SettingsPanel({
         {status}
         {localAccount && <p className="set-note">{t('本机账号同步说明')}</p>}
         {account && !onlineAccount && <button className="iconbtn" onClick={() => setSection('account')}>{t('登录后同步')}</button>}
+        {account && !localAccount && <details className="pending-removals" key={account.username} open={expandCancellations}>
+          <summary>{t('待取消收藏')} · {cancellations.length}
+            {remind && <span className="removal-dot" aria-hidden="true" />}
+          </summary>
+          {cancellations.length === 0 ? <p>{t('暂无待取消的收藏。')}</p> : <>
+            <p>{t('这些作品已在本地取消收藏。若要在 Bangumi 上也取消收藏，请用 @{user} 登录网站操作。', { user: account.username })}</p>
+            <p>{t('「恢复本地收藏」会将 Bangumi 当前的收藏状态同步到本地，网站上的收藏状态不变。')}</p>
+            {!online && <p>{t('联网后可继续处理。')}</p>}
+            <ul>
+              {cancellations.map(({ id, changed, was }) => <li key={id} aria-busy={sync.reviewing === id}>
+                <div>
+                  <strong>{nameOf(id)}</strong>
+                  {changed ? <small className="err">{t('Bangumi 收藏已变更')}</small> :
+                    !was && <small>{t('待核对 Bangumi 收藏')}</small>}
+                </div>
+                <div className="removal-actions">
+                  <button className="iconbtn" disabled={!online || !onlineAccount || sync.switching}
+                    onClick={() => onVisitCancellation(id)}>{t('前往 Bangumi')}</button>
+                  <button className="iconbtn" disabled={!online || !onlineAccount || locked || sync.reviewing !== undefined}
+                    onClick={() => onRestoreCancellation(id)}>{sync.reviewing === id ? t('正在核对…') : t('恢复本地收藏')}</button>
+                </div>
+              </li>)}
+            </ul>
+          </>}
+        </details>}
         {!!sync.pending?.length && <details className="queue-list">
           <summary>{t('查看待上传条目')} · {sync.pending.length}</summary>
           {sync.pending.map((id) => <div key={id}>{nameOf(id)} · #{id}</div>)}

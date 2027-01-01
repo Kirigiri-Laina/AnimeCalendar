@@ -149,6 +149,7 @@ export interface Remote {
 /** 出现分歧时才单独查询的信息 */
 export interface Probe {
   gone: Set<number> // 单独查询后确认不在收藏中的条目
+  restore?: number // 用户要求从刚读到的 Bangumi 收藏恢复本地状态
 }
 export const NO_PROBE: Probe = { gone: new Set() }
 
@@ -172,19 +173,25 @@ export function reconcile(tracking: Tracking, remote: Remote, ledger: Ledger, pr
         if (probe.gone.has(id)) {
           delete t.cancelled[id]
           ledger.drop(id)
-        } else if (!remote.partial) out.needGone.push(id)
+        } else out.needGone.push(id)
         continue
       }
-      if (!reopened(t, id, r, ledger)) {
-        if (t.cancelled[id].was === undefined) t.cancelled[id] = { ...t.cancelled[id], was: Ledger.whole(id, r) }
-        if (TYPE_TO_STATUS[r.type]) t.status[id] = TYPE_TO_STATUS[r.type]!
-        ledger.agree(id, 'type', r.type)
-        compare(out, id, r, ledger, now)
-        delete t.status[id]
+      const pending = t.cancelled[id]
+      const restoring = probe.restore === id
+      if (restoring) delete t.cancelled[id]
+      else if (pending.changed || changedAfterCancellation(t, id, r, ledger)) {
+        // 用户选择恢复或前往网页处理之前，不自动重新收藏，也不覆盖任一端的改动。
+        t.cancelled[id] = { ...pending, changed: true }
         continue
+      } else if (pending.was === undefined) {
+        t.cancelled[id] = { ...pending, was: Ledger.whole(id, r) }
       }
-      delete t.cancelled[id]
-      ledger.agree(id, 'type', 0) // 使状态按 bgm 新标记的内容处理
+      // 收藏状态由网站决定。进度等字段按原有规则合并，恢复时无需再上传一次状态。
+      if (TYPE_TO_STATUS[r.type]) t.status[id] = TYPE_TO_STATUS[r.type]!
+      ledger.agree(id, 'type', r.type)
+      compare(out, id, r, ledger, now)
+      if (!restoring) delete t.status[id]
+      continue
     } else if (t.cancelled[id]) delete t.cancelled[id]
     if (r) compare(out, id, r, ledger, now)
     else missing(out, id, remote.partial, ledger, probe)
@@ -192,8 +199,8 @@ export function reconcile(tracking: Tracking, remote: Remote, ledger: Ledger, pr
   return out
 }
 
-/** 取消追番后 bgm 上的内容又有修改,例如重新标记,此时应恢复显示 */
-function reopened(t: Tracking, id: number, r: RemoteRow, ledger: Ledger): boolean {
+/** 内容变化，或网站在本机取消后重新标记了同一状态。 */
+function changedAfterCancellation(t: Tracking, id: number, r: RemoteRow, ledger: Ledger): boolean {
   const { at, was } = t.cancelled[id]
   return (was !== undefined && was !== Ledger.whole(id, r)) || r.at > Math.max(at, ledger.wroteAt(id)) + CLOCK_SLACK
 }

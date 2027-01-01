@@ -34,7 +34,7 @@ interface Props {
   onResizeEnd: (w: number | null) => void // null = 收起
   onTag?: (tag: string) => void
   onOpen: (id: number, occurrence?: Occurrence) => void
-  onSetStatus: (id: number, s: WatchStatus | null) => void
+  onSetStatus: (id: number, s: WatchStatus | null, draft?: boolean) => void
   onSetWatched: (id: number, n: number) => void
   onSetRate: (id: number, rate: number) => void
   onSetMemo: (id: number, memo: CollectMemo) => void

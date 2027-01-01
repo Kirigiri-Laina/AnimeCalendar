@@ -348,3 +348,56 @@ test('经用户确认的本机字段导入写到目标 Bangumi 账号，来源�
   await a.e.switchProfile({ kind: 'local', id: 'local:default', username: 'local:default', nickname: '本机账号', token: '', remember: true })
   assert.deepEqual([a.rec().status[1], a.rec().watched[1], a.rec().rates[1]], ['watching', 6, 9])
 })
+
+test('离线取消按 Bangumi 账号持久化，不阻塞退出，不向其他账号或本机账号泄露', async () => {
+  const d = device()
+  const a = await d.open()
+  await a.e.switchProfile(account(1, true))
+  await a.e.sync()
+  d.bgm.offline = true
+  a.e.cancelCollection(1, '原账号作品')
+  assert.equal(await a.prepareExit(a.e, 'auto'), 'ready')
+  const b = await d.open()
+  assert.equal(b.rec().cancelled[1].title, '原账号作品')
+  assert.equal(b.rec().status[1], undefined)
+  await b.e.switchProfile({ kind: 'local', id: 'local:default', username: 'local:default', nickname: '本机账号', token: '', remember: true })
+  assert.deepEqual(b.rec().cancelled, {})
+  b.e.setStatus(1, 'watching')
+  b.e.cancelCollection(1)
+  assert.deepEqual(b.rec().cancelled, {})
+  d.bgm.offline = false
+  await b.e.switchProfile(account(2))
+  await b.e.sync()
+  assert.deepEqual(b.rec().cancelled, {})
+  await b.e.switchProfile(account(1))
+  await b.e.sync()
+  assert.equal(b.rec().cancelled[1].title, '原账号作品')
+  d.bgm.remove(account(1).token, 1)
+  await b.e.sync()
+  assert.deepEqual(b.rec().cancelled, {})
+  await b.disk.flushDisk()
+  assert.deepEqual((await d.open()).rec().cancelled, {})
+})
+
+test('核对途中切换账号，原账号的回复不会改动新账号', async () => {
+  const d = device()
+  const a = await d.open()
+  await a.e.switchProfile(account(1))
+  await a.e.sync()
+  a.e.cancelCollection(1)
+  let release, reached
+  const pending = new Promise(resolve => { reached = resolve })
+  d.bgm.gate = async r => {
+    if (!r.path.endsWith('collections/1')) return
+    d.bgm.gate = null
+    reached()
+    await new Promise(resolve => { release = resolve })
+  }
+  const checking = a.e.reviewCancellation(1, true)
+  await pending
+  await a.e.switchProfile(account(2))
+  await a.e.sync()
+  release()
+  assert.equal(await checking, 'stale')
+  assert.deepEqual([a.rec().owner, a.rec().status, a.rec().cancelled], ['user2', {}, {}])
+})

@@ -18,6 +18,7 @@ import { swapTracking, type LocalStore } from './store'
 export interface SyncState extends PushSummary {
   account: BgmAccount | null
   busy: boolean
+  reviewing?: number // 网页返回后的单条核对不参与退出前同步
   switching?: boolean
   pending?: number[]
   at?: number // 上次同步完成的时刻
@@ -35,7 +36,13 @@ const MAX_PROBES = 30
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+export type CancellationResult = 'restored' | 'gone' | 'pending' | 'changed' | 'failed' | 'stale'
+
 interface Session {
+  webVisits: Map<number, number>
+  syncVersion: number
+  lastProbe?: number
+  review?: Promise<CancellationResult>
   box: Outbox
   syncing: Promise<void> | null
   refreshing: Promise<BgmAccount | null> | null
@@ -93,6 +100,7 @@ export class SyncEngine {
       return
     }
     const s: Session = {
+      webVisits: new Map(), syncVersion: 0,
       box: new Outbox(username,
         (id, state, sent) => this.session === s && this.confirmed(username, id, state, sent),
         (id) => this.checkOne(s, id)),
@@ -142,7 +150,7 @@ export class SyncEngine {
   private end() {
     clearTimeout(this.timer)
     this.session = null
-    this.set({ account: null, busy: false, switching: false, pending: [], waiting: 0, failed: [], conflicts: [], at: undefined, pushed: undefined, partial: undefined, error: undefined })
+    this.set({ account: null, busy: false, reviewing: undefined, switching: false, pending: [], waiting: 0, failed: [], conflicts: [], at: undefined, pushed: undefined, partial: undefined, error: undefined })
   }
 
   /** 先停旧会话，落盘后才切换。切换失败仍使用原账号。 */
@@ -247,6 +255,7 @@ export class SyncEngine {
       if (!force || s.full) return s.syncing
       return s.syncing.then(() => this.session === s ? this.sync(true) : undefined)
     }
+    s.syncVersion++
     s.full = force
     s.syncing = this.run(s, force).finally(() => {
       s.syncing = null
@@ -262,7 +271,8 @@ export class SyncEngine {
       const acc = await this.usable(s)
       if (!acc) return
       this.claim(acc.username) // 登录期间导入了别人的备份
-      const remote = await pullCollections(acc, force ? 'full' : 'fresh', alive, (r) => s.box.overlayAcks(r))
+      const cancelled = new Set(Object.keys(this.local.get().tracking.cancelled).map(Number))
+      const remote = await pullCollections(acc, force ? 'full' : 'fresh', alive, (r) => s.box.overlayAcks(r), cancelled)
       await this.probe(s, acc, remote, alive)
       if (!alive()) return
       s.box.overlayAcks(remote)
@@ -282,15 +292,18 @@ export class SyncEngine {
   private async probe(s: Session, acc: BgmAccount, remote: RemotePull, alive: () => boolean) {
     s.probe = { gone: new Set() }
     const { needGone } = reconcile(this.local.get().tracking, remote, new Ledger(acc.username), s.probe, Date.now())
-    for (const id of needGone.slice(0, MAX_PROBES)) {
+    // 未读全或连续失败的条目可能反复出现，轮换起点，避免后面的作品一直无法核对。
+    const offset = needGone.length > MAX_PROBES && s.lastProbe !== undefined ? needGone.indexOf(s.lastProbe) + 1 : 0
+    const candidates = offset ? [...needGone.slice(offset), ...needGone.slice(0, offset)] : needGone
+    for (const id of candidates.slice(0, MAX_PROBES)) {
+      s.lastProbe = id
       if (!alive()) return
       try {
         const row = await fetchRow(acc, id)
         if (!alive()) return
-        if (row) {
-          remote.rows[id] = row
-          rememberRow(acc.username, id, row)
-        } else s.probe.gone.add(id)
+        rememberRow(acc.username, id, row)
+        if (row) remote.rows[id] = row
+        else s.probe.gone.add(id)
       } catch (e) {
         if (e instanceof BgmAuthError) throw e
       }
@@ -303,10 +316,64 @@ export class SyncEngine {
     if (!acc || this.session !== s || !Number.isSafeInteger(id) || id <= 0) throw Error('Invalid write target')
     const row = await fetchRow(acc, id)
     if (this.session !== s) throw Error('Inactive account')
+    if (!s.box.pending().includes(id)) return null
     rememberRow(acc.username, id, row)
     const remote = { rows: row ? { [id]: row } : {}, partial: false }
     this.apply(s, acc.username, remote, id, { gone: new Set(row ? [] : [id]) })
     return row?.ep ?? null
+  }
+
+  /** 只核对用户实际打开过的作品。网页与应用的登录相互独立，打开页面不代表已移除。 */
+  noteCancellationVisit(id: number) {
+    const entry = this.local.get().tracking.cancelled[id]
+    if (entry) this.session?.webVisits.set(id, entry.at)
+  }
+
+  async reviewCancellation(id: number, restore = false): Promise<CancellationResult> {
+    const s = this.session
+    const pending = this.local.get().tracking.cancelled[id]
+    if (!s || !pending || !Number.isSafeInteger(id) || id <= 0) return 'stale'
+    const current = () => {
+      const t = this.local.get().tracking
+      return this.session === s && !this.state.switching && t.owner === this.state.account?.username &&
+        t.cancelled[id]?.at === pending.at && !t.status[id]
+    }
+    // 避免全量同步的旧快照覆盖从网页返回后读到的结果。
+    while (s.syncing || s.review) await (s.syncing ?? s.review)
+    if (!current()) return 'stale'
+    const read = async (): Promise<CancellationResult> => {
+      try {
+        const version = s.syncVersion
+        const acc = await this.usable(s)
+        if (!current()) return 'stale'
+        if (!acc) return 'failed'
+        const row = await fetchRow(acc, id)
+        if (this.session !== s) return 'stale'
+        this.local.pull()
+        if (!current()) return 'stale'
+        // 常规同步优先。若读取期间有新一轮同步，等它完成再核对，避免应用旧结果。
+        if (version !== s.syncVersion) {
+          while (s.syncing) await s.syncing
+          return current() ? read() : 'stale'
+        }
+        rememberRow(acc.username, id, row)
+        this.apply(s, acc.username, { rows: row ? { [id]: row } : {}, partial: false }, id,
+          { gone: new Set(row ? [] : [id]), restore: restore ? id : undefined })
+        if (!row) return 'gone'
+        if (restore) return 'restored'
+        return this.local.get().tracking.cancelled[id]?.changed ? 'changed' : 'pending'
+      } catch (e) {
+        if (!current()) return 'stale'
+        if (e instanceof BgmAuthError) this.lost('invalid')
+        return 'failed'
+      }
+    }
+    s.review = read().finally(() => {
+      s.review = undefined
+      if (this.session === s) this.set({ reviewing: undefined })
+    })
+    this.set({ reviewing: id })
+    return s.review
   }
 
   /** 未查到且未确认删除的条目，保留其原有队列和冲突。 */
@@ -417,7 +484,7 @@ export class SyncEngine {
       if (this.local.get().settings.syncEdits) void this.flush()
     }, this.debounce)
   }
-  async flush() {
+  async flush(): Promise<void> {
     const s = this.session
     if (!s || !this.state.account?.token || !s.box.waiting().length) return
     s.writing++
@@ -445,13 +512,26 @@ export class SyncEngine {
       const minutes = settings().syncInterval
       if (active() && minutes && Date.now() - this.triedAt >= minutes * 60_000) void this.sync()
     }
+    const checkVisits = () => {
+      const s = this.session
+      if (!s || !active() || !this.state.account?.token) return
+      for (const [id, at] of s.webVisits) {
+        s.webVisits.delete(id)
+        if (this.local.get().tracking.cancelled[id]?.at === at) void this.reviewCancellation(id)
+      }
+    }
     const focus = () => {
+      checkVisits()
       if (settings().syncFocus && active() && Date.now() - this.triedAt >= 5 * 60_000) void this.sync()
     }
-    const online = () => { if (settings().syncOnline) void this.sync() }
+    const online = () => {
+      checkVisits()
+      if (settings().syncOnline) void this.sync()
+    }
     const visibility = () => {
       if (!android) return focus()
       if (!document.hidden) {
+        checkVisits()
         if (settings().syncFocus && active() && this.state.waiting) void this.sync()
         else focus()
         return
@@ -513,30 +593,50 @@ export class SyncEngine {
   }
 
   setStatus = (id: number, s: WatchStatus | null) => {
-    if (!s) return this.cancel(id)
+    if (!s) return this.cancelCollection(id)
     this.edit(id, ['type'], (t) => ({ status: put(t.status, id, s), cancelled: put(t.cancelled, id, undefined) }))
     this.push(id, { type: STATUS_TO_TYPE[s] })
   }
 
-  /** 取消追番。bgm API 不能删除收藏,因此记录当时的内容,同步时据此保持取消;尚未写回的状态修改同时撤回。 */
-  private cancel(id: number) {
-    const { owner } = this.local.get().tracking
-    const pull = this.session && owner ? lastPull(owner) : null
-    const ledger = owner ? new Ledger(owner) : null
-    const row = pull?.rows[id]
-    const absent = pull ? !row && !pull.partial : !!ledger?.ids().length && !ledger.has(id) // bgm 上没有这条收藏,不需要取消记录
-    const was = row ? Ledger.whole(id, row) : ledger?.whole(id)
+  /** 完整快照和同步基准都没有记录的本机新增条目，可直接撤回尚未发出的收藏。 */
+  cancellationTarget(id: number) {
+    const { account, busy } = this.state
+    if (!this.session || !account) return 'local'
+    if (this.state.conflicts.some(c => c.id === id && c.field === 'type' && c.remote === 0)) return 'gone'
+    const tracking = this.local.get().tracking
+    if (!busy && tracking.edited[id]?.type !== undefined) {
+      const pull = lastPull(account.username)
+      if (pull && !pull.partial && !pull.rows[id] && !new Ledger(account.username).has(id)) return 'unsent'
+    }
+    return 'bangumi'
+  }
+
+  cancelCollection(id: number, title?: string) {
+    const { account, switching } = this.state
+    const tracking = this.local.get().tracking
+    if (!tracking.status[id] || switching || (account && tracking.owner && tracking.owner !== account.username)) return
+    const target = this.cancellationTarget(id)
+    const owner = target === 'bangumi' ? account?.username : undefined
+    if (target === 'gone' && account) {
+      // 网站删除与本地编辑发生冲突时，用户取消本地状态即接受删除，保留已保存的其他字段。
+      const ledger = new Ledger(account.username)
+      ledger.drop(id)
+      ledger.save()
+    }
+    const row = owner ? lastPull(owner)?.rows[id] : undefined
+    const was = row ? Ledger.whole(id, row) : owner ? new Ledger(owner).whole(id) : undefined
     this.edit(id, [], (t) => {
       const { type: _, ...rest } = t.edited[id] ?? {}
       return {
+        owner: t.owner ?? account?.username,
         status: put(t.status, id, undefined),
         edited: put(t.edited, id, Object.keys(rest).length ? rest : undefined),
-        cancelled: put(t.cancelled, id, absent ? undefined : { at: Date.now(), was }),
+        cancelled: put(t.cancelled, id, owner ? { at: Date.now(), was, title } : undefined),
       }
     })
     if (!this.session) return
     this.session.box.cancelStatus(id)
-    this.set(this.session.box.summary())
+    this.set({ ...this.session.box.summary(), conflicts: this.state.conflicts.filter(c => c.id !== id || c.field !== 'type') })
   }
 
   setWatched = (id: number, ep: number) => {

@@ -2,7 +2,7 @@ import { COLLECTION_STATES } from '../lib/collection'
 import { FORMATS, RELEASES, formatOf, jstDay, releaseMode } from '../lib/release'
 import { fmtSeason } from '../lib/seasons'
 import Icon from './Icon'
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { getDisk, subscribeDisk } from '../lib/persistence'
 import type { AirFix, CollectMemo, FriendsMap, Settings, Show, Tracking, WatchStatus } from '../types'
 import CachedCover from './CachedCover'
@@ -37,7 +37,7 @@ interface Props {
   period?: Period
   friendsMap: FriendsMap
   hasLocalOverride: boolean
-  onSetStatus: (id: number, s: WatchStatus | null) => void
+  onSetStatus: (id: number, s: WatchStatus | null, draft?: boolean) => void
   onSetWatched: (id: number, n: number) => void
   onSetRate: (id: number, rate: number) => void
   onSetMemo: (id: number, patch: CollectMemo) => void // 只含改过的字段,空值 = 清空
@@ -75,6 +75,7 @@ export function DetailBody(props: Props) {
   } = props
   const [info, setInfo] = useState<SubjectInfo | null>(null)
   const [editingFix, setEditingFix] = useState(false)
+  const [draft, setDraft] = useState(false)
   const [hoverRate, setHoverRate] = useState(0)
   // B 站 PV 可选内嵌预览;主入口仍是新标签页跳转
 
@@ -185,7 +186,7 @@ export function DetailBody(props: Props) {
                 key={b.k}
                 aria-pressed={status === b.k}
                 className={status === b.k ? `on-${b.k}` : ''}
-                onClick={() => onSetStatus(show.id, status === b.k ? null : b.k)}
+                onClick={() => onSetStatus(show.id, status === b.k ? null : b.k, draft)}
               >
                 {t(b.label)}
               </button>
@@ -255,6 +256,7 @@ export function DetailBody(props: Props) {
             <MemoForm
               key={show.id}
               memo={tracking.memos[show.id]}
+              onDirty={setDraft}
               hotTags={info?.hotTags ?? show.tags ?? []}
               myTags={myFrequentTags(tracking)}
               stored={stored}
@@ -451,12 +453,14 @@ function MemoForm({
   memo,
   hotTags,
   myTags,
+  onDirty,
   stored,
   onSave,
 }: {
   memo?: CollectMemo
   hotTags: string[]
   myTags: string[]
+  onDirty: (dirty: boolean) => void
   stored: boolean
   onSave: (m: CollectMemo) => void
 }) {
@@ -470,6 +474,7 @@ function MemoForm({
   const parsedTags = useMemo(() => splitTags(tagsText), [tagsText])
   const { patch, overTags } = memoEdits(base, { tags: parsedTags, comment: comment.trim(), private: priv })
   const dirty = Object.keys(patch).length > 0
+  useLayoutEffect(() => { onDirty(dirty) }, [dirty, onDirty])
   // 表单开着时记录变了(同步拉到新内容):没动过的字段跟着更新,正在改的留着
   if (memo !== base) {
     setBase(memo)

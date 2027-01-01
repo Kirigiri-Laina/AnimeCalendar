@@ -1475,6 +1475,7 @@ button.mg-day:hover { background: var(--pink-soft); color: var(--pink-strong); }
 /* 分组横排:组名(年份)在左,四个季度排在同一行 */
 .dd-menu.inline { min-width: 250px; }
 .dd-group.inline { display: flex; align-items: center; gap: 2px; padding: 1px 2px; }
+.season-sel .dd-group.inline { display: grid; grid-template-columns: 48px repeat(4, minmax(0, 1fr)); }
 .dd-group.inline .dd-gl { width: 48px; flex-shrink: 0; padding: 0 6px; font-size: 12px; color: var(--text-soft); }
 .dd-group.inline .dd-opt { flex: 1 1 0; padding: 4px 6px; text-align: center; }
 .dd-group.inline .dd-opt.on { background: var(--pink); color: var(--accent-ink); }
@@ -2254,6 +2255,44 @@ button.m-title:hover, button.m-title[aria-expanded='true'] { background: var(--h
 .exit-overlay { z-index: 1000; }
 .exit-modal { max-width: 440px; font-size: 14px; }
 .exit-modal .set-row { justify-content: flex-end; }
+dialog.collection-check {
+  position: fixed; margin: auto; width: min(440px, 100% - 32px); max-height: 88dvh;
+  color: var(--text); overflow-wrap: anywhere; border-radius: 16px; line-height: 1.6;
+}
+.collection-check::backdrop { background: var(--overlay); }
+.collection-check #remove-effects:empty { margin-top: 16px; }
+.collection-check .draft-warning { color: var(--red); }
+.collection-check .iconbtn, .pending-removals .iconbtn { min-height: 36px; height: auto; max-width: 100%; white-space: normal; }
+.settings-button { position: relative; }
+.removal-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+.settings-button .removal-dot { position: absolute; right: 1px; top: 1px; }
+.pending-removals { margin: 12px 0; font-size: 13px; }
+.pending-removals summary { padding: 8px 0; font-weight: 600; cursor: pointer; }
+.pending-removals summary .removal-dot { margin-left: 6px; vertical-align: 1px; }
+.pending-removals p { color: var(--text-soft); margin: 0 0 8px; overflow-wrap: anywhere; }
+.pending-removals ul { list-style: none; margin: 0; padding: 0; }
+.pending-removals li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0;
+  border-top: 1px solid var(--border-soft); overflow-wrap: anywhere;
+}
+.pending-removals li > div:first-child { flex: 1 1 180px; min-width: 0; }
+.pending-removals small { color: var(--text-soft); font-size: 12px; display: block; }
+.removal-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.removal-toast {
+  position: fixed; z-index: 90; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 32px); padding: 10px 14px; display: flex; gap: 10px; align-items: center;
+  font-size: 14px; line-height: 1.5; border-radius: 12px; color: var(--text); background: var(--raise);
+  border: 1px solid var(--edge); box-shadow: 0 4px 18px #0002;
+}
+.removal-toast .iconbtn { flex: none; color: var(--pink-strong); }
+@media (max-width: 520px) {
+  .collection-check .set-row:has(button:nth-child(3)) { display: grid; grid-template-columns: auto auto; justify-content: stretch; }
+  .collection-check .set-row button:nth-child(3) { grid-column: 1 / -1; }
+  .removal-toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+.collection-check .modal-t { min-height: 56px; height: auto; padding-block: 12px; }
+.collection-records { display: flex; flex-wrap: wrap; gap: 6px; }
+.collection-records span { background: var(--fill); border-radius: 6px; padding: 2px 8px; font-size: 13px; }
 .prefs-modal {
   max-width: 800px; height: min(588px, 92vh); padding: 0; overflow: hidden;
   display: grid; grid-template-columns: 166px minmax(0, 1fr); color: var(--text);

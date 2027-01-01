@@ -445,7 +445,7 @@ test('加一集时 bgm 上已经看到更后面:保留双方进度和上次基�
 
 // ── 取消追番、在 bgm 上删除 ─────────────────────────────────────
 
-test('取消追番:之后同步不恢复;在 bgm 上重新标记后恢复', async (t) => {
+test('本地取消后不自动恢复，网站有变更时等待用户选择', async (t) => {
   const { bgm, e, rec } = await open()
   bgm.put('t', 1, { type: 3, ep: 3, rate: 8 })
   await e.sync()
@@ -456,7 +456,11 @@ test('取消追番:之后同步不恢复;在 bgm 上重新标记后恢复', asyn
   assert.deepEqual([rec().status[1], bgm.row('t', 1).type, bgm.log.filter(isWrite).length], [undefined, 3, 0])
   bgm.put('t', 1, { type: 1 })
   await e.sync(true)
+  assert.equal(rec().status[1], undefined)
+  assert.equal(rec().cancelled[1].changed, true)
+  assert.equal(await e.reviewCancellation(1, true), 'restored')
   assert.deepEqual([rec().status[1], rec().cancelled], ['wish', {}])
+  assert.equal(bgm.log.filter(isWrite).length, 0)
 })
 
 test('取消追番:内容没变但在 bgm 上又点了一次,也算重新标记;退出再登录仍记得取消过', async (t) => {
@@ -470,7 +474,8 @@ test('取消追番:内容没变但在 bgm 上又点了一次,也算重新标记;
   later(t, HOUR)
   bgm.put('t', 1, { type: 3 })
   await e.sync(true)
-  assert.equal(rec().status[1], 'watching')
+  assert.equal(rec().status[1], undefined)
+  assert.equal(rec().cancelled[1].changed, true)
 })
 
 test('取消前刚改的评分照发,不会因此被当成 bgm 上有新改动', async () => {
@@ -867,7 +872,7 @@ test('从 Bangumi 读取搁置，编辑评分不重复发状态，恢复在看�
   assert.deepEqual(bgm.timeline, [])
 })
 
-test('直接新建搁置用 POST，取消本机显示不删除远端，远端改成看过后恢复', async () => {
+test('直接新建搁置用 POST，取消本机显示不删除远端，远端改成看过后可恢复', async () => {
   const { bgm, e, rec } = await open()
   await e.sync()
   e.setStatus(1, 'hold')
@@ -881,6 +886,8 @@ test('直接新建搁置用 POST，取消本机显示不删除远端，远端改
   assert.equal(bgm.row('t', 1).type, 4)
   bgm.put('t', 1, { type: 2 })
   await e.sync()
+  assert.equal(rec().cancelled[1].changed, true)
+  assert.equal(await e.reviewCancellation(1, true), 'restored')
   assert.equal(rec().status[1], 'done')
   assert.equal(rec().cancelled[1], undefined)
   assert.equal(bgm.log.filter(isWrite).length, 1)
@@ -901,4 +908,168 @@ test('同一条目在本机搁置、远端抛弃时，等待选择后只提交�
   assert.deepEqual(bgm.timeline, [{ id: 1, type: 4 }])
   assert.equal(bgm.row('t', 1).ep, 3)
   assert.equal(e.get().waiting, 0)
+})
+
+test('本机新增且尚未上传的收藏直接撤回，不产生待取消或退出提醒', async () => {
+  const { bgm, e, rec } = await open()
+  await e.sync()
+  e.setStatus(1, 'wish')
+  assert.equal(e.cancellationTarget(1), 'unsent')
+  e.cancelCollection(1, '新作')
+  await e.flush()
+  assert.deepEqual([rec().status, rec().cancelled, e.get().waiting], [{}, {}, 0])
+  assert.equal(bgm.log.filter(isWrite).length, 0)
+})
+
+test('网页返回仅核对指定作品，失败或仍有收藏时保留，确认已移除后再清理', async () => {
+  const { bgm, e, rec } = await open()
+  bgm.put('t', 1, { type: 2, ep: 4, rate: 7 })
+  bgm.put('t', 2, { type: 1 })
+  await e.sync()
+  e.cancelCollection(1, '旧作')
+  e.cancelCollection(2, '新作')
+  const before = bgm.log.length
+  assert.equal(await e.reviewCancellation(1), 'pending')
+  assert.equal(bgm.log.length, before + 1)
+  assert.equal(rec().cancelled[1].title, '旧作')
+  bgm.offline = true
+  assert.equal(await e.reviewCancellation(1, true), 'failed')
+  assert.ok(rec().cancelled[1])
+  bgm.offline = false
+  bgm.remove('t', 1)
+  assert.equal(await e.reviewCancellation(1, true), 'gone')
+  assert.deepEqual([rec().status, Object.keys(rec().cancelled), rec().watched[1], rec().rates[1]], [{}, ['2'], 4, 7])
+  await e.sync()
+  assert.equal(bgm.row('t', 1), undefined)
+  assert.equal(bgm.log.filter(isWrite).length, 0)
+})
+
+test('恢复网站最新状态时，进度随网站更新，两端都有修改的评分仍交给用户选择', async () => {
+  const { bgm, e, rec } = await open()
+  bgm.put('t', 1, { type: 3, rate: 7, ep: 2 })
+  await e.sync()
+  e.setRate(1, 8)
+  e.cancelCollection(1)
+  bgm.put('t', 1, { type: 4, rate: 9, ep: 4 })
+  await e.sync()
+  assert.deepEqual([rec().status[1], rec().cancelled[1].changed, rec().rates[1]], [undefined, true, 8])
+  assert.equal(bgm.log.filter(isWrite).length, 0)
+  assert.equal(await e.reviewCancellation(1, true), 'restored')
+  assert.deepEqual([rec().status[1], rec().watched[1], rec().rates[1], rec().cancelled], ['hold', 4, 8, {}])
+  assert.equal(e.get().conflicts[0].field, 'rate')
+  assert.equal(bgm.row('t', 1).rate, 9)
+})
+
+test('单条核对期间重新收藏，过期响应不能覆盖新状态', async () => {
+  const { bgm, e, rec } = await open()
+  bgm.put('t', 1, { type: 3 })
+  await e.sync()
+  e.cancelCollection(1)
+  const gate = hold(bgm, req => req.path.endsWith('collections/1'))
+  const checking = e.reviewCancellation(1, true)
+  await gate.arrived
+  e.setStatus(1, 'wish')
+  gate.release()
+  assert.equal(await checking, 'stale')
+  assert.deepEqual([rec().status[1], rec().cancelled], ['wish', {}])
+  await e.flush()
+  assert.equal(bgm.row('t', 1).type, 1)
+})
+
+test('旧的看过记录不会因增量缓存而一直留在待取消列表', async () => {
+  const { bgm, e, rec } = await open()
+  bgm.put('t', 1, { type: 2, at: Date.now() - 10 * 24 * HOUR })
+  await e.sync()
+  e.setStatus(1, null)
+  bgm.remove('t', 1)
+  await e.sync()
+  assert.deepEqual(rec().cancelled, {})
+  assert.equal(bgm.count('GET', /collections\/1$/), 1)
+})
+
+test('网页返回核对独立于常规同步间隔，同一次返回只查一次，不打开未访问的条目', async () => {
+  const { bgm, e, store, rec } = await open()
+  for (const id of [1, 2]) bgm.put('t', id, { type: 3 })
+  await e.sync()
+  for (const id of [1, 2]) e.cancelCollection(id)
+  store.update({ settings: { ...store.get().settings, syncStartup: false, syncFocus: false } })
+  const old = [globalThis.window, globalThis.document]
+  globalThis.window = new EventTarget()
+  globalThis.document = new EventTarget()
+  const stop = e.start()
+  try {
+    e.noteCancellationVisit(1)
+    bgm.remove('t', 1)
+    const gate = hold(bgm, r => r.path.endsWith('collections/1'))
+    const done = new Promise(resolve => {
+      const off = e.subscribe(() => {
+        if (e.get().reviewing === undefined) { off(); resolve() }
+      })
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+    await gate.arrived
+    gate.release()
+    await done
+    assert.deepEqual(Object.keys(rec().cancelled), ['2'])
+    assert.equal(bgm.count('GET', /collections\/1$/), 1)
+    assert.equal(bgm.count('GET', /collections\/2$/), 0)
+    assert.equal(bgm.log.filter(isWrite).length, 0)
+  } finally {
+    stop()
+    ;[globalThis.window, globalThis.document] = old
+  }
+})
+
+test('网页核对未返回时，其他作品能上传，自动退出不等待这条只读查询', async () => {
+  const { bgm, e } = await open()
+  const { prepareExit } = await load('/src/lib/exit.ts')
+  bgm.put('t', 1, { type: 1 })
+  bgm.put('t', 2, { type: 3 })
+  await e.sync()
+  e.cancelCollection(1)
+  const gate = hold(bgm, r => r.path.endsWith('collections/1'))
+  const checking = e.reviewCancellation(1)
+  await gate.arrived
+  try {
+    assert.equal(e.get().reviewing, 1)
+    assert.equal(e.get().busy, false)
+    e.setRate(2, 6)
+    await e.flush()
+    assert.equal(bgm.row('t', 2).rate, 6)
+    assert.equal(await prepareExit(e, 'auto', 200), 'ready')
+    assert.equal(e.get().reviewing, 1)
+  } finally { gate.release() }
+  assert.equal(await checking, 'pending')
+})
+
+test('慢速单条核对与手动同步重叠时，已确认的网页删除不会被旧响应恢复', async () => {
+  const { bgm, e, rec } = await open()
+  bgm.put('t', 1, { type: 2 })
+  await e.sync()
+  e.cancelCollection(1)
+  const gate = hold(bgm, req => req.path.endsWith('collections/1'))
+  const checking = e.reviewCancellation(1, true)
+  await gate.arrived
+  bgm.remove('t', 1)
+  await e.sync(true)
+  gate.release()
+  assert.equal(await checking, 'stale')
+  assert.deepEqual([rec().status, rec().cancelled], [{}, {}])
+  assert.equal(bgm.log.filter(isWrite).length, 0)
+})
+
+test('网站已确认删除且本地还有修改，再取消本地状态无需加入待处理列表', async () => {
+  const { bgm, e, rec } = await open()
+  bgm.put('t', 1, { type: 3, rate: 4 })
+  await e.sync()
+  e.setRate(1, 7)
+  bgm.remove('t', 1)
+  await e.sync(true)
+  assert.equal(e.get().conflicts[0].remote, 0)
+  assert.equal(e.cancellationTarget(1), 'gone')
+  e.cancelCollection(1)
+  await e.sync(true)
+  assert.deepEqual([rec().status, rec().cancelled, e.get().conflicts, rec().rates[1]], [{}, {}, [], 7])
+  assert.equal(bgm.log.filter(isWrite).length, 0)
 })

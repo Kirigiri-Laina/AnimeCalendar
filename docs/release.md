@@ -1,15 +1,19 @@
-**追番日历 v2.6.0** 新增应用内更新。升级到这一版后，今后可以直接在应用中下载、校验并安装新版本。Windows 和 Mac 会重启应用，Android 需要在系统安装器中确认。
+**追番日历 v2.7.0** 修复了换季时上一季暂时从季度菜单消失的问题，并新增「待取消收藏」列表。
+
+- 季度菜单按所设时区和凌晨归属切换。上一季直接进入往季列表，无需等待归档。浏览列表以外的季度时，菜单会临时显示该季度。
+- 两种账号取消收藏时都会请你确认。已保存的个人记录会保留。
+- 使用 Bangumi 账号时，可前往网页完成取消。选择「仅在本地取消」或离线取消后，可在「设置 → 同步 → 待取消收藏」中前往网站取消收藏，或点「恢复本地收藏」将网站上的当前收藏状态同步到本地。应用会在联网时显示红点，返回应用后核对网站状态。
 
 ## 从旧版升级
 
-**v2.5.0 及更早版本仍需手动升级一次。** 电脑上先退出旧版，再替换程序。Android 请直接覆盖安装，卸载会清除本机记录和待同步的改动。原有账号、追番进度、筛选和设备偏好继续使用原来的数据目录。
+v2.6.0 可在「设置 → 通用 → 版本更新」中检查更新。**v2.5.0 及更早版本仍需手动升级一次。** 电脑上先退出旧版，再替换程序。Android 请直接覆盖安装，卸载会清除本机记录和待同步的改动。原有账号、追番进度、筛选和设备偏好继续使用原来的数据目录。
 
 | 设备 | 本次下载 |
 | --- | --- |
-| Windows 10 / 11 x64 | [便携 ZIP](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/download/v2.6.0/AnimeCalendar-Windows-x64.zip)，解压到可写目录后运行 AnimeCalendar.exe |
-| Mac，Apple 芯片 | [arm64 DMG](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/download/v2.6.0/AnimeCalendar-macOS-arm64.dmg)，将应用复制到「应用程序」 |
-| Mac，Intel 处理器 | [x64 DMG](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/download/v2.6.0/AnimeCalendar-macOS-x64.dmg)，安装步骤同上 |
-| Android 8.0 及以上，64 位 ARM | [签名 APK](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/download/v2.6.0/AnimeCalendar-Android-arm64.apk)，请使用最新可用的 Android System WebView |
+| Windows 10 / 11 x64 | [便携 ZIP](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/download/v2.7.0/AnimeCalendar-Windows-x64.zip)，解压到可写目录后运行 AnimeCalendar.exe |
+| Mac，Apple 芯片 | [arm64 DMG](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/download/v2.7.0/AnimeCalendar-macOS-arm64.dmg)，将应用复制到「应用程序」 |
+| Mac，Intel 处理器 | [x64 DMG](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/download/v2.7.0/AnimeCalendar-macOS-x64.dmg)，安装步骤同上 |
+| Android 8.0 及以上，64 位 ARM | [签名 APK](https://github.com/Kirigiri-Laina/AnimeCalendar/releases/download/v2.7.0/AnimeCalendar-Android-arm64.apk)，请使用最新可用的 Android System WebView |
 
 ## 以后如何更新
 
@@ -20,4 +24,4 @@
 
 Windows 需要 WebView2，便携包未做商业代码签名。Mac 需要 macOS 12 或更新版本，使用临时签名，未经 Apple 公证。手动下载可对照 SHA256SUMS.txt。latest.json 供应用校验更新。Android 发布证书的 SHA-256 指纹为 `F12AEC0DB39D2BEF9549D9B39988224EE46C433FF413C6CF9F2399AC8F737779`。
 
-[安装与同步说明](https://github.com/Kirigiri-Laina/AnimeCalendar/blob/v2.6.0/README.md) · [数据来源](https://github.com/Kirigiri-Laina/AnimeCalendar/blob/v2.6.0/docs/data.md) · [署名及许可](https://github.com/Kirigiri-Laina/AnimeCalendar/blob/v2.6.0/NOTICE.md)
+[安装与同步说明](https://github.com/Kirigiri-Laina/AnimeCalendar/blob/v2.7.0/README.md) · [数据来源](https://github.com/Kirigiri-Laina/AnimeCalendar/blob/v2.7.0/docs/data.md) · [署名及许可](https://github.com/Kirigiri-Laina/AnimeCalendar/blob/v2.7.0/NOTICE.md)

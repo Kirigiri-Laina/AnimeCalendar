@@ -165,7 +165,8 @@ export function sanitizePersisted(p: any): Persisted {
       rates: mapOf<number>(tr.rates, (v) => Number.isInteger(v) && v >= 1 && v <= 10),
       memos: mapOf<CollectMemo>(tr.memos, (v) => typeof v === 'object' && v !== null && (v.tags === undefined || Array.isArray(v.tags))),
       edited: mapOf<Edited>(tr.edited, (v) => typeof v === 'object' && v !== null && Object.values(v).every(Number.isFinite)),
-      cancelled: mapOf<Cancelled>(tr.cancelled, (v) => Number.isFinite(v?.at)),
+      cancelled: mapOf<Cancelled>(tr.cancelled, (v) => Number.isFinite(v?.at) &&
+        (v.was === undefined || typeof v.was === 'string') && (v.title === undefined || typeof v.title === 'string')),
       owner: typeof tr.owner === 'string' && tr.owner ? tr.owner : undefined,
     },
     overrides: mapOf<AirFix>(p?.overrides, (v) => typeof v === 'object' && v !== null),

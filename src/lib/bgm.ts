@@ -142,7 +142,7 @@ export function memoEdits(base: CollectMemo | undefined, form: Required<CollectM
  * how:cached = 一小时内拉过就用缓存;fresh = 重新拉;full = 重新拉,连「看过」也从头读。
  * alive 返回 false 表示已经断开或换号:不再翻页,抛错作废。settle 在写缓存之前补正拉取期间送到的改动。
  */
-export async function pullCollections(acc: BgmAccount, how: 'cached' | 'fresh' | 'full', alive: () => boolean, settle: (r: RemotePull) => void): Promise<RemotePull> {
+export async function pullCollections(acc: BgmAccount, how: 'cached' | 'fresh' | 'full', alive: () => boolean, settle: (r: RemotePull) => void, pending?: ReadonlySet<number>): Promise<RemotePull> {
   const key = pullKey(acc.username)
   if (how === 'cached') {
     const hit = readCache<RemotePull>(key, 3600_000)
@@ -151,6 +151,8 @@ export async function pullCollections(acc: BgmAccount, how: 'cached' | 'fresh' |
   // 「看过」可达上千部:每天从头读一遍,其余时候只读上次拉取以后动过的
   const last = how === 'full' ? null : lastPull(acc.username)
   const prev = last && Date.now() - last.fullAt < DAY_MS ? last : null
+  // 增量拉取会复用「看过」的旧记录。待取消的条目必须由本轮分页或单条查询核实。
+  if (prev && pending?.size) for (const id of pending) delete prev.rows[id]
   const u = encodeURIComponent(acc.username)
   const check = () => {
     if (!alive()) throw new Error('stale session')
@@ -167,7 +169,7 @@ export async function pullCollections(acc: BgmAccount, how: 'cached' | 'fresh' |
   const metadata = new Map(lib?.items.map((it) => [it.id, it]))
   for (const it of items) metadata.set(it.id, it)
   writeCache(libKey(acc.username), {
-    items: [...metadata.values()].filter((it) => out.partial || out.rows[it.id]),
+    items: [...metadata.values()].filter((it) => out.partial || out.rows[it.id] || pending?.has(it.id)),
     partial: out.partial, fetchedAt: out.at,
   })
   return out
@@ -236,7 +238,10 @@ export function rememberRow(username: string, id: number, row: RemoteRow | null)
   const last = lastPull(username)
   const r: RemotePull = last ?? { rows: {}, at: 0, fullAt: 0, partial: true }
   if (row) r.rows[id] = row
-  else delete r.rows[id]
+  else {
+    delete r.rows[id]
+    updateCache<Library>(libKey(username), (lib) => ({ ...lib, items: lib.items.filter(item => item.id !== id) }))
+  }
   if (last) updateCache<RemotePull>(key, () => r)
   else writeCache(key, r)
 }

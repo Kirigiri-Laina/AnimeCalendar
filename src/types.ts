@@ -107,7 +107,9 @@ export interface CollectMemo {
 export type Edited = Partial<Record<'type' | 'ep' | 'rate' | 'tags' | 'comment' | 'private', number>>
 export interface Cancelled {
   at: number // 取消的时刻
-  was?: string // 当时 bgm 上那一条的摘要;不知道时为空
+  was?: string // 取消时的 Bangumi 收藏摘要，未核对时为空
+  changed?: boolean // 取消后网站记录发生变化，等待用户选择
+  title?: string // 离开当前日历或缺少条目资料时仍可辨认作品
 }
 
 export interface Tracking {
@@ -117,7 +119,7 @@ export interface Tracking {
   memos: Record<number, CollectMemo> // subject id → 标签/吐槽/可见性
   owner?: string // 这份记录属于哪个 bgm 用户名;没连接过账号时为空
   edited: Record<number, Edited> // 本机改过、还没和 bgm 对上的项,各是什么时候改的(ms)
-  cancelled: Record<number, Cancelled> // 取消追番的记录:bgm 不能删收藏,同步时靠它不把取消的又加回来
+  cancelled: Record<number, Cancelled> // 当前账号在本地取消、等待网站核对的收藏
 }
 
 export type View = 'day' | 'week' | 'month' | 'season'

@@ -3,8 +3,7 @@ import type { SyncState } from '../lib/sync'
 import { getDisk, subscribeDisk } from '../lib/persistence'
 import { t } from '../lib/i18n'
 
-export default function SyncIndicator({ sync, onOpen }: { sync: SyncState; onOpen: () => void }) {
-  const disk = useSyncExternalStore(subscribeDisk, getDisk)
+export function useOnline() {
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
     const check = () => setOnline(navigator.onLine)
@@ -15,6 +14,11 @@ export default function SyncIndicator({ sync, onOpen }: { sync: SyncState; onOpe
       window.removeEventListener('offline', check)
     }
   }, [])
+  return online
+}
+
+export default function SyncIndicator({ sync, online, onOpen }: { sync: SyncState; online: boolean; onOpen: () => void }) {
+  const disk = useSyncExternalStore(subscribeDisk, getDisk)
   const { account, waiting, failed, conflicts, busy, error } = sync
   const fail = disk.failed || disk.unavailable
   const issue = failed.length || conflicts.length || fail || error || account?.invalid
