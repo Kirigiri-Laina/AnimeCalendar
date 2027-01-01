@@ -2,7 +2,7 @@
  "season": "202701",
  "source": "yuc.wiki",
  "source_url": "https://yuc.wiki/202701",
- "scraped_at": "2026-12-30T22:24:55.346237Z",
+ "scraped_at": "2027-01-01T22:24:24.570324Z",
  "shows": [
   {
    "title": "贤者大叔的 异世界生活日记",
@@ -583,6 +583,33 @@
    }
   },
   {
+   "title": "一式小姐 想要知晓恋爱",
+   "title_jp": "一式さんは恋を知りたい。",
+   "span_type": "seasonal",
+   "start_date": "1/7",
+   "day_of_week": 4,
+   "time": "21:00",
+   "broadcast_text": "1/7周四晚间",
+   "official_url": "https://isshikisan-anime.com/",
+   "source_type": "漫画改编动画",
+   "pv_url": "https://www.bilibili.com/video/BV1ajxC6rEYo/",
+   "tags": [
+    "恋爱",
+    "警察×侦探"
+   ],
+   "bangumi": {
+    "id": "598013",
+    "url": "https://bgm.tv/subject/598013",
+    "type": "tv",
+    "title_ja": "一式さんは恋を知りたい。",
+    "title_zh_hans": [
+     "一式小姐想要知晓恋爱。"
+    ],
+    "begin": "2027-01-07T13:30:00.000Z",
+    "matched_by": "exact_ja"
+   }
+  },
+  {
    "title": "虎鶫",
    "title_jp": "虎鶫",
    "span_type": "seasonal",
@@ -902,9 +929,11 @@
     "url": "https://bgm.tv/subject/619074",
     "type": "tv",
     "title_ja": "ヒストリエ",
-    "title_zh_hans": [],
-    "begin": null,
-    "matched_by": "human"
+    "title_zh_hans": [
+     "历史之眼"
+    ],
+    "begin": "2027-01-07T16:23:00.000Z",
+    "matched_by": "exact_zh"
    }
   },
   {
@@ -1087,7 +1116,8 @@
     "type": "tv",
     "title_ja": "ひらやすみ",
     "title_zh_hans": [
-     "平屋小品"
+     "平屋小品",
+     "平屋慢生活"
     ],
     "begin": "2027-01-09T14:45:00.000Z",
     "matched_by": "exact_zh"
@@ -1336,7 +1366,8 @@
     "type": "tv",
     "title_ja": "同居している剣聖の女師匠が可愛すぎて毎日幸せです",
     "title_zh_hans": [
-     "与可爱剑圣女师傅的幸福同居生活"
+     "与可爱剑圣女师傅的幸福同居生活",
+     "和我同居的剑圣女师父实在太可爱，每天都好幸福！"
     ],
     "begin": "2027-01-03T16:05:00.000Z",
     "matched_by": "exact_zh"
@@ -1480,7 +1511,8 @@
     "title_ja": "俺と悠兄！",
     "title_zh_hans": [
      "我与悠兄！",
-     "正太哥哥"
+     "正太哥哥",
+     "我与悠哥哥！"
     ],
     "begin": "2027-01-10T13:00:00.000Z",
     "matched_by": "exact_ja"
@@ -1585,11 +1617,15 @@
    "bangumi": {
     "id": "470667",
     "url": "https://bgm.tv/subject/470667",
-    "type": "tv",
+    "type": "web",
     "title_ja": "THE ONE PIECE",
-    "title_zh_hans": [],
-    "begin": null,
-    "matched_by": "human"
+    "title_zh_hans": [
+     "航海王",
+     "航海王 重制版",
+     "海贼王 重制版"
+    ],
+    "begin": "2027-02-03T16:00:00.000Z",
+    "matched_by": "exact_ja"
    }
   }
  ],
@@ -1598,7 +1634,6 @@
   "怪物弹珠 梅拉×死神",
   "新 魔法骑士 Rayearth",
   "世界顶尖暗杀者转生为异世界贵族 第2期",
-  "一式小姐 想要知晓恋爱",
   "超凡合租屋 CHARISMA",
   "恶魔纹章",
   "新 Keroro军曹",

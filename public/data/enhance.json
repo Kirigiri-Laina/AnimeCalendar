@@ -1,5 +1,5 @@
 {
- "bgmwiki_synced_at": "2026-12-31T22:25:05.849961Z",
+ "bgmwiki_synced_at": "2027-01-01T22:24:24.892534Z",
  "regions": {
   "390200": "cn",
   "449346": "cn",
@@ -115,13 +115,12 @@
   "season": "202701",
   "source": "yuc.wiki",
   "sourceUrl": "https://yuc.wiki/202701",
-  "scrapedAt": "2026-12-30T22:24:55.346237Z",
+  "scrapedAt": "2027-01-01T22:24:24.570324Z",
   "pending": [
    "乱世千金 倪亚‧利斯顿",
    "怪物弹珠 梅拉×死神",
    "新 魔法骑士 Rayearth",
    "世界顶尖暗杀者转生为异世界贵族 第2期",
-   "一式小姐 想要知晓恋爱",
    "超凡合租屋 CHARISMA",
    "恶魔纹章",
    "新 Keroro军曹",
@@ -570,6 +569,24 @@
     ],
     "pv": "https://www.bilibili.com/video/BV1XkynzgETp/",
     "official": "https://kekkaishi-ichirinka-anime.com/",
+    "cover": null
+   },
+   {
+    "id": 598013,
+    "title": "一式小姐 想要知晓恋爱",
+    "titleJp": "一式さんは恋を知りたい。",
+    "startDate": "2027-01-07",
+    "dayOfWeek": 4,
+    "time": "21:00",
+    "broadcast": "1/7周四晚间",
+    "web": false,
+    "sourceType": "漫画改编动画",
+    "tags": [
+     "恋爱",
+     "警察×侦探"
+    ],
+    "pv": "https://www.bilibili.com/video/BV1ajxC6rEYo/",
+    "official": "https://isshikisan-anime.com/",
     "cover": null
    },
    {
@@ -1258,7 +1275,7 @@
   }
  },
  "season": "202701",
- "generated_at": "2026-12-30T22:24:55.533274Z",
+ "generated_at": "2027-01-01T22:24:24.781038Z",
  "entries": {
   "255209": {
    "tags": [
@@ -3465,13 +3482,6 @@
     "start_date": "1/9",
     "time": "16:30",
     "broadcast_text": "1/9周六下午"
-   },
-   "air": {
-    "epDates": {
-     "1": "2027-01-09T08:30:00Z",
-     "2": "2027-01-16T08:30:00Z"
-    },
-    "source": "https://bgm.wiki"
    }
   },
   "589775": {
@@ -3603,6 +3613,7 @@
    "sourceType": "漫画改编动画",
    "yuc": {
     "start_date": "1/7",
+    "time": "21:00",
     "broadcast_text": "1/7周四晚间"
    },
    "air": {
@@ -3797,14 +3808,6 @@
    "yuc": {
     "start_date": "1/7",
     "broadcast_text": "1/7周四深夜"
-   }
-  },
-  "611890": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-13T15:26:00Z"
-    },
-    "source": "https://bgm.wiki"
    }
   },
   "612608": {
@@ -5685,29 +5688,12 @@
     "source": "https://bgm.wiki"
    }
   },
-  "699064": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-07T17:00:00Z",
-     "2": "2027-01-14T17:00:00Z"
-    },
-    "source": "https://bgm.wiki"
-   }
-  },
   "699329": {
    "air": {
     "epDates": {
      "1": "2026-12-11T08:00:00Z",
      "2": "2027-01-10T16:00:00Z",
      "3": "2027-01-17T16:00:00Z"
-    },
-    "source": "https://bgm.wiki"
-   }
-  },
-  "699479": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-01T09:00:00Z"
     },
     "source": "https://bgm.wiki"
    }
@@ -5744,16 +5730,6 @@
     "start_date": "1/6",
     "time": "23:45",
     "broadcast_text": "1/6周三深夜"
-   }
-  },
-  "701566": {
-   "air": {
-    "epDates": {
-     "1": "2027-01-04T12:55:00Z",
-     "2": "2027-01-11T12:55:00Z",
-     "3": "2027-01-18T12:55:00Z"
-    },
-    "source": "https://bgm.wiki"
    }
   },
   "701779": {
@@ -5833,13 +5809,6 @@
    "yuc": {
     "start_date": "1/10",
     "broadcast_text": "1/10周日深夜"
-   },
-   "air": {
-    "epDates": {
-     "1": "2027-01-10T14:45:00Z",
-     "2": "2027-01-17T14:45:00Z"
-    },
-    "source": "https://bgm.wiki"
    }
   },
   "707262": {
@@ -5951,6 +5920,14 @@
    "air": {
     "epDates": {
      "1": "2027-01-18T04:00:00Z"
+    },
+    "source": "https://bgm.wiki"
+   }
+  },
+  "567936": {
+   "air": {
+    "epDates": {
+     "2": "2026-12-31T12:00:00Z"
     },
     "source": "https://bgm.wiki"
    }
